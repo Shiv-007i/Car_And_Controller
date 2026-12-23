@@ -90,7 +90,8 @@ export function buildCar(tint = '#1F6FEB', number = 1) {
   aerial.add(mesh(cyl(0.02, 0.03, 1.5, 6), dark, 0, 0.75, 0), mesh(new THREE.IcosahedronGeometry(0.15, 2), paint('#FF6B4A', { rough: 0.4, glow: 0.35 }), 0, 1.55, 0));
   body.add(aerial);
 
-  const heat = uniform(0), flames = [];
+  // Starts lit for a moment so the flame shader is ready before the first nitro, behind the loading screen.
+  const heat = uniform(1), flames = [];
   const fire = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const along = uv().y;
   fire.colorNode = mix(color('#FF4FA0'), color('#7FE3FF'), smoothstep(0.25, 0.8, along)).mul(5).mul(heat);

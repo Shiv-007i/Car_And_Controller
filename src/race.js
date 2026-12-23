@@ -1,47 +1,63 @@
 // Laps, times and the start lights. Knows the car only by where it is.
 const LIGHT = 0.85; // seconds per red light
+const GRID = -6; // track samples behind the line
+const SKIP = 27; // samples (about 40 units). Rejoining further on than this means a piece was missed; less is just running wide
 
 export class Race {
   phase = 'menu'; // menu, lights, racing, done
   constructor(track, laps = 3) { this.track = track; this.laps = laps; this.events = []; this.rewind(); }
 
-  rewind() {
-    Object.assign(this, { clock: 0, lap: 1, lapStart: 0, times: [], mark: -6, best: -6, off: 0, lost: 0, wrong: 0, lit: 0 });
-  }
+  rewind() { Object.assign(this, { clock: 0, lap: 1, times: [], wrong: 0, lit: 0 }); this.restartLap(); }
   setLaps(n) { if (this.phase === 'menu' || this.phase === 'done') this.laps = Math.min(20, Math.max(1, n)); }
   start() { this.rewind(); this.phase = 'lights'; }
   toMenu() { this.rewind(); this.phase = 'menu'; }
 
-  /** Where to put the car: the grid, or the last spot it reached on the road. */
-  spot() { const p = this.track.get(this.mark); return { x: p.x, z: p.z, heading: p.heading }; }
+  /** Back to the grid with the same lap number. The race clock keeps running, the lap clock starts again. */
+  restartLap() { Object.assign(this, { mark: GRID, was: GRID, far: 0, missed: false, leftAt: GRID, off: 0, lost: 0, lapStart: this.clock }); }
+  grid() { const p = this.track.get(GRID); return { x: p.x, z: p.z, heading: p.heading }; }
 
   step(car, dt) {
     if (this.phase === 'lights') {
       this.clock += dt;
       const lit = Math.min(3, Math.floor(this.clock / LIGHT) + 1);
       if (lit > this.lit) { this.lit = lit; this.events.push({ type: 'light', n: lit }); }
-      if (this.clock >= LIGHT * 3.4) { this.phase = 'racing'; this.clock = 0; this.events.push({ type: 'go' }); }
+      if (this.clock >= LIGHT * 3.4) { this.phase = 'racing'; this.clock = this.lapStart = 0; this.events.push({ type: 'go' }); }
       return;
     }
     if (this.phase !== 'racing') return;
     this.clock += dt;
 
-    // Progress only moves along the road from where it was, so cutting across the desk earns nothing.
-    const { i, off } = this.track.near(car.x, car.z, this.mark);
-    this.off = off;
-    const p = this.track.get(i), onRoad = off < this.track.half + 5;
-    if (onRoad) { this.mark = i; this.best = Math.max(this.best, i); this.lost = 0; } else this.lost += dt;
-    const along = car.vx * p.tx + car.vz * p.tz;
-    this.wrong = onRoad && along < -6 ? this.wrong + dt : 0;
-
-    if (this.best >= this.lap * this.track.count) {
-      const time = this.clock - this.lapStart;
-      this.times.push(time);
-      this.lapStart = this.clock;
-      const last = this.lap === this.laps;
-      this.events.push({ type: last ? 'finish' : 'lap', time, fastest: time <= Math.min(...this.times), left: this.laps - this.lap });
-      if (last) this.phase = 'done'; else this.lap++;
+    // `mark` is how far round this lap the car is. It follows the car along the road and stands still off it.
+    const { track } = this, edge = track.half + 3;
+    let { i, off } = track.near(car.x, car.z, this.mark);
+    if (off > edge) { // not near where it was: has it come back to the road somewhere else?
+      const half = Math.floor(track.count / 2), any = track.near(car.x, car.z, this.mark, half, half);
+      if (any.off <= track.half) ({ i, off } = any);
     }
+    this.off = off;
+    if (off > edge) { this.lost += dt; this.wrong = 0; return; }
+    if (i - this.mark > SKIP && !this.missed) { this.missed = true; this.leftAt = this.mark; this.events.push({ type: 'skipped' }); }
+    else if (this.missed && i <= this.leftAt + SKIP) this.missed = false; // went back for the missing piece
+    this.mark = i;
+    this.lost = 0;
+    this.far = Math.max(this.far, Math.abs(i));
+    const p = track.get(i), along = car.vx * p.tx + car.vz * p.tz;
+    this.wrong = along < -6 ? this.wrong + dt : 0;
+    const line = i >= track.count || (i >= 0 && this.was < 0);
+    this.was = i;
+    if (line && along > 0) this.#cross(i);
+  }
+
+  #cross(i) {
+    const { track } = this, whole = i >= track.count && !this.missed;
+    if (!whole && this.far < 60) return; // only just setting off
+    const time = this.clock - this.lapStart, past = i % track.count;
+    Object.assign(this, { mark: past, was: past, far: 0, missed: false, lapStart: this.clock });
+    if (!whole) { this.events.push({ type: 'missed' }); return; }
+    this.times.push(time);
+    const last = this.lap === this.laps;
+    this.events.push({ type: last ? 'finish' : 'lap', time, left: this.laps - this.lap });
+    if (last) this.phase = 'done'; else this.lap++;
   }
 }
 export const clockText = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;

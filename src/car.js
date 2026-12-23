@@ -15,7 +15,7 @@ export const TUNE = {
   turn: 2.7, turnAtTop: 1.55, grip: 9.5, // turn: radians per second at full lock, slow and fast
   slideFrom: 15, slipOut: 0.1, slipMid: 0.42, slipIn: 0.72, slipHeld: 0.1, // slip angles in radians: steering out, neutral, in; plus holding the pedal
   curveOut: 0.15, curveMid: 0.95, curveIn: 1.72, // how fast the path bends, for the same three
-  swing: 62, settle: 10.5, scrub: 0.3, // swing and settle: the tail's spring and damper
+  swing: 46, settle: 10, scrub: 0.3, // swing and settle: the tail's spring and damper
   gravity: 62, launch: 1.8, // launch: ramps throw a little harder than real ones
   step: 1.4, // the highest edge the wheels climb without a ramp
   radius: 1.25, wheelbase: 2.7,
@@ -169,12 +169,13 @@ export class Car {
         this.z += hit.nz * hit.depth;
         const into = this.vx * hit.nx + this.vz * hit.nz;
         if (into >= 0) continue;
-        const bounce = into < -8 ? 1.35 : 1; // glance off when hit hard, slide along when touched
+        const rail = hit.solid.tag === 'rail'; // guardrails guide the car round instead of throwing it back
+        const bounce = into < -8 && !rail ? 1.35 : 1; // glance off when hit hard, slide along when touched
         this.vx -= hit.nx * into * bounce;
         this.vz -= hit.nz * into * bounce;
         this.heading += (hit.nx * Math.cos(this.heading) - hit.nz * Math.sin(this.heading)) * Math.sign(end) * Math.min(0.12, -into * 0.004);
         if (into < -6) this.emit('hit', Math.min(1, -into / 40));
-        if (into < -14) { this.#endDrift(); this.sliding = false; this.slip = this.slipRate = 0; }
+        if (into < -14 && !rail) { this.#endDrift(); this.sliding = false; this.slip = this.slipRate = 0; }
       }
     }
   }

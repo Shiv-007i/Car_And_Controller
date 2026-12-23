@@ -6,7 +6,7 @@ import * as S from './stationery.js';
 import { Dominoes, Loose } from './loose.js';
 import { Keyboard } from './keyboard.js';
 import * as L from './layout.js';
-import { buildRoad, startGate } from './road.js';
+import { buildRails, buildRoad, startGate } from './road.js';
 import { buildRoom, steam } from './room.js';
 import { bake, box, cyl, mesh, paint } from './shapes.js';
 
@@ -52,16 +52,17 @@ function rampBook(w, d, h, tint) {
 }
 
 export function buildDesk(scene, renderer, track) {
-  const solids = L.buildSolids();
+  const solids = L.buildSolids(track);
   buildRoom(scene, renderer);
   const put = (model, x, z, turn = 0, y = 0) => { model.position.set(x, y, z); model.rotation.y = turn; scene.add(model); return model; };
   const still = (model, ...at) => put(bake(model), ...at);
   const { KEYS, RAMP, BOOK, DOWN, RULER, NOTE, MUG, GATE, LAMP, PLANT, CUP, CUBE, NOTES, TAPE } = L;
 
-  scene.add(buildRoad(track, solids), startGate());
+  scene.add(buildRoad(track, solids), startGate(), buildRails(solids.rails));
   still(F.headphones(), GATE.x, GATE.z);
   put(rampBook(RAMP.w, RAMP.d, RAMP.h, '#C85B48'), RAMP.x, RAMP.z, Math.PI);
   still(F.bookClosed('#7759A8', BOOK.w, BOOK.h, BOOK.d), BOOK.x, BOOK.z);
+  still(F.bookClosed('#3E7C82', L.STEP.w, L.STEP.h, L.STEP.d), L.STEP.x, L.STEP.z);
   put(rampBook(DOWN.w, DOWN.d, DOWN.h, '#E69B3A'), DOWN.x, DOWN.z);
   put(ruler(RULER.w), RULER.x, RULER.z);
   put(notebook(NOTE.w, NOTE.d), NOTE.x, NOTE.z);
@@ -102,7 +103,7 @@ export function buildDesk(scene, renderer, track) {
   scene.add(plane);
 
   return {
-    solids,
+    solids, dominoes: dominoes.items,
     update(car, dt, now, hear, bump) {
       keyboard.update(car, dt, (k, i) => { hear('key', 0.5, i); bump(); });
       dominoes.update(car, dt, () => hear('click', 0.6));

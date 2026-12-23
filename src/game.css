@@ -45,6 +45,7 @@ summary { cursor: pointer; } details p { margin-top: 6px; }
 #hud { transition: opacity .4s; } [data-phase=menu] #hud, [data-phase=done] #hud { opacity: 0; }
 .lapbox { position: fixed; right: 34px; top: 22px; text-align: right; display: grid; text-shadow: 0 2px 14px #2a1a4a; font-variant-numeric: tabular-nums; }
 .lapbox b { font: italic 700 42px/1 var(--tape); } .lapbox span { font-size: 34px; line-height: 1.1; font-weight: 600; } .lapbox small { font-size: 18px; }
+#clock.void { color: #ff8a70; text-decoration: line-through; }
 #lights { position: fixed; left: 50%; top: 13%; translate: -50% 0; display: flex; gap: 14px; padding: 14px 18px; border-radius: 60px; background: #1f2440; opacity: 0; transition: opacity .5s .5s; }
 #lights.on { opacity: 1; transition: none; }
 #lights i { width: 54px; height: 54px; border-radius: 50%; background: #3a4068; }
@@ -59,9 +60,9 @@ summary { cursor: pointer; } details p { margin-top: 6px; }
 #cells i { width: 58px; height: 13px; transform: skewX(-14deg); border-radius: 2px; background: linear-gradient(90deg, #7fe3ff var(--full, 0%), #1f244088 var(--full, 0%)); }
 #cells i.ready { box-shadow: 0 0 14px #7fe3ffaa; }
 .boosting #cells i { background: #ff4fa0; }
-#toast { position: fixed; left: 0; right: 0; top: 15%; text-align: center; font: italic 700 54px/1 var(--tape); opacity: 0; text-shadow: 0 3px 20px #2a1a4a; }
+#toast { position: fixed; left: 50%; top: 15%; width: max-content; max-width: 90vw; translate: -50% 0; padding: 7px 26px 10px; border-radius: 9px; background: #1f2440e6; text-align: center; font: italic 700 48px/1 var(--tape); opacity: 0; }
 #toast.on { animation: pop 1.3s cubic-bezier(.2,1.4,.4,1) both; }
-@keyframes pop { 0% { opacity: 0; scale: .6; } 14%, 65% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1; translate: 0 -14px; } }
+@keyframes pop { 0% { opacity: 0; scale: .6; } 14%, 65% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1; translate: -50% -14px; } }
 #debug { position: fixed; left: 22px; top: 18px; display: grid; grid-template-columns: auto auto; gap: 0 12px; font-size: 16px; background: #1f2440cc; padding: 9px 13px; border-radius: 6px; font-variant-numeric: tabular-nums; }
 #debug dt { opacity: .7; } #debug dd { margin: 0; text-align: right; min-width: 74px; }
 .help { position: fixed; left: 22px; bottom: 22px; font-size: 16px; text-shadow: 0 1px 8px #2a1a4a; word-spacing: 1px; } .help kbd { margin-left: 9px; } .help kbd:first-child { margin-left: 0; }

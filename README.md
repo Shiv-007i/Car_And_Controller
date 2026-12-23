@@ -30,10 +30,12 @@ College and guest Wi-Fi often stop devices from seeing each other. If the page n
 | Brake, then reverse | Left thumb | S |
 | Drift | Gas and brake while turning | W, Space and turn |
 | Nitro | Shake | Shift |
-| Back to the road | Reset car | R |
+| Restart the lap | Restart lap | R |
 | Start | Gas | Enter or W |
 
 M turns sound off, H hides the numbers, Esc quits the race.
+
+**Laps:** a lap only counts if you drive the whole track. Running a little wide is fine, but if you skip a piece, go back for it or the lap is void. Fall off the desk and you start that lap again from the line.
 
 **Drifting:** turn, then tap the brake while holding the gas. Steer into the corner to tighten the slide and out to widen it. Straighten up to end it. The longer you hold it, the bigger the boost and the more nitro you get. Keep the brake held and flick the wheel the other way to swing straight into the next corner.
 

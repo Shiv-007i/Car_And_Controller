@@ -59,7 +59,7 @@ pad.addEventListener('tell', ({ detail: d }) => {
   $('pad').dataset.lit = d.phase === 'lights' ? d.lit : 0;
   $('gas').firstChild.textContent = resting ? 'Start' : 'Gas';
   $('laps').textContent = `${d.laps} ${d.laps === 1 ? 'lap' : 'laps'}`;
-  const news = { menu: 'Pick your laps, then press Start', lights: 'Get ready', racing: `Lap ${d.lap} of ${d.laps}`, done: `Finished! Best lap ${d.best}` }[d.phase];
+  const news = { menu: 'Pick your laps, then press Start', lights: 'Get ready', racing: d.missed ? 'You missed part of the track' : `Lap ${d.lap} of ${d.laps}`, done: `Finished! Best lap ${d.best}` }[d.phase];
   if (news !== shownNews) line(shownNews = news); // leaves short messages alone until something changes
 });
 

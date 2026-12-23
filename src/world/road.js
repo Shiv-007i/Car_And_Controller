@@ -8,7 +8,7 @@ const CURB = 1.2;
 
 export function buildRoad(track, solids) {
   // Rings of points across the road. It stops where the keyboard, books and ruler are the road.
-  const own = (p) => !solids.list.some((s) => s.tag && solids.height(p.x, p.z, 9) > 0 && inside(s, p));
+  const own = (p) => !solids.list.some((s) => s.tag && s.tag !== 'rail' && solids.height(p.x, p.z, 9) > 0 && inside(s, p));
   const inside = (s, p) => { const dx = p.x - s.x, dz = p.z - s.z; return Math.abs(dx * s.cos - dz * s.sin) <= s.hw && Math.abs(dx * s.sin + dz * s.cos) <= s.hd; };
   const pos = [], across = [], along = [], bend = [], index = [];
   for (let i = 0; i <= track.count; i++) {
@@ -66,4 +66,18 @@ export function startGate() {
   const out = bake(g);
   out.position.set(POSTS.x, 0, POSTS.z);
   return out;
+}
+
+/** Lolly sticks on brass pins. */
+export function buildRails(rails) {
+  const g = new THREE.Group(), brass = paint('#C9973F', { rough: 0.35, metal: 0.9 });
+  rails.forEach((r, i) => {
+    const piece = new THREE.Group();
+    piece.position.set(r.x, r.y, r.z);
+    piece.rotation.y = r.turn;
+    piece.add(mesh(box(0.34, 1.05, r.length + 0.22, 0.16), paint(i % 2 ? '#E2503B' : '#FFF1D6', { rough: 0.55 }), 0, 1.75, 0));
+    if (i % 2) piece.add(mesh(cyl(0.2, 0.24, 2.3, 10), brass, 0, 1.15, 0), mesh(cyl(0.55, 0.62, 0.22, 14), brass, 0, 0.11, 0));
+    g.add(piece);
+  });
+  return bake(g);
 }

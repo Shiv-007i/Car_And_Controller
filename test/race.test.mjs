@@ -4,7 +4,8 @@ import { Car } from '../src/car.js';
 import { Race } from '../src/race.js';
 import { deskTrack } from '../src/track.js';
 import { DOMINOES, LOOSE, buildSolids } from '../src/world/layout.js';
-import { drive } from './driver.mjs';
+import { help } from '../src/assist.js';
+import { Person, drive } from './driver.mjs';
 
 const track = deskTrack(), solids = buildSolids();
 
@@ -21,21 +22,19 @@ test('the road is clear, stays on the desk and never touches itself', () => {
 });
 
 function run(laps, options, limit = 240) {
-  const race = new Race(track, laps), car = new Car(race.spot());
+  const race = new Race(track, laps), car = new Car(race.grid());
   race.start();
   const seen = { hits: 0, fell: 0, drift: 0, slip: 0, off: 0, air: 0, where: [], finish: null };
   for (let i = 0; i < limit * 120 && race.phase !== 'done'; i++) {
     car.step(race.phase === 'racing' ? drive(car, track, race.mark, options) : { steer: 0 }, solids, 1 / 120);
     race.step(car, 1 / 120);
     car.onRoad = race.off < track.half + 1.5;
-    for (const e of car.events.splice(0)) { if (e.type === 'hit') { seen.hits++; seen.where.push(`${car.x.toFixed(0)},${car.z.toFixed(0)}`); } if (e.type === 'fell') { seen.fell++; car.reset(race.spot()); } }
+    for (const e of car.events.splice(0)) { if (e.type === 'hit') { seen.hits++; seen.where.push(`${car.x.toFixed(0)},${car.z.toFixed(0)}`); } if (e.type === 'fell') { seen.fell++; car.reset(race.grid()); } }
     if (car.drift) seen.drift += 1 / 120;
     seen.slip = Math.max(seen.slip, Math.abs(car.slip)); seen.off = Math.max(seen.off, race.off); seen.air = Math.max(seen.air, car.airTime);
   }
   return { race, car, seen };
 }
-export { run };
-
 test('a computer driver can finish the laps it was given, drifting, jumping and crossing the keys', () => {
   const { race, seen } = run(2, {});
   const text = JSON.stringify({ times: race.times, ...seen });
@@ -48,15 +47,52 @@ test('a careful driver who never drifts can finish too', () => {
   const { race, seen } = run(1, { drifts: false, pace: 0.8 });
   assert.equal(race.phase, 'done', JSON.stringify(seen));
 });
-test('cutting across the desk or driving backwards over the line earns no lap', () => {
-  const race = new Race(track, 3), car = new Car(race.spot());
-  race.start(); race.phase = 'racing';
-  for (let i = 0; i < 40; i++) { Object.assign(car, { x: 20 + Math.cos(i) * 30, z: 60 + Math.sin(i) * 60, vx: 5, vz: 5 }); race.step(car, 0.1); }
-  assert.equal(race.lap, 1);
-  race.start(); race.phase = 'racing';
-  for (let i = 0; i < track.count + 30; i++) { const p = track.get(-6 - i); Object.assign(car, { x: p.x, z: p.z, vx: -p.tx * 20, vz: -p.tz * 20 }); race.step(car, 0.05); }
+const away = { x: 0, z: -400, vx: 0, vz: 0 }; // off every road
+const follow = (race, from, to) => { const way = Math.sign(to - from); for (let i = from; i !== to; i += way) { const p = track.get(i); race.step({ x: p.x, z: p.z, vx: p.tx * 20 * way, vz: p.tz * 20 * way }, 0.02); } };
+const begin = () => { const race = new Race(track, 3); race.start(); race.phase = 'racing'; race.clock = race.lapStart = 0; return race; };
+const names = (race) => race.events.splice(0).map((e) => e.type);
+test('a whole lap counts', () => {
+  const race = begin(); follow(race, -6, track.count + 3);
+  assert.deepEqual(names(race), ['lap']); assert.equal(race.lap, 2);
+});
+test('a lap that skips a piece never counts and says so, and the next honest lap does count', () => {
+  for (const [out, back] of [[100, 170], [60, 640], [420, 600], [560, 610]]) {
+    const race = begin(); follow(race, -6, out); race.step(away, 0.1); follow(race, back, track.count + 3);
+    assert.equal(names(race).at(-1), 'missed', `cut from ${out} to ${back}`);
+    assert.deepEqual([race.lap, race.times.length], [1, 0]);
+    follow(race, 3, track.count + 3);
+    assert.deepEqual(names(race), ['lap']);
+  }
+});
+test('running wide or clipping a corner is forgiven, and so is going back for a missed piece', () => {
+  const race = begin(); follow(race, -6, 200); race.step(away, 0.5); follow(race, 222, 300);
+  assert.equal(race.missed, false);
+  race.step(away, 0.5); follow(race, 360, 380); assert.ok(race.missed);
+  race.step(away, 0.5); follow(race, 296, track.count + 3);
+  assert.deepEqual(names(race), ['skipped', 'lap']);
+});
+test('driving backwards round the track earns nothing', () => {
+  const race = begin(); follow(race, -6, -track.count - 20);
   assert.equal(race.times.length, 0);
-  assert.ok(race.wrong > 0.5);
+});
+test('restarting a lap keeps the lap number and the race clock, and starts the lap clock again', () => {
+  const race = begin(); follow(race, -6, track.count + 100); names(race);
+  const clock = race.clock; race.restartLap();
+  assert.deepEqual([race.lap, race.times.length, race.clock, race.lapStart, race.missed], [2, 1, clock, clock, false]);
+  follow(race, -6, track.count + 3);
+  assert.deepEqual(names(race), ['lap']); assert.ok(race.times[1] < race.clock - clock + 0.01);
+});
+test('guardrails line the corners only, and stop a car that does not turn', () => {
+  assert.ok(solids.rails.length > 60);
+  const straight = track.at.filter((p, i) => [-12, -6, 0, 6, 12].every((k) => Math.abs(track.get(i + k).bend) < 0.01)), railed = straight.filter((p) => solids.rails.some((r) => Math.hypot(r.x - p.x, r.z - p.z) < track.half + 3));
+  assert.ok(straight.length > 50 && railed.length < straight.length * 0.1, `${railed.length} of ${straight.length} straight samples have a rail`);
+  for (const start of [50, 520, 660]) for (const v of [30, 46]) {
+    const p = track.get(start), car = new Car({ x: p.x, z: p.z, heading: p.heading });
+    Object.assign(car, { y: 0, grounded: true, vx: p.tx * v, vz: p.tz * v });
+    let met = false;
+    for (let k = 0; k < 200; k++) { car.step({ steer: 0, gas: true }, solids, 1 / 120); const { off } = track.near(car.x, car.z, start, 5, 90); met ||= off > track.half - 0.5; assert.ok(off < track.half + 3.2, `through the rail from ${start} at ${v}: ${off}`); }
+    assert.ok(met, `never reached the rail from ${start}`);
+  }
 });
 test('lap choice stays in range and cannot change mid-race', () => {
   const race = new Race(track, 3);
@@ -64,6 +100,32 @@ test('lap choice stays in range and cannot change mid-race', () => {
   race.setLaps(99); assert.equal(race.laps, 20);
   race.start(); race.setLaps(5); assert.equal(race.laps, 20);
 });
-test('nothing loose is left lying on the road', () => {
+test('nothing loose is left lying on the road or in a guardrail', () => {
+  for (const [x, z] of [...Object.values(LOOSE).flat(), ...DOMINOES]) for (const r of solids.rails) assert.ok(Math.hypot(r.x - x, r.z - z) > 2, `rail at ${x}, ${z}`);
   for (const [x, z] of [...Object.values(LOOSE).flat(), ...DOMINOES]) for (const p of track.at) if (Math.hypot(p.x - x, p.z - z) < track.half + 1) assert.fail(`${x}, ${z}`);
+});
+
+const PEOPLE = { beginner: { reaction: 280, hand: 160, tremor: 2.5, drifts: false, pace: 0.8 }, average: {}, good: { reaction: 120, hand: 350, tremor: 0.8 } };
+for (const [name, traits] of Object.entries(PEOPLE)) test(`a ${name} person with a phone can finish, without falling off or getting stuck`, () => {
+  for (let seed = 1; seed <= 4; seed++) {
+    let r = seed * 7919; const random = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+    const race = new Race(track, 3), car = new Car(race.grid()), person = new Person({ ...traits, random });
+    race.phase = 'racing';
+    let fell = 0;
+    for (let i = 0; i < 160 * 120 && race.phase !== 'done'; i++) {
+      const input = person.step(car, track, race.mark);
+      car.step({ ...input, steer: help(input.steer, car, race) }, solids, 1 / 120);
+      race.step(car, 1 / 120);
+      car.onRoad = race.off < track.half + 1.5;
+      if (car.events.splice(0).some((e) => e.type === 'fell')) { fell++; race.restartLap(); car.reset(race.grid()); }
+    }
+    assert.ok(race.phase === 'done' && fell === 0 && race.times.every((s) => s < 50), JSON.stringify({ seed, times: race.times, fell }));
+  }
+});
+test('steering help never fights a player who steers hard, and is off outside the race', () => {
+  const race = new Race(track, 1), car = new Car(race.grid());
+  Object.assign(car, { grounded: true, speed: 30, vx: 30 });
+  assert.equal(help(0.5, car, race), 0.5);
+  race.phase = 'racing';
+  assert.ok(help(1, car, race) > 0.4 && help(-1, car, race) < -0.4);
 });

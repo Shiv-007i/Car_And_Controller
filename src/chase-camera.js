@@ -1,8 +1,9 @@
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 
 export class ChaseCamera {
-  constructor(camera, solids) {
-    Object.assign(this, { camera, solids, angle: null, y: 0, back: 11.5, shake: 0, fov: 56 });
+  /** screens: things that hide the car without being solid, as { x, z, fall }. */
+  constructor(camera, solids, screens = []) {
+    Object.assign(this, { camera, solids, screens, lift: 0, angle: null, y: 0, back: 11.5, shake: 0, fov: 56 });
   }
   kick(power) { this.shake = Math.min(1, this.shake + power); }
 
@@ -35,8 +36,11 @@ export class ChaseCamera {
     this.fov += (54 + speed * 14 + boost * 9 - this.fov) * ease(4, dt);
 
     const a = this.angle, sx = Math.sin(a), cz = Math.cos(a);
-    const up = 5.1;
+    // Look over a row of dominoes instead of into it.
+    const hidden = this.screens.some((d) => { const dx = car.x - d.x, dz = car.z - d.z, along = dx * sx + dz * cz; return d.fall < 0.6 && along > 0.5 && along < this.back + 1 && Math.abs(dx * cz - dz * sx) < 3; });
+    this.lift += ((hidden ? 5.5 : 0) - this.lift) * ease(hidden ? 7 : 2.5, dt);
     let back = this.back;
+    const up = 5.6 + this.lift + Math.max(0, 7 - (this.near ?? 11)) * 0.7; // squeezed in close: look down from higher
     for (let d = 3; d <= back; d += 0.8) { // come closer rather than look through a mug
       if (this.solids.height(car.x - sx * d, car.z - cz * d, 1e3) > this.y + 1.6 + (up - 1.6) * (d / back)) { back = Math.max(3.4, d - 1); break; }
     }

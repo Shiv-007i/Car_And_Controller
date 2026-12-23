@@ -67,6 +67,7 @@ export class Sound {
     else if (name === 'light') this.#blip('triangle', 392, 392, 0.28, 0.28);
     else if (name === 'go') { this.#blip('triangle', 784, 784, 0.6, 0.3); this.#blip('square', 392, 392, 0.4, 0.06); }
     else if (name === 'lap') [659, 988].forEach((hz, i) => setTimeout(() => this.#blip('triangle', hz, hz, 0.3, 0.2), i * 110));
+    else if (name === 'miss') [330, 247].forEach((hz, i) => setTimeout(() => this.#blip('square', hz, hz * 0.94, 0.28, 0.1), i * 170));
     else if (name === 'finish') [523, 659, 784, 1047].forEach((hz, i) => setTimeout(() => this.#blip('triangle', hz, hz, 0.5, 0.2), i * 130));
     else if (name === 'join') [523, 659, 784].forEach((hz, i) => setTimeout(() => this.#blip('triangle', hz, hz, 0.3, 0.16), i * 90));
   }

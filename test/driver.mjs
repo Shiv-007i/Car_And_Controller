@@ -1,3 +1,5 @@
+import { OneEuro, shapeSteer } from '../kit/motion.js';
+
 // A simple computer driver: looks ahead along the road, brakes for bends, drifts the tight ones.
 export function drive(car, track, mark, { drifts = true, pace = 1 } = {}) {
   const v = Math.max(8, Math.hypot(car.vx, car.vz)), aim = track.get(mark + Math.round((5 + v * 0.27) / track.gap));
@@ -10,4 +12,25 @@ export function drive(car, track, mark, { drifts = true, pace = 1 } = {}) {
   const drift = drifts && Math.abs(here) > 0.02 && v > 18 && turn * here > 0;
   const steer = car.drift ? Math.max(-1, Math.min(1, (turn * car.drift - 0.3) * 3)) * car.drift : Math.max(-1, Math.min(1, turn * 3));
   return { steer, gas: v < safe || drift, brake: v > safe + 5 && !drift && !car.drift, drift };
+}
+
+/** A person at the wheel of a phone: late to react, hands that move at a limited speed and tremble. */
+export class Person {
+  past = []; bank = 0; filter = new OneEuro(); input = { steer: 0 }; tick = 0;
+  constructor({ reaction = 180, hand = 260, tremor = 1.2, random = Math.random, ...style } = {}) { Object.assign(this, { reaction, hand, tremor, random, style }); }
+  step(car, track, mark) { // call 120 times a second
+    const { x, z, vx, vz, heading, sliding, drift } = car;
+    this.past.push({ x, z, vx, vz, heading, sliding, drift, mark });
+    if (this.past.length > 80) this.past.shift();
+    if (this.tick++ % 2) return this.input;
+    const late = Math.round(this.reaction * 0.12), at = (n) => this.past[Math.max(0, this.past.length - 1 - n)];
+    // People expect what comes next, but only roughly: they guess most of the time they lose.
+    const s = at(late), t = this.reaction / 1000 * 0.8, turned = (s.heading - at(late + 1).heading) * 120 * t, c = Math.cos(turned), n = Math.sin(turned);
+    const guess = { ...s, x: s.x + s.vx * t, z: s.z + s.vz * t, heading: s.heading + turned, vx: s.vx * c + s.vz * n, vz: s.vz * c - s.vx * n };
+    const want = drive(guess, track, s.mark + Math.round(Math.hypot(s.vx, s.vz) * t / track.gap), this.style);
+    const pull = Math.sign(want.steer) * Math.abs(want.steer) ** (1 / 1.35), aim = pull ? Math.sign(pull) * (2 + Math.abs(pull) * 32) : 0, reach = this.hand / 60;
+    this.bank += Math.max(-reach, Math.min(reach, aim - this.bank));
+    this.input = { steer: shapeSteer(this.filter.next(this.bank + (this.random() - 0.5) * this.tremor, this.tick / 0.12)), gas: want.gas, brake: want.brake || want.drift };
+    return this.input;
+  }
 }
