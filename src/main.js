@@ -329,7 +329,7 @@ function follow(was) {
   if (screen() !== 'lobby') goTo('lobby');
   setup();
   showLobby(room, room.leads, room.now());
-  if (s.phase === 'lobby' && (was?.map !== s.map || was?.phase !== 'lobby' || was?.seats.find((p) => p.id === was.you)?.car !== room.me?.car)) { clearTimeout(soon); soon = setTimeout(preview, was?.map !== s.map ? 350 : 0); }
+  if (was?.map !== s.map || (s.phase === 'lobby' && was.phase !== 'lobby') || was.seats.find((p) => p.id === was.you)?.car !== room.me?.car) { clearTimeout(soon); soon = setTimeout(preview, was?.map !== s.map ? 350 : 0); }
 }
 
 // ---------- every frame ----------

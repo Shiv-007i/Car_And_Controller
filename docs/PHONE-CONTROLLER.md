@@ -31,6 +31,10 @@ You are probably here because someone wants their phone to control a game, and t
 
 **One good find came from checking something dull.** While confirming that the phone page loaded, I also asked the server for its private key, and in developer mode it handed it over. Always ask your server for something it should refuse.
 
+**Then the owner disliked my nitro, and was right.** I had put it on a shake. In a car game people whip the phone over in a fast corner, and to a sensor that looks just like a shake. No threshold separates the two reliably. Nitro is now a zone above Gas that the same thumb slides up to, and the car game switches shaking off with `pad.useShake = false`. Never give one movement two meanings.
+
+**More players needed a second network, not a bigger first one.** The phone link stays between one phone and one laptop. Races between laptops use their own room server (`net/race-hub.mjs`), where every laptop decides where its own car is. Mixing the two would have put the distance to the server into the steering.
+
 ## How I found the solutions
 
 | Problem | How I got there | Solution |
@@ -40,7 +44,7 @@ You are probably here because someone wants their phone to control a game, and t
 | Lost messages leave the gas stuck | A message that says "released" can be lost. A message that says "this is everything I am holding" repairs itself | Send the whole state every time |
 | Old steering arriving late | Nobody wants steering from a moment ago | Number the messages, ignore older ones, skip sending when Wi-Fi is behind |
 | Smoothing feels like lag, no smoothing feels shaky | A still hand needs smoothing and a moving hand does not | One Euro filter, which does exactly that |
-| Shaking for nitro threw the car off the road | The hand was shaking, not steering | Hold the last steering while it shakes. Require two opposite jolts, so one knock does nothing |
+| Shaking for nitro threw the car off the road | The hand was shaking, not steering | Hold the last steering while it shakes. Require two opposite jolts. Still not enough when fast tilting is normal: use a button there |
 | A phone that locks comes back as a different player | The server only knew connections, not phones | Each phone keeps a secret that claims its seat |
 | Tilt gives no error and no data on a normal address | Browsers block motion sensors without https, silently | https for phones, plain localhost for the laptop |
 | A public server is far away | At home the detour was free, online it is not. Phone and laptop are usually in the same room | Direct link (`kit/direct.js`), with the server as the spare route |
@@ -57,7 +61,8 @@ You are probably here because someone wants their phone to control a game, and t
 6. **When you fix a bug, first write the test that shows it,** and check that it fails on the old code.
 7. **Help the player a little.** Tilt is less exact than a stick. Gentle help makes beginners finish and good players faster.
 8. **Make the phone screen huge and simple.** Players look at the laptop, not at their hands.
-9. **Say what you have not tested.** You cannot feel tilt or hear sound. Tell the owner what only they can judge.
+9. **Use zones, not many buttons.** Two pads split in two give four actions, and a thumb slides between them without looking.
+10. **Say what you have not tested.** You cannot feel tilt or hear sound. Tell the owner what only they can judge.
 10. **Do not trust this file over the code.** If they disagree, the code is right, and this file needs fixing.
 
 ## The starter game
@@ -182,7 +187,7 @@ PHONE  play.html + kit/phone.js        LAPTOP SERVER            LAPTOP BROWSER  
 | events `join`, `leave`, `shake` | `e.detail.seat`. `join` has `back: true` for a returning phone |
 | events `room`, `busy`, `replaced` | The code to show (`e.detail.room`), server full, opened in another tab |
 
-On the phone page: `pad.start(code)`, `pad.press(bit, down)`, `pad.steerByTouch(x)`, `pad.useTouch`, `pad.centerHere()`, `pad.useLevel()`, and the events `seat`, `host`, `full`, `noroom`, `lost`, `shake`, `tilt`, `tell`.
+On the phone page: `pad.start(code)`, `pad.press(bit, down)`, `pad.steerByTouch(x)`, `pad.useTouch`, `pad.useShake` (set it to false before `start()` in games with fast tilting), `pad.centerHere()`, `pad.useLevel()`, and the events `seat`, `host`, `full`, `noroom`, `lost`, `shake`, `tilt`, `tell`.
 
 Read a held button with `buttons & BUTTON.A`. For "was just pressed", compare with last frame: `const pressed = now & ~before`.
 
@@ -231,7 +236,7 @@ Read a held button with `buttons & BUTTON.A`. For "was just pressed", compare wi
 | Seat held for a lost phone | 2 minutes | `RECLAIM_MS` in `hub.mjs` |
 | Steering help | 0.4, and 0.55 in a drift | this game's `src/assist.js` |
 
-Too twitchy: raise full lock. Too lazy: lower it. Shakes fire by accident: raise the strength.
+Too twitchy: raise full lock. Too lazy: lower it. Shakes fire by accident: raise the strength, or turn them off with `pad.useShake = false`.
 
 ## Ideas for other games
 
@@ -269,7 +274,7 @@ Before you publish: open two games at once and check that each phone reaches onl
 - [ ] Holding still does not drift, and full lock is easy to reach
 - [ ] Lock the phone while holding Gas: the game lets go within half a second
 - [ ] Unlock it: the same player gets the same seat
-- [ ] A shake fires once, and hard steering never fires it
+- [ ] If you use the shake: it fires once, and hard steering never fires it
 - [ ] A person who has never seen it can play without help
 - [ ] Delay on `/test` is usually under 20 ms
 

@@ -42,7 +42,8 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
   }
   function lead(r) {
     if (r.seats[r.leader]?.ws) return;
-    const next = r.seats.findIndex((s) => s?.ws);
+    // During a race the leader's laptop also drives the computers, so it has to be someone in that race.
+    const racing = r.phase === 'lobby' ? -1 : r.seats.findIndex((s) => s?.ws && s.racing), next = racing < 0 ? r.seats.findIndex((s) => s?.ws) : racing;
     r.leader = next < 0 ? null : next;
   }
   /** Public rooms do not wait for ever once two people are in. */
@@ -77,6 +78,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     Object.assign(s, { ws, goneAt: 0 });
     Object.assign(ws, { room, seat });
     say(ws, { t: 'in', key: s.key, now: now() });
+    if (room.phase !== 'lobby' && !here(room).some((p) => p.racing)) { room.phase = 'results'; return lobby(room); } // everyone left that race: start afresh
     lead(room);
     fill(room);
     clockwork(room);

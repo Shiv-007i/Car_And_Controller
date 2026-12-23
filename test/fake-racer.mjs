@@ -26,8 +26,9 @@ function friend(name) {
     if (m.t === 'time') offset = m.s + (performance.now() - m.c) / 2 - performance.now();
     else if (m.t === 'no') { console.log(name, 'cannot join:', m.why); process.exit(1); } else if (m.t === 'room') {
       const was = state?.phase; state = m;
+      const me = m.seats.find((p) => p.id === m.you);
+      if (m.phase === 'lobby' && !me.ready && m.seats.filter((p) => !p.bot).length > 1) say({ t: 'ready', on: true }); // never starts alone
       if (m.phase === was) return;
-      if (m.phase === 'lobby') say({ t: 'ready', on: true });
       if (m.phase === 'loading') { rivals = new Map(); setTimeout(() => say({ t: 'loaded' }), 400); }
       if (m.phase === 'racing') race();
       if (m.phase === 'results') { clearInterval(drive); console.log(name, 'sees:', m.results.map((r, i) => `${i + 1} ${r.name} ${r.time ?? '-'}`).join(', '), `| heard ${heard} positions`); }

@@ -108,3 +108,14 @@ test('nonsense, guessing and flooding do no harm', () => serve({ maxWrong: 3 }, 
   const f = await player(null); for (let i = 0; i < 200; i++) f.say({ t: 'time', c: 1 }); await f.when(() => f.closed, 'the flood stopped');
   assert.equal(hub.rooms.size, 1);
 }));
+test('someone arriving during a race never leads it, and never waits for a race everybody left', () => serve({}, async (player) => {
+  const a = await player({ room: 'new', name: 'A' }), b = await player({ room: a.state.code, name: 'B' });
+  a.say({ t: 'go' }); await b.when(() => b.state.phase === 'loading', 'loading');
+  a.say({ t: 'loaded' }); b.say({ t: 'loaded' }); await b.when(() => b.state.phase === 'racing', 'racing');
+  a.ws.close(); await b.when(() => b.state.leader === b.state.you, 'B leading');
+  const c = await player({ room: b.state.code, name: 'C' });
+  assert.equal(c.state.phase, 'racing'); assert.equal(c.state.leader, b.state.you);
+  b.ws.close(); c.ws.close(); await wait(40);
+  const d = await player({ room: b.state.code, name: 'D' });
+  assert.equal(d.state.phase, 'lobby'); assert.equal(d.state.leader, d.state.you); assert.equal(d.state.seats.filter((s) => !s.bot).length, 1);
+}));
