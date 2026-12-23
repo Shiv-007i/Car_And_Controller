@@ -11,6 +11,7 @@ const store = { // private tabs can refuse storage; the seat then simply is not 
 
 export class PhonePad extends EventTarget {
   x = 0; buttons = 0; shakes = 0; seat = null; room = ''; tiltWorks = false; useTouch = false;
+  useShake = true; // set to false in games where quick tilting is normal: a fast turn and a shake look alike
   #n = 0; #center = 0; #bank = 0; #lastSend = 0; #started = false; #retries = 0; #lost = false; #direct = null;
   #filter = new OneEuro(); #shake = new ShakeDetector();
 
@@ -20,7 +21,7 @@ export class PhonePad extends EventTarget {
     if (this.#started) { this.#direct?.close(); return this.#open(); } // trying another code
     this.#started = true;
     // iPhones ask the player first, and only listen during the tap itself.
-    const asked = [globalThis.DeviceOrientationEvent, globalThis.DeviceMotionEvent].map((e) => e?.requestPermission?.().catch(() => {}));
+    const asked = [globalThis.DeviceOrientationEvent, this.useShake && globalThis.DeviceMotionEvent].map((e) => e && e.requestPermission?.().catch(() => {}));
     this.#open(); // before asking for fullscreen: some browsers never answer that
     setInterval(() => this.#send(), 16); // keeps held buttons alive even if the sensor pauses
     try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* still playable */ }
@@ -28,7 +29,7 @@ export class PhonePad extends EventTarget {
     this.#stayAwake();
     await Promise.all(asked);
     addEventListener('deviceorientation', (e) => this.#onTilt(e));
-    addEventListener('devicemotion', (e) => this.#onMotion(e));
+    if (this.useShake) addEventListener('devicemotion', (e) => this.#onMotion(e));
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') { this.#stayAwake(); if (this.ws?.readyState > 1 && !this.#lost) this.#open(); }
       else { this.buttons = 0; this.#send(true); }
@@ -56,7 +57,7 @@ export class PhonePad extends EventTarget {
     if (!this.tiltWorks) { this.tiltWorks = true; this.#emit('tilt'); }
     this.#bank = bankDegrees(e.beta, e.gamma, screen.orientation?.angle ?? 90);
     const now = performance.now();
-    if (this.useTouch || this.#shake.isRough(now)) return;
+    if (this.useTouch || (this.useShake && this.#shake.isRough(now))) return;
     this.x = shapeSteer(this.#filter.next(this.#bank - this.#center, now));
     this.#send();
   }

@@ -1,6 +1,6 @@
 // A wind-up toy car. The brass key on its back spins with speed, and faster on nitro.
 import * as THREE from 'three/webgpu';
-import { color, float, mix, smoothstep, time, uniform, uv, vec3, sin, positionLocal } from 'three/tsl';
+import { color, dot, mix, normalView, positionViewDirection, pow, sin, smoothstep, time, uniform, uv } from 'three/tsl';
 import { Suspension } from './suspension.js';
 import { ToyMaterial } from './shader.js';
 import { CARS } from './cars/index.js';
@@ -17,7 +17,7 @@ function wheel() {
 }
 
 /** Every car shares this chassis: wheels, springs, key, lights and flames. Only the body differs. */
-export function buildCar(id = 'roadster') {
+export function buildCar(id = 'roadster', { ghost = false, shadow = true } = {}) {
   const { make, tint, number } = CARS[id];
   const root = new THREE.Group(), body = new THREE.Group(), look = make(tint, number);
   const shell = paint(tint, { rough: 0.32, coat: 1 }), dark = paint('#1B2036', { rough: 0.4 }), brass = paint('#D9A441', { rough: 0.25, metal: 0.95 });
@@ -74,11 +74,20 @@ export function buildCar(id = 'roadster') {
     wheels.push({ hub, roll, front: z > 0 });
   }
 
+  if (ghost) {
+    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    m.colorNode = color('#6FE0FF').mul(pow(dot(normalView, positionViewDirection).abs().oneMinus(), 1.6).mul(1.5).add(0.09));
+    root.traverse((o) => { if (o.isMesh) { o.material = m; o.castShadow = o.receiveShadow = false; } });
+    flames.length = 0;
+    root.renderOrder = 3;
+  } else if (!shadow) root.traverse((o) => { o.castShadow = false; });
+
   const LIFT = 0.2; // the body rides high so the springs have room to move
   const springs = new Suspension(), sway = { x: 0, vx: 0, z: 0, vz: 0 };
   let shownY = null;
   return {
     root, springs,
+    dispose() { root.traverse((o) => o.geometry?.dispose()); root.removeFromParent(); },
     update(car, input, dt) {
       // Tiny edges, like keys, are smoothed for the eye while the physics stays exact.
       shownY = shownY === null || Math.abs(car.y - shownY) > 2 || !car.grounded ? car.y : shownY + (car.y - shownY) * (1 - Math.exp(-28 * dt));

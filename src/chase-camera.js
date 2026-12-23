@@ -7,17 +7,18 @@ export class ChaseCamera {
   }
   kick(power) { this.shake = Math.min(1, this.shake + power); }
 
-  /** For the front page: glide around the circuit. Returns the distance to focus on. */
-  tour(track, t) {
-    // Averaging a stretch of road rounds off the corners.
-    const mid = (s, k) => { let sum = 0; for (let i = -6; i <= 6; i++) sum += track.get((s + i * 5) / track.gap)[k]; return sum / 13; };
-    const s = t * 17;
-    this.camera.position.set(mid(s, 'x'), 21, mid(s, 'z'));
-    this.camera.lookAt(mid(s + 62, 'x'), 1, mid(s + 62, 'z'));
-    this.camera.fov = this.fov = 52;
-    this.camera.updateProjectionMatrix();
-    this.angle = null;
-    return 58;
+  /** Start fresh behind the car. */
+  reset() { this.angle = null; this.near = undefined; this.camera.clearViewOffset(); }
+
+  /** In the menus: walk slowly round the car, which stands right of the words. Returns the distance to focus on. */
+  show(car, t) {
+    const a = car.heading + 0.75 + Math.sin(t * 0.13) * 0.9, d = 10.5, { innerWidth: w, innerHeight: h } = window;
+    this.camera.position.set(car.x + Math.sin(a) * d, car.y + 3.4 + Math.sin(t * 0.21) * 0.7, car.z + Math.cos(a) * d);
+    this.camera.lookAt(car.x, car.y + 1.1, car.z);
+    this.camera.fov = this.fov = 40;
+    this.camera.setViewOffset(w, h, w > 900 ? -w * 0.16 : 0, 0, w, h);
+    this.angle = null; this.y = Math.max(car.y, 0);
+    return d;
   }
 
   update(car, dt) {
