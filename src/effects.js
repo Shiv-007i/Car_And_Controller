@@ -1,6 +1,8 @@
 // Dust, sparks, skid marks and the camera's glass: glow, contact shadows, soft focus, speed blur.
 import * as THREE from 'three/webgpu';
-import { Fn, Loop, builtinAOContext, attribute, clamp, color, convertToTexture, float, instancedDynamicBufferAttribute, length, max, mix, mrt, normalView, packNormalToRGB, pass, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, builtinAOContext, color, convertToTexture, instancedDynamicBufferAttribute, length, mrt, normalView, packNormalToRGB, pass, renderOutput, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
+import { Q } from './quality.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { ssao } from 'three/addons/tsl/display/SSAONode.js';
@@ -76,30 +78,58 @@ export class Skids {
   lift() { this.last = [null, null]; }
 }
 
+/** Soft dark patches under the cars, for when real moving shadows are too much. */
+export class Blobs {
+  constructor(scene, count) {
+    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    m.colorNode = color('#140d22');
+    m.opacityNode = smoothstep(0.5, 0.12, length(uv().sub(0.5))).mul(0.62);
+    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.6, 6).rotateX(-Math.PI / 2), m, count);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 2;
+    scene.add(this.mesh);
+  }
+  update(cars) {
+    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (let i = 0; i < this.mesh.count; i++) {
+      const c = cars[i];
+      if (c) M.compose(new THREE.Vector3(c.x, c.y + 0.13, c.z), q.setFromEuler(e.set(c.pitch, c.heading, c.roll, 'YXZ')), new THREE.Vector3(1, 1, 1)); else M.makeScale(0, 0, 0);
+      this.mesh.setMatrixAt(i, M);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/** How the picture is finished. The low level only smooths edges and darkens the corners. */
 export function buildLens(renderer, scene, camera) {
   const focus = uniform(12), rush = uniform(0);
-  const pre = pass(scene, camera, { type: THREE.UnsignedByteType });
-  pre.transparent = false;
-  pre.setMRT(mrt({ output: packNormalToRGB(normalView) }));
-  const normal = sample((at) => unpackRGBToNormal(pre.getTextureNode().sample(at)));
-  const shade = ssao(pre.getTextureNode('depth'), normal, camera);
-  shade.radius.value = 2.4;
-
-  const main = pass(scene, camera);
-  main.contextNode = builtinAOContext(shade.getTextureNode().sample(screenUV).r);
-  main.options.samples = 4;
-  const sharp = main.getTextureNode('output');
-  // Speed blur: smear the edges of the picture away from the middle, never the car.
-  const streaked = Fn(() => {
-    const from = uv().sub(vec2(0.5, 0.45)), edge = smoothstep(0.18, 0.75, length(from)).mul(rush);
-    const sum = vec3(0).toVar();
-    for (let i = 0; i < 7; i++) sum.addAssign(sharp.sample(uv().sub(from.mul(edge).mul(i * 0.016))).rgb);
-    return vec4(sum.div(7), 1);
-  })();
-  const soft = dof(convertToTexture(streaked), main.getViewZNode(), focus, 85, 1.5);
-  const glow = bloom(sharp, 0.32, 0.55, 1.15);
-  const lit = soft.rgb.add(glow.rgb);
   const vignette = smoothstep(1.05, 0.35, length(uv().sub(0.5).mul(vec2(1.05, 0.95)))).mul(0.38).add(0.62);
+  const main = pass(scene, camera);
+  main.options.samples = Q.samples;
+  if (Q.ao) {
+    const pre = pass(scene, camera, { type: THREE.UnsignedByteType });
+    pre.transparent = false;
+    pre.setMRT(mrt({ output: packNormalToRGB(normalView) }));
+    const shade = ssao(pre.getTextureNode('depth'), sample((at) => unpackRGBToNormal(pre.getTextureNode().sample(at))), camera);
+    shade.radius.value = 2.4;
+    main.contextNode = builtinAOContext(shade.getTextureNode().sample(screenUV).r);
+  }
+  const sharp = main.getTextureNode('output');
+  let picture = sharp;
+  if (Q.bloom) {
+    // Speed blur: smear the edges of the picture away from the middle, never the car.
+    const n = Q.dof ? 7 : 5;
+    picture = Fn(() => {
+      const from = uv().sub(vec2(0.5, 0.45)), edge = smoothstep(0.18, 0.75, length(from)).mul(rush);
+      const sum = vec3(0).toVar();
+      for (let i = 0; i < n; i++) sum.addAssign(sharp.sample(uv().sub(from.mul(edge).mul(i * 0.112 / n))).rgb);
+      return vec4(sum.div(n), 1);
+    })();
+  }
+  if (Q.dof) picture = dof(convertToTexture(picture), main.getViewZNode(), focus, 85, 1.5);
+  let lit = picture.rgb;
+  if (Q.bloom) { const glow = bloom(sharp, 0.32, 0.55, 1.15); if (!Q.dof) glow.setResolutionScale(0.25); lit = lit.add(glow.rgb); }
   const pipeline = new THREE.RenderPipeline(renderer, vec4(lit.mul(vignette), 1));
+  if (!Q.samples) { pipeline.outputColorTransform = false; pipeline.outputNode = fxaa(renderOutput(vec4(lit.mul(vignette), 1))); }
   return { pipeline, focus, rush };
 }

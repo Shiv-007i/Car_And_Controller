@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { color, float, mix, smoothstep, time, uniform, uv, vec3, sin, positionLocal } from 'three/tsl';
 import { Suspension } from './suspension.js';
+import { ToyMaterial } from './shader.js';
 import { CARS } from './cars/index.js';
 import { bake, box, cyl, lathe, mesh, paint, wire } from './shapes.js';
 
@@ -22,8 +23,7 @@ export function buildCar(id = 'roadster') {
   const shell = paint(tint, { rough: 0.32, coat: 1 }), dark = paint('#1B2036', { rough: 0.4 }), brass = paint('#D9A441', { rough: 0.25, metal: 0.95 });
   body.add(bake(look.group));
 
-  const lamps = new THREE.MeshStandardNodeMaterial({ color: '#FFF3CF', emissive: '#FFE2A0', emissiveIntensity: 3 });
-  const tail = new THREE.MeshStandardNodeMaterial({ color: '#8E1B1B', emissive: '#FF2A1A', emissiveIntensity: 0.8 });
+  const brake = uniform(0.8), lamps = paint('#FFF3CF', { glow: 3 }), tail = new ToyMaterial({ color: '#8E1B1B', glow: color('#FF2A1A').mul(brake) });
   for (const at of look.lamps) { const l = mesh(cyl(0.15, 0.15, 0.06, 18), lamps, ...at); l.rotation.x = Math.PI / 2; body.add(l); }
   for (const at of look.tails) body.add(mesh(box(0.42, 0.17, 0.08, 0.04), tail, ...at));
 
@@ -101,7 +101,7 @@ export function buildCar(id = 'roadster') {
         w.hub.position.y += ((car.grounded ? 0.56 : 0.42) - w.hub.position.y) * (1 - Math.exp(-20 * dt));
       }
       key.rotation.z += (1.2 + Math.abs(car.speed) * 0.22 + (car.boost > 0 ? 22 : 0)) * dt;
-      tail.emissiveIntensity = input.brake ? 7 : 0.8;
+      brake.value = input.brake ? 7 : 0.8;
       heat.value += ((car.boost > 0 ? 1 : 0) - heat.value) * (1 - Math.exp(-14 * dt));
       for (const f of flames) { f.visible = heat.value > 0.02; f.scale.set(1, 1, 0.5 + heat.value * (0.8 + Math.random() * 0.35)); }
     },

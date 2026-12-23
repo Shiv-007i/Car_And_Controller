@@ -1,0 +1,705 @@
+#loading {
+  --ld-ink: #1f2440;
+  --ld-paper: #fff1d6;
+  --ld-blue: #1f6feb;
+  --ld-hot: #ff6b4a;
+  --ld-cyan: #7fe3ff;
+  --ld-violet: #3b2f56;
+  --ld-brass: #d9a441;
+  --p: 0;
+
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--ld-paper);
+  font-family: 'Barlow Condensed', sans-serif;
+  user-select: none;
+}
+
+#loading.go {
+  pointer-events: none;
+  animation: ld-root-done 0.9s linear forwards;
+}
+
+/* Diagonal curtain wipe split: two full-bleed rotated half-planes that carry the shared backdrop */
+.ld-curtains {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform: rotate(-11deg);
+  pointer-events: none;
+}
+
+.ld-curtain {
+  position: absolute;
+  left: -160vmax;
+  width: 320vmax;
+  height: 160vmax;
+  overflow: hidden;
+  background: var(--ld-violet);
+  will-change: transform;
+}
+
+.ld-curtain-top {
+  bottom: -1px;
+}
+
+.ld-curtain-bot {
+  top: -1px;
+}
+
+.ld-scene {
+  position: absolute;
+  left: 50%;
+  width: 100vw;
+  height: 100vh;
+  background: radial-gradient(circle at 50% 54%, #4b3970 0%, #3b2f56 68%);
+}
+
+.ld-curtain-top .ld-scene {
+  bottom: 0;
+  transform: translate(-50%, 50%) rotate(11deg);
+}
+
+.ld-curtain-bot .ld-scene {
+  top: 0;
+  transform: translate(-50%, -50%) rotate(11deg);
+}
+
+.ld-sun {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: clamp(320px, 64vmin, 720px);
+  height: clamp(320px, 64vmin, 720px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 211, 122, 0.36) 0%,
+    rgba(255, 107, 74, 0.24) 36%,
+    rgba(255, 107, 74, 0.08) 60%,
+    rgba(59, 47, 86, 0) 74%
+  );
+  animation: ld-sun-breathe 9s ease-in-out infinite;
+}
+
+.ld-stripes {
+  position: absolute;
+  inset: -35%;
+  transform: rotate(-16deg);
+}
+
+.ld-stripe {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  will-change: transform;
+}
+
+.ld-stripe-a {
+  left: 14%;
+  width: 16%;
+  background: linear-gradient(90deg, transparent, rgba(127, 227, 255, 0.055), transparent);
+  animation: ld-stripe-drift-a 32s ease-in-out infinite alternate;
+}
+
+.ld-stripe-b {
+  left: 44%;
+  width: 22%;
+  background: linear-gradient(90deg, transparent, rgba(255, 107, 74, 0.065), transparent);
+  animation: ld-stripe-drift-b 38s ease-in-out infinite alternate;
+}
+
+.ld-stripe-c {
+  left: 72%;
+  width: 14%;
+  background: linear-gradient(90deg, transparent, rgba(255, 241, 214, 0.045), transparent);
+  animation: ld-stripe-drift-c 28s ease-in-out infinite alternate;
+}
+
+/* Two tyre tracks along the diagonal seam that streak in and open like a curtain */
+.ld-track {
+  position: absolute;
+  left: calc(50% - 65vmax);
+  width: 130vmax;
+  height: 18px;
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(31, 36, 64, 0.92) 0 18px,
+      rgba(255, 241, 214, 0.35) 18px 24px
+    );
+  box-shadow: 0 0 0 2px rgba(127, 227, 255, 0.45);
+}
+
+.ld-track-top {
+  bottom: 0;
+}
+
+.ld-track-bot {
+  top: 0;
+}
+
+#loading.go .ld-curtain-top {
+  animation: ld-curtain-open-top 0.9s cubic-bezier(0.7, 0, 0.16, 1) forwards;
+}
+
+#loading.go .ld-curtain-bot {
+  animation: ld-curtain-open-bot 0.9s cubic-bezier(0.7, 0, 0.16, 1) forwards;
+}
+
+#loading.go .ld-track {
+  animation: ld-track-streak 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Main centered stage */
+.ld-stage {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: clamp(8px, 2vh, 20px);
+  width: min(760px, 100%);
+  padding: clamp(16px, 4vw, 44px);
+  text-align: center;
+}
+
+#loading.go .ld-header,
+#loading.go .ld-hud {
+  animation: ld-fade-up 0.34s cubic-bezier(0.4, 0, 0.2, 1) 0.1s forwards;
+}
+
+/* Title: Bricolage Grotesque Variable + staggered steering-wheel letters */
+.ld-header {
+  display: grid;
+  justify-items: center;
+  gap: clamp(6px, 1.2vh, 12px);
+}
+
+.ld-title {
+  margin: 0;
+  font-family: 'Bricolage Grotesque Variable', sans-serif;
+  font-weight: 800;
+  font-size: clamp(46px, 9.5vw, 108px);
+  line-height: 0.88;
+  letter-spacing: -0.055em;
+  white-space: nowrap;
+  color: var(--ld-paper);
+  text-shadow: 0 6px 32px rgba(20, 12, 42, 0.65);
+}
+
+.ld-ch {
+  display: inline-block;
+  opacity: 0;
+  transform-origin: 50% 65%;
+  animation: ld-ch-in 0.62s cubic-bezier(0.2, 1.38, 0.36, 1) calc(var(--i, 0) * 42ms) both;
+}
+
+.ld-ch > span {
+  display: inline-block;
+  transform-origin: 50% 62%;
+  animation: ld-ch-tip 3.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) calc(0.62s + var(--i, 0) * 75ms) infinite;
+}
+
+.ld-slash {
+  color: var(--ld-hot);
+  letter-spacing: -0.14em;
+  margin-right: 0.04em;
+}
+
+.ld-slash + .ld-slash {
+  margin-right: 0.08em;
+}
+
+/* Tip line with smooth .swap fade */
+.ld-tip {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: clamp(18px, 2.6vw, 25px);
+  font-weight: 500;
+  line-height: 1.25;
+  color: rgba(255, 241, 214, 0.88);
+  text-shadow: 0 2px 12px rgba(20, 12, 42, 0.7);
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ld-tip.swap {
+  opacity: 0;
+  transform: translateY(5px);
+}
+
+/* Scalable SVG stage */
+.ld-car-wrap {
+  width: min(620px, 94vw);
+  max-height: 46vh;
+  display: grid;
+  place-items: center;
+}
+
+.ld-svg {
+  width: 100%;
+  height: auto;
+  max-height: 46vh;
+  display: block;
+  overflow: visible;
+}
+
+/* Tilting road line */
+.ld-tilt {
+  transform-origin: 0 0;
+  animation: ld-road-tilt 4.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+#loading.go .ld-tilt {
+  animation: ld-road-tilt-go 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ld-road-fill {
+  transform-origin: 0 4px;
+  transform: scaleX(var(--p, 0));
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ld-road-pip {
+  transform: translateX(calc(var(--p, 0) * 460px));
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Car winding squash, spring compression, notch clicks, and --p strain */
+.ld-car-squash {
+  transform-origin: 0 -20px;
+  transform: translate3d(calc(var(--p, 0) * -6px), calc(var(--p, 0) * 9px), 0) rotate(calc(var(--p, 0) * -2.6deg));
+  transition: transform 0.26s cubic-bezier(0.22, 1.38, 0.36, 1);
+}
+
+.ld-car-nudge {
+  transform-origin: 0 -30px;
+  animation: ld-notch-nudge 1.6s cubic-bezier(0.22, 1.4, 0.36, 1) infinite;
+}
+
+.ld-car-strain {
+  transform-origin: 0 -55px;
+  animation: ld-car-strain 0.16s linear infinite;
+}
+
+.ld-spring-coil {
+  transform-origin: 0 0;
+  transform: scaleY(calc(1 - var(--p, 0) * 0.34)) scaleX(calc(1 + var(--p, 0) * 0.14));
+  transition: transform 0.26s cubic-bezier(0.22, 1.38, 0.36, 1);
+}
+
+/* Hand-less brass wind-up key: stepped notch clicks with overshoot */
+.ld-key-click {
+  transform-origin: 0 0;
+  animation: ld-key-click 1.6s cubic-bezier(0.2, 1.45, 0.38, 1) infinite;
+}
+
+.ld-key-whirl {
+  transform-origin: 0 0;
+}
+
+/* Launch sequence when .go is added */
+#loading.go .ld-car-squash {
+  transform: translate3d(0, 0, 0) rotate(0deg);
+  transition: transform 0.14s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+#loading.go .ld-spring-coil {
+  transform: scaleY(1.12) scaleX(0.94);
+  transition: transform 0.14s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+#loading.go .ld-car-nudge,
+#loading.go .ld-car-strain,
+#loading.go .ld-key-click {
+  animation: none;
+}
+
+#loading.go .ld-key-whirl {
+  animation: ld-key-whirl 0.1s linear infinite;
+}
+
+#loading.go .ld-car-go {
+  animation: ld-car-launch 0.56s cubic-bezier(0.42, 0, 0.88, 0.34) forwards;
+}
+
+#loading.go .ld-wheel-spin {
+  animation: ld-wheel-spin 0.13s linear infinite;
+}
+
+/* Speed lines and dust bursts (hidden until .go) */
+.ld-streak {
+  opacity: 0;
+  transform-origin: right center;
+}
+
+#loading.go .ld-streak-1 { animation: ld-streak 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) 0.08s forwards; }
+#loading.go .ld-streak-2 { animation: ld-streak 0.46s cubic-bezier(0.2, 0.9, 0.3, 1) 0.05s forwards; }
+#loading.go .ld-streak-3 { animation: ld-streak 0.4s cubic-bezier(0.2, 0.9, 0.3, 1) 0.1s forwards; }
+#loading.go .ld-streak-4 { animation: ld-streak 0.44s cubic-bezier(0.2, 0.9, 0.3, 1) 0.07s forwards; }
+
+.ld-puff {
+  opacity: 0;
+  transform-origin: center;
+}
+
+#loading.go .ld-puff-1 { animation: ld-dust-1 0.48s cubic-bezier(0.16, 1, 0.3, 1) 0.06s forwards; }
+#loading.go .ld-puff-2 { animation: ld-dust-2 0.46s cubic-bezier(0.16, 1, 0.3, 1) 0.09s forwards; }
+#loading.go .ld-puff-3 { animation: ld-dust-3 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.11s forwards; }
+#loading.go .ld-puff-4 { animation: ld-dust-4 0.44s cubic-bezier(0.16, 1, 0.3, 1) 0.08s forwards; }
+#loading.go .ld-puff-5 { animation: ld-dust-5 0.52s cubic-bezier(0.16, 1, 0.3, 1) 0.13s forwards; }
+
+/* Progress readout */
+.ld-hud {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 16px 6px;
+  border-radius: 999px;
+  background: rgba(31, 36, 64, 0.72);
+  box-shadow: 0 6px 24px rgba(18, 10, 36, 0.45);
+}
+
+.ld-label {
+  font-size: clamp(14px, 2vw, 17px);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--ld-cyan);
+  opacity: calc(0.7 + var(--p, 0) * 0.3);
+}
+
+.ld-count {
+  min-width: 3.2ch;
+  text-align: right;
+  font-size: clamp(24px, 3.6vw, 34px);
+  font-weight: 700;
+  font-style: italic;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ld-paper);
+  transform: scale(calc(1 + var(--p, 0) * 0.08));
+  transform-origin: center;
+  transition: transform 0.18s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+/* Keyframes: strictly transform and opacity (plus final visibility toggle on root) */
+@keyframes ld-sun-breathe {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.92; }
+  50% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; }
+}
+
+@keyframes ld-stripe-drift-a {
+  0% { transform: translate3d(-4%, 0, 0); }
+  100% { transform: translate3d(5%, 0, 0); }
+}
+
+@keyframes ld-stripe-drift-b {
+  0% { transform: translate3d(4%, 0, 0); }
+  100% { transform: translate3d(-5%, 0, 0); }
+}
+
+@keyframes ld-stripe-drift-c {
+  0% { transform: translate3d(-3%, 0, 0); }
+  100% { transform: translate3d(4%, 0, 0); }
+}
+
+@keyframes ld-ch-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) rotate(-20deg) scale(0.84);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0) rotate(5deg) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes ld-ch-tip {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-6deg); }
+  50% { transform: rotate(0deg); }
+  75% { transform: rotate(6deg); }
+}
+
+@keyframes ld-road-tilt {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2deg); }
+}
+
+@keyframes ld-road-tilt-go {
+  to { transform: rotate(-3deg); }
+}
+
+@keyframes ld-key-click {
+  0%, 10% { transform: scaleY(1); }
+  13.5% { transform: scaleY(-0.2); }
+  17%, 35% { transform: scaleY(0.16); }
+  38.5% { transform: scaleY(-1.16); }
+  42%, 60% { transform: scaleY(-1); }
+  63.5% { transform: scaleY(0.2); }
+  67%, 85% { transform: scaleY(-0.16); }
+  88.5% { transform: scaleY(1.16); }
+  92%, 100% { transform: scaleY(1); }
+}
+
+@keyframes ld-key-whirl {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(-1); }
+}
+
+@keyframes ld-notch-nudge {
+  0%, 10% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  13.5% { transform: translate3d(-2px, 1.5px, 0) rotate(-1.6deg); }
+  18%, 35% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  38.5% { transform: translate3d(-2px, 1.5px, 0) rotate(-1.6deg); }
+  43%, 60% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  63.5% { transform: translate3d(-2px, 1.5px, 0) rotate(-1.6deg); }
+  68%, 85% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  88.5% { transform: translate3d(-2px, 1.5px, 0) rotate(-1.6deg); }
+  93%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+}
+
+@keyframes ld-car-strain {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  20% {
+    transform: translate3d(calc(var(--p, 0) * -2.2px), calc(var(--p, 0) * 1.4px), 0) rotate(calc(var(--p, 0) * -1.4deg));
+  }
+  40% {
+    transform: translate3d(calc(var(--p, 0) * 2.4px), calc(var(--p, 0) * -1.5px), 0) rotate(calc(var(--p, 0) * 1.5deg));
+  }
+  60% {
+    transform: translate3d(calc(var(--p, 0) * -1.8px), calc(var(--p, 0) * -1.1px), 0) rotate(calc(var(--p, 0) * -1.1deg));
+  }
+  80% {
+    transform: translate3d(calc(var(--p, 0) * 2px), calc(var(--p, 0) * 1.4px), 0) rotate(calc(var(--p, 0) * 1.2deg));
+  }
+}
+
+@keyframes ld-car-launch {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  18% {
+    transform: translate3d(-20px, 2px, 0) rotate(-3.5deg);
+  }
+  34% {
+    transform: translate3d(28px, -4px, 0) rotate(-2deg);
+  }
+  100% {
+    transform: translate3d(1850px, 0, 0) rotate(0.5deg);
+  }
+}
+
+@keyframes ld-wheel-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes ld-streak {
+  0% {
+    opacity: 0;
+    transform: translate3d(40px, 0, 0) scaleX(0.2);
+  }
+  25% {
+    opacity: 0.95;
+    transform: translate3d(-20px, 0, 0) scaleX(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-150px, 0, 0) scaleX(0.5);
+  }
+}
+
+@keyframes ld-dust-1 {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.25); }
+  22% { opacity: 0.95; transform: translate3d(-18px, -8px, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(-72px, -28px, 0) scale(1.6); }
+}
+
+@keyframes ld-dust-2 {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.25); }
+  24% { opacity: 0.9; transform: translate3d(-24px, -16px, 0) scale(1.05); }
+  100% { opacity: 0; transform: translate3d(-86px, -44px, 0) scale(1.55); }
+}
+
+@keyframes ld-dust-3 {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.3); }
+  20% { opacity: 0.92; transform: translate3d(-26px, -4px, 0) scale(1.1); }
+  100% { opacity: 0; transform: translate3d(-96px, -18px, 0) scale(1.7); }
+}
+
+@keyframes ld-dust-4 {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.2); }
+  26% { opacity: 0.85; transform: translate3d(-14px, -18px, 0) scale(0.95); }
+  100% { opacity: 0; transform: translate3d(-58px, -48px, 0) scale(1.4); }
+}
+
+@keyframes ld-dust-5 {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.25); }
+  22% { opacity: 0.88; transform: translate3d(-30px, -12px, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(-108px, -36px, 0) scale(1.65); }
+}
+
+@keyframes ld-track-streak {
+  0%, 8% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  26% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  78% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes ld-curtain-open-top {
+  0%, 24% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -145vmax, 0);
+  }
+}
+
+@keyframes ld-curtain-open-bot {
+  0%, 24% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 145vmax, 0);
+  }
+}
+
+@keyframes ld-fade-up {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0);
+  }
+}
+
+@keyframes ld-root-done {
+  0%, 99% {
+    visibility: visible;
+  }
+  100% {
+    visibility: hidden;
+  }
+}
+
+@media (max-height: 680px) {
+  .ld-stage {
+    gap: 8px;
+    padding: 14px 16px;
+  }
+  .ld-title {
+    font-size: clamp(40px, 8.5vw, 72px);
+  }
+  .ld-car-wrap {
+    max-height: 40vh;
+  }
+  .ld-svg {
+    max-height: 40vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-sun,
+  .ld-stripe,
+  .ld-ch,
+  .ld-ch > span,
+  .ld-tilt,
+  .ld-car-nudge,
+  .ld-car-strain,
+  .ld-key-click {
+    animation: none;
+  }
+
+  .ld-ch {
+    opacity: 1;
+  }
+
+  .ld-car-squash,
+  .ld-spring-coil,
+  .ld-count {
+    transform: none;
+    transition: none;
+  }
+
+  .ld-tip {
+    transition: opacity 0.2s linear;
+  }
+
+  .ld-tip.swap {
+    transform: none;
+  }
+
+  .ld-road-fill {
+    transition: transform 0.2s linear;
+  }
+
+  .ld-road-pip {
+    transition: transform 0.2s linear;
+  }
+
+  #loading.go {
+    animation: ld-reduced-fade 0.45s linear forwards;
+  }
+
+  #loading.go .ld-curtain-top,
+  #loading.go .ld-curtain-bot,
+  #loading.go .ld-track,
+  #loading.go .ld-car-go,
+  #loading.go .ld-key-whirl,
+  #loading.go .ld-wheel-spin,
+  #loading.go .ld-streak,
+  #loading.go .ld-puff,
+  #loading.go .ld-header,
+  #loading.go .ld-hud,
+  #loading.go .ld-tilt {
+    animation: none;
+  }
+}
+
+@keyframes ld-reduced-fade {
+  0% {
+    opacity: 1;
+    visibility: visible;
+  }
+  99% {
+    opacity: 0;
+    visibility: visible;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}

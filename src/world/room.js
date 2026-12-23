@@ -1,30 +1,25 @@
 // The room around the desk: window, sunset, walls, light. All surfaces are shaders written here.
 import * as THREE from 'three/webgpu';
-import { Fn, abs, color, cos, float, floor, fract, hash, instanceIndex, length, max, min, mix, mx_fractal_noise_float, mx_noise_float, positionLocal, positionWorld, pow, sin, smoothstep, step, time, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, color, float, floor, fract, hash, instanceIndex, length, max, mix, positionLocal, positionWorld, pow, sin, smoothstep, time, uv, vec2, vec3 } from 'three/tsl';
 import { DESK } from '../maps/desk.js';
+import { ToyMaterial, grain } from '../shader.js';
 import { bake, box, cyl, mesh, paint } from '../shapes.js';
+import { beams, drift, light } from './stage.js';
 
-export const SUN = new THREE.Vector3(-120, 82, -200).normalize();
+const SUN = [-120, 82, -200];
 
 function deskWood() {
-  const m = new THREE.MeshPhysicalNodeMaterial({ clearcoat: 0.25, clearcoatRoughness: 0.35 });
-  const p = positionWorld.xz;
-  const plank = floor(p.y.div(25));
-  const shift = hash(plank.add(20)).mul(300);
-  const long = vec3(p.x.mul(0.012).add(shift), p.y.mul(0.09), plank);
-  const warp = mx_fractal_noise_float(long, 3).mul(7);
-  const rings = sin(p.y.mul(0.55).add(warp)).mul(0.5).add(0.5);
-  const fibre = mx_noise_float(vec3(p.x.mul(0.12).add(shift), p.y.mul(3.2), 1)).mul(0.5).add(0.5);
-  const tone = hash(plank.add(7)).mul(0.22);
-  let wood = mix(color('#8A4B2A'), color('#C98B57'), rings.mul(0.55).add(fibre.mul(0.3)).add(tone));
+  const p = positionWorld.xz, plank = floor(p.y.div(25)), shift = hash(plank.add(20)).mul(7);
+  const long = grain(vec2(p.x.mul(0.0022).add(shift), p.y.mul(0.016).add(shift)));
+  const rings = sin(p.y.mul(0.55).add(long.r.mul(13))).mul(0.5).add(0.5);
+  const fibre = grain(vec2(p.x.mul(0.006).add(shift), p.y.mul(0.19))).g;
+  let wood = mix(color('#8A4B2A'), color('#C98B57'), rings.mul(0.5).add(fibre.mul(0.36)).add(hash(plank.add(7)).mul(0.22)));
   const edge = abs(fract(p.y.div(25)).sub(0.5)).mul(25); // 12.5 on a seam
   wood = wood.mul(mix(float(1), float(0.35), smoothstep(12.28, 12.42, edge)));
   // Someone forgot a coaster.
-  const ring = (cx, cy, r) => { const q = p.sub(vec2(cx, cy)); return smoothstep(0.9, 0.2, abs(length(q).sub(r).add(mx_noise_float(q.mul(0.25)).mul(0.5)))).mul(mx_noise_float(q.mul(0.12)).mul(0.6).add(0.6)); };
+  const ring = (cx, cy, r) => smoothstep(0.9, 0.2, abs(length(p.sub(vec2(cx, cy))).sub(r).add(fibre.sub(0.5)))).mul(long.g.add(0.25));
   wood = mix(wood, color('#4A2413'), max(ring(28, -8, 12.5), ring(38, -2, 12.5)).clamp(0, 1).mul(0.55));
-  m.colorNode = wood;
-  m.roughnessNode = fibre.mul(0.22).add(0.42);
-  return m;
+  return new ToyMaterial({ color: wood, rough: fibre.mul(0.2).add(0.42), coat: 0.3 });
 }
 
 function sunsetSky() {
@@ -32,8 +27,8 @@ function sunsetSky() {
   const p = uv();
   const low = color('#FFD27A').mul(1.9), mid = color('#FF8F6B').mul(1.25), high = color('#7F7BC4');
   let sky = mix(mix(low, mid, smoothstep(0.1, 0.42, p.y)), high, smoothstep(0.38, 0.95, p.y));
-  const drift = p.mul(vec2(7, 22)).add(vec2(time.mul(0.012), 0));
-  const cloud = smoothstep(0.05, 0.5, mx_fractal_noise_float(vec3(drift, 3), 4)).mul(smoothstep(0.2, 0.5, p.y));
+  const streak = p.mul(vec2(7, 22)).add(vec2(time.mul(0.012), 0));
+  const cloud = smoothstep(0.48, 0.78, grain(streak.mul(0.09)).r).mul(smoothstep(0.2, 0.5, p.y));
   sky = mix(sky, mix(color('#FFC59A').mul(1.7), color('#C98BB5'), smoothstep(0.35, 0.8, p.y)), cloud.mul(0.75));
   const sun = length(p.sub(vec2(0.235, 0.47)).mul(vec2(2.6, 1)));
   sky = sky.add(color('#FFE2A8').mul(smoothstep(0.055, 0.045, sun).mul(9).add(pow(max(float(0), float(1).sub(sun.mul(1.7))), float(5)).mul(1.6))));
@@ -87,9 +82,7 @@ function windowWall() {
 
 function curtain(x, turn) {
   const geo = new THREE.PlaneGeometry(70, 235, 70, 24);
-  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.95 });
-  m.colorNode = mix(color('#C85B48'), color('#E88A5C'), uv().y);
-  m.emissiveNode = color('#FF7A3C').mul(0.16); // the sun glows through the cloth
+  const m = new ToyMaterial({ side: THREE.DoubleSide, rough: 0.95, color: mix(color('#C85B48'), color('#E88A5C'), uv().y), glow: color('#FF7A3C').mul(0.16) }); // the sun glows through the cloth
   const loose = float(1).sub(uv().y);
   const wave = sin(positionLocal.x.mul(0.62).add(sin(time.mul(0.7).add(uv().y.mul(3))).mul(loose).mul(1.2))).mul(4).add(sin(time.mul(0.55).add(positionLocal.x.mul(0.05))).mul(loose).mul(7));
   m.positionNode = positionLocal.add(vec3(0, 0, wave));
@@ -122,43 +115,6 @@ function backOfRoom() {
   return back;
 }
 
-function sunShafts() {
-  // Slanted sheets of lit dust, following the real sun direction.
-  const g = new THREE.Group();
-  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });
-  const soft = smoothstep(0, 0.3, uv().x).mul(smoothstep(1, 0.7, uv().x)).mul(smoothstep(0, 0.35, uv().y)).mul(smoothstep(1, 0.8, uv().y));
-  const dust = mx_noise_float(vec3(positionWorld.xy.mul(0.03), time.mul(0.06))).mul(0.4).add(0.7);
-  m.colorNode = color('#FFB066').mul(soft).mul(dust).mul(0.085);
-  const flat = new THREE.Vector3(SUN.x, 0, SUN.z).normalize();
-  for (const [x, w] of [[-150, 60], [-105, 40], [-10, 70], [30, 44], [120, 64], [165, 40]]) {
-    const geo = new THREE.BufferGeometry();
-    const far = 190, side = new THREE.Vector3(flat.z, 0, -flat.x).multiplyScalar(-w / 2);
-    const start = new THREE.Vector3(x, 0, -124), end = start.clone().addScaledVector(flat, -far);
-    const drop = far * (SUN.y / Math.hypot(SUN.x, SUN.z));
-    const v = [end.clone().sub(side).setY(2), end.clone().add(side).setY(2), start.clone().add(side).setY(2 + drop), start.clone().sub(side).setY(2 + drop)];
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(v.flatMap((p) => p.toArray()), 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
-    geo.setIndex([0, 1, 2, 0, 2, 3]);
-    g.add(new THREE.Mesh(geo, m));
-  }
-  return g;
-}
-
-function motes() {
-  const m = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  const r = (n) => hash(instanceIndex.add(n * 1000));
-  const t = time.mul(0.25).add(r(4).mul(60));
-  m.positionNode = vec3(r(1).sub(0.5).mul(300).add(sin(t).mul(5)), r(2).mul(46).add(2).add(sin(t.mul(0.7)).mul(3)), r(3).sub(0.5).mul(190).add(cos(t.mul(0.8)).mul(5)));
-  m.scaleNode = r(5).mul(0.22).add(0.1);
-  m.colorNode = color('#FFD9A0').mul(1.6);
-  m.opacityNode = smoothstep(0.5, 0.1, length(uv().sub(0.5))).mul(sin(t.mul(2.2)).mul(0.35).add(0.5));
-  const s = new THREE.Sprite(m);
-  s.count = 420;
-  s.frustumCulled = false;
-  return s;
-}
-
 export function steam(x, y, z) {
   const m = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false });
   const life = fract(time.mul(0.16).add(hash(instanceIndex)));
@@ -174,9 +130,8 @@ export function steam(x, y, z) {
   return s;
 }
 
-export function buildRoom(scene, renderer) {
-  scene.fog = new THREE.Fog('#C98A86', 170, 620);
-  scene.background = new THREE.Color('#5B4A78');
+export function buildRoom(scene) {
+  const sun = light(scene, { tint: '#FFB26B', power: 7.5, from: SUN, sky: '#A9A2EA', ground: '#9A5A3A', soft: 1.7, air: '#C98A86', near: 170, far: 620, behind: '#5B4A78', reach: 175, mirror: { sky: '#8E86D8', ground: '#7A4630', glow: '#FFB877' } });
 
   const top = new THREE.Mesh(new THREE.BoxGeometry(DESK.hw * 2, 7, DESK.hd * 2, 1, 1, 1), deskWood());
   top.position.y = -3.5;
@@ -186,24 +141,8 @@ export function buildRoom(scene, renderer) {
   for (const x of [-1, 1]) for (const z of [-1, 1]) legs.add(mesh(cyl(6, 4, 145, 10), paint('#6B3A22', { rough: 0.8 }), x * 150, -92, z * 82));
   const sky = new THREE.Mesh(new THREE.PlaneGeometry(1500, 620), sunsetSky());
   sky.position.set(0, 170, -430);
-  scene.add(top, bake(legs), sky, windowWall(), curtain(-190, 0.12), curtain(190, -0.12), backOfRoom(), sunShafts(), motes());
+  scene.add(top, bake(legs), sky, windowWall(), curtain(-190, 0.12), curtain(190, -0.12), backOfRoom(), beams([[-120, 20, 60], [-60, 50, 44], [10, 10, 70], [60, 40, 44], [130, 0, 60]], SUN), drift(420, { area: [300, 46, 190], sway: 5 }));
   hills(scene);
 
-  const sun = new THREE.DirectionalLight('#FFB26B', 7.5);
-  sun.position.copy(SUN).multiplyScalar(380);
-  sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -215, right: 215, top: 110, bottom: -110, near: 60, far: 640 });
-  sun.shadow.mapSize.set(4096, 4096);
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.12;
-  sun.shadow.radius = 2.2;
-  scene.add(sun, sun.target, new THREE.HemisphereLight('#A9A2EA', '#9A5A3A', 1.5));
-
-  // What shiny things reflect: a dark room with one bright window.
-  const env = new THREE.Scene();
-  env.background = new THREE.Color('#4B4266');
-  const glow = (c, k, w, h, x, y, z) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); p.position.set(x, y, z); p.lookAt(0, 0, 0); env.add(p); };
-  glow('#FFB877', 7, 9, 4, -1, 3, -6); glow('#FFE0B0', 3, 1.2, 7, 4, 2, -5); glow('#8E86D8', 1.6, 12, 12, 0, 9, 2); glow('#B5673C', 0.9, 14, 14, 0, -5, 0);
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, 0.03).texture;
-  scene.environmentIntensity = 0.55;
+  return sun;
 }

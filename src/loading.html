@@ -1,0 +1,191 @@
+<div id="loading" role="status" aria-label="Loading">
+  <div class="ld-curtains" aria-hidden="true">
+    <div class="ld-curtain ld-curtain-top">
+      <div class="ld-scene">
+        <div class="ld-sun"></div>
+        <div class="ld-stripes">
+          <span class="ld-stripe ld-stripe-a"></span>
+          <span class="ld-stripe ld-stripe-b"></span>
+          <span class="ld-stripe ld-stripe-c"></span>
+        </div>
+      </div>
+      <div class="ld-track ld-track-top"></div>
+    </div>
+    <div class="ld-curtain ld-curtain-bot">
+      <div class="ld-scene">
+        <div class="ld-sun"></div>
+        <div class="ld-stripes">
+          <span class="ld-stripe ld-stripe-a"></span>
+          <span class="ld-stripe ld-stripe-b"></span>
+          <span class="ld-stripe ld-stripe-c"></span>
+        </div>
+      </div>
+      <div class="ld-track ld-track-bot"></div>
+    </div>
+  </div>
+
+  <div class="ld-stage">
+    <header class="ld-header">
+      <h1 class="ld-title" aria-label="Tilt//Race">
+        <span class="ld-ch" style="--i:0" aria-hidden="true"><span>T</span></span><span class="ld-ch" style="--i:1" aria-hidden="true"><span>i</span></span><span class="ld-ch" style="--i:2" aria-hidden="true"><span>l</span></span><span class="ld-ch" style="--i:3" aria-hidden="true"><span>t</span></span><span class="ld-ch ld-slash" style="--i:4" aria-hidden="true"><span>/</span></span><span class="ld-ch ld-slash" style="--i:5" aria-hidden="true"><span>/</span></span><span class="ld-ch" style="--i:6" aria-hidden="true"><span>R</span></span><span class="ld-ch" style="--i:7" aria-hidden="true"><span>a</span></span><span class="ld-ch" style="--i:8" aria-hidden="true"><span>c</span></span><span class="ld-ch" style="--i:9" aria-hidden="true"><span>e</span></span>
+      </h1>
+      <p id="loading-tip" class="ld-tip">Your phone is the steering wheel.</p>
+    </header>
+
+    <div class="ld-car-wrap" aria-hidden="true">
+      <svg class="ld-svg" viewBox="0 0 640 320" width="640" height="320" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="ld-brass" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ffe598"/>
+            <stop offset="48%" stop-color="#d9a441"/>
+            <stop offset="100%" stop-color="#8c5f14"/>
+          </linearGradient>
+          <linearGradient id="ld-body-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#3b8bff"/>
+            <stop offset="52%" stop-color="#1f6feb"/>
+            <stop offset="100%" stop-color="#144cb0"/>
+          </linearGradient>
+          <linearGradient id="ld-glass-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#36467a"/>
+            <stop offset="100%" stop-color="#1f2440"/>
+          </linearGradient>
+          <linearGradient id="ld-road-grad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#ff6b4a"/>
+            <stop offset="65%" stop-color="#ffb17a"/>
+            <stop offset="100%" stop-color="#7fe3ff"/>
+          </linearGradient>
+        </defs>
+
+        <g transform="translate(320 250)">
+          <g class="ld-tilt">
+            <g class="ld-road">
+              <rect class="ld-road-bg" x="-230" y="-4" width="460" height="8" rx="4" fill="#1f2440" fill-opacity="0.85"/>
+              <g transform="translate(-230 -4)">
+                <rect class="ld-road-fill" x="0" y="0" width="460" height="8" rx="4" fill="url(#ld-road-grad)"/>
+              </g>
+              <g transform="translate(-230 0)">
+                <polygon class="ld-road-pip" points="0,-7 7,0 0,7 -7,0" fill="#fff1d6" stroke="#1f2440" stroke-width="2"/>
+              </g>
+              <line x1="-230" y1="-9" x2="-230" y2="9" stroke="#fff1d6" stroke-opacity="0.4" stroke-width="2" stroke-linecap="round"/>
+              <line x1="230" y1="-9" x2="230" y2="9" stroke="#7fe3ff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/>
+            </g>
+
+            <g transform="translate(16 0)">
+              <g class="ld-car-go">
+                <g class="ld-speed">
+                  <rect class="ld-streak ld-streak-1" x="-295" y="-128" width="96" height="4" rx="2" fill="#7fe3ff"/>
+                  <rect class="ld-streak ld-streak-2" x="-320" y="-92" width="128" height="5" rx="2.5" fill="#fff1d6"/>
+                  <rect class="ld-streak ld-streak-3" x="-285" y="-58" width="84" height="4" rx="2" fill="#ff6b4a"/>
+                  <rect class="ld-streak ld-streak-4" x="-310" y="-24" width="110" height="3.5" rx="1.75" fill="#fff1d6"/>
+                </g>
+
+                <g class="ld-dust" transform="translate(-142 -10)">
+                  <circle class="ld-puff ld-puff-1" cx="0" cy="0" r="14" fill="#fff1d6"/>
+                  <circle class="ld-puff ld-puff-2" cx="-10" cy="-8" r="11" fill="#ffd37a"/>
+                  <circle class="ld-puff ld-puff-3" cx="-16" cy="2" r="13" fill="#fff1d6"/>
+                  <circle class="ld-puff ld-puff-4" cx="-6" cy="-14" r="9" fill="#ff6b4a"/>
+                  <circle class="ld-puff ld-puff-5" cx="-22" cy="-6" r="10" fill="#fff1d6"/>
+                </g>
+
+                <g class="ld-car-squash">
+                  <g class="ld-car-nudge">
+                    <g class="ld-car-strain">
+                      <g transform="translate(-156 -88) rotate(-18)">
+                        <rect x="-10" y="-7" width="16" height="14" rx="4" fill="#8c5f14" stroke="#1f2440" stroke-width="2.5"/>
+                        <rect x="-50" y="-4" width="44" height="8" rx="4" fill="url(#ld-brass)" stroke="#1f2440" stroke-width="2.5"/>
+                        <g transform="translate(-56 0)">
+                          <g class="ld-key-click">
+                            <g class="ld-key-whirl">
+                              <path fill-rule="evenodd" d="M -2 -3 C -18 -5 -26 -18 -25 -32 C -24 -45 -10 -50 2 -48 C 14 -46 21 -34 19 -20 C 17 -8 8 -4 2 -3 L 2 3 C 8 4 17 8 19 20 C 21 34 14 46 2 48 C -10 50 -24 45 -25 32 C -26 18 -18 5 -2 3 Z M -11 -28 C -11 -35 -5 -38 2 -37 C 8 -36 10 -29 8 -22 C 6 -15 -1 -13 -6 -16 C -10 -19 -11 -23 -11 -28 Z M -11 28 C -11 23 -10 19 -6 16 C -1 13 6 15 8 22 C 10 29 8 36 2 37 C -5 38 -11 35 -11 28 Z" fill="url(#ld-brass)" stroke="#1f2440" stroke-width="3" stroke-linejoin="round"/>
+                              <path d="M -17 -35 C -12 -43 -2 -44 7 -41" stroke="#fff1d6" stroke-width="2.5" stroke-linecap="round" opacity="0.65"/>
+                            </g>
+                          </g>
+                        </g>
+                      </g>
+
+                      <rect x="-170" y="-40" width="22" height="10" rx="4" fill="url(#ld-brass)" stroke="#1f2440" stroke-width="2.5"/>
+                      <rect x="-148" y="-36" width="296" height="14" rx="5" fill="#1b2036"/>
+                      <path d="M -146 -36 A 47 47 0 0 1 -60 -36 Z" fill="#14182b"/>
+                      <path d="M 60 -36 A 47 47 0 0 1 146 -36 Z" fill="#14182b"/>
+
+                      <rect x="-142" y="-114" width="12" height="34" rx="3" fill="#1b2036" stroke="#1f2440" stroke-width="2"/>
+                      <rect x="-160" y="-124" width="44" height="11" rx="5" transform="rotate(-7 -138 -118)" fill="#fff1d6" stroke="#1f2440" stroke-width="2.5"/>
+
+                      <path d="M -112 -102 C -106 -128 -90 -142 -66 -144 L 22 -144 C 46 -144 68 -124 88 -96 Z" fill="url(#ld-glass-grad)" stroke="#1f2440" stroke-width="3" stroke-linejoin="round"/>
+                      <path d="M -86 -136 L -12 -136 L -34 -102 L -96 -102 Z" fill="#7fe3ff" opacity="0.16"/>
+                      <path d="M 14 -136 L 34 -136 L 62 -102 L 26 -102 Z" fill="#7fe3ff" opacity="0.22"/>
+
+                      <path d="M -100 -138 C -86 -148 -68 -150 -48 -150 L 18 -150 C 32 -150 42 -145 48 -137 L -100 -137 Z" fill="#1f6feb" stroke="#1f2440" stroke-width="3" stroke-linejoin="round"/>
+                      <path d="M -68 -150 L 18 -150 L 22 -146 L -70 -146 Z" fill="#fff1d6"/>
+
+                      <line x1="-88" y1="-138" x2="-104" y2="-98" stroke="#1f6feb" stroke-width="8" stroke-linecap="round"/>
+                      <line x1="-22" y1="-140" x2="-22" y2="-96" stroke="#1f6feb" stroke-width="8" stroke-linecap="round"/>
+                      <line x1="36" y1="-139" x2="72" y2="-96" stroke="#1f6feb" stroke-width="8" stroke-linecap="round"/>
+
+                      <path d="M -155 -40 L -150 -40 A 47 47 0 0 1 -56 -40 L 56 -40 A 47 47 0 0 1 150 -40 L 158 -40 L 164 -62 C 162 -82 132 -90 88 -96 L 36 -100 L -116 -104 C -144 -104 -158 -92 -160 -74 Z" fill="url(#ld-body-grad)" stroke="#1f2440" stroke-width="3" stroke-linejoin="round"/>
+
+                      <path d="M 76 -97 L 146 -86 C 154 -84 158 -81 160 -78 L 80 -91 Z" fill="#fff1d6" opacity="0.92"/>
+                      <path d="M -146 -94 C -120 -98 -30 -96 42 -94" stroke="#7fe3ff" stroke-opacity="0.35" stroke-width="3" stroke-linecap="round"/>
+
+                      <circle cx="-4" cy="-68" r="20" fill="#fff1d6" stroke="#1f2440" stroke-width="2.5"/>
+                      <text x="-4" y="-60" text-anchor="middle" fill="#1f2440" font-family="'Barlow Condensed', sans-serif" font-weight="700" font-style="italic" font-size="25">1</text>
+
+                      <rect x="44" y="-108" width="22" height="13" rx="5" fill="#fff1d6" stroke="#1f2440" stroke-width="2.5"/>
+
+                      <ellipse cx="154" cy="-64" rx="7" ry="11" fill="#fff1d6" stroke="#1f2440" stroke-width="2.5"/>
+                      <ellipse cx="155" cy="-64" rx="3.5" ry="6" fill="#ffd37a"/>
+                      <rect x="-162" y="-76" width="9" height="16" rx="4" fill="#ff6b4a" stroke="#1f2440" stroke-width="2.5"/>
+
+                      <rect x="148" y="-44" width="22" height="16" rx="7" fill="#fff1d6" stroke="#1f2440" stroke-width="2.5"/>
+                      <rect x="-168" y="-46" width="22" height="16" rx="7" fill="#fff1d6" stroke="#1f2440" stroke-width="2.5"/>
+                    </g>
+                  </g>
+                </g>
+
+                <g transform="translate(-103 -36)">
+                  <g class="ld-spring-coil">
+                    <path d="M 0 -2 L -10 -9 L 10 -16 L -10 -23 L 10 -30 L -10 -37 L 10 -44 L 0 -50" stroke="#1f2440" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M 0 -2 L -10 -9 L 10 -16 L -10 -23 L 10 -30 L -10 -37 L 10 -44 L 0 -50" stroke="#d9a441" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                  </g>
+                </g>
+                <g transform="translate(103 -36)">
+                  <g class="ld-spring-coil">
+                    <path d="M 0 -2 L -10 -9 L 10 -16 L -10 -23 L 10 -30 L -10 -37 L 10 -44 L 0 -50" stroke="#1f2440" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M 0 -2 L -10 -9 L 10 -16 L -10 -23 L 10 -30 L -10 -37 L 10 -44 L 0 -50" stroke="#d9a441" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                  </g>
+                </g>
+
+                <g class="ld-wheel-rear" transform="translate(-103 -36)">
+                  <g class="ld-wheel-spin">
+                    <circle cx="0" cy="0" r="36" fill="#1b2036" stroke="#1f2440" stroke-width="3"/>
+                    <circle cx="0" cy="0" r="30" fill="none" stroke="#2d3559" stroke-width="2" stroke-dasharray="7 6"/>
+                    <circle cx="0" cy="0" r="22" fill="#fff1d6" stroke="#1f2440" stroke-width="2.5"/>
+                    <circle cx="0" cy="0" r="15" fill="#1f6feb"/>
+                    <path d="M 0 -15 L 0 15 M -14 -5 L 14 5 M -9 12 L 9 -12" stroke="#fff1d6" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="0" cy="0" r="6" fill="url(#ld-brass)" stroke="#1f2440" stroke-width="2"/>
+                  </g>
+                </g>
+
+                <g class="ld-wheel-front" transform="translate(103 -36)">
+                  <g class="ld-wheel-spin">
+                    <circle cx="0" cy="0" r="36" fill="#1b2036" stroke="#1f2440" stroke-width="3"/>
+                    <circle cx="0" cy="0" r="30" fill="none" stroke="#2d3559" stroke-width="2" stroke-dasharray="7 6"/>
+                    <circle cx="0" cy="0" r="22" fill="#fff1d6" stroke="#1f2440" stroke-width="2.5"/>
+                    <circle cx="0" cy="0" r="15" fill="#1f6feb"/>
+                    <path d="M 0 -15 L 0 15 M -14 -5 L 14 5 M -9 12 L 9 -12" stroke="#fff1d6" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="0" cy="0" r="6" fill="url(#ld-brass)" stroke="#1f2440" stroke-width="2"/>
+                  </g>
+                </g>
+              </g>
+            </g>
+          </g>
+        </g>
+      </svg>
+    </div>
+
+    <div class="ld-hud">
+      <span class="ld-label">WINDING</span>
+      <span id="loading-count" class="ld-count">0%</span>
+    </div>
+  </div>
+</div>

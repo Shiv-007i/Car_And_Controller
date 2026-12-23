@@ -1,6 +1,7 @@
 // The road and everything that belongs to it: curbs, bridges, pillars, boost pads, jumps, rails and the start gate.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, color, float, floor, fract, mix, mx_fractal_noise_float, mx_noise_float, positionWorld, sin, smoothstep, step, time, vec2, vec3 } from 'three/tsl';
+import { abs, attribute, color, float, floor, fract, mix, positionWorld, smoothstep, step, time, vec2 } from 'three/tsl';
+import { ToyMaterial, grain } from '../shader.js';
 import { bake, box, cyl, mesh, paint } from '../shapes.js';
 
 const THICK = 1.2;
@@ -8,10 +9,9 @@ const THICK = 1.2;
 export const ROAD = { base: '#8D8799', shoulder: '#A49EB0', line: '#FFF1D6', curbs: ['#FFF1D6', '#E2503B'], ink: '#1F2440', side: '#C98B57', post: '#C9973F', rails: ['#E2503B', '#FFF1D6'], glow: 0, rough: 0.88, bank: false };
 
 function roadPaint(track, look) {
-  const m = new THREE.MeshStandardNodeMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const a = abs(attribute('across', 'float')), s = attribute('along', 'float'), half = float(track.half);
   const line = color(look.line);
-  const pulp = mx_noise_float(vec3(positionWorld.xz.mul(1.7), 2)).mul(0.05).add(mx_fractal_noise_float(vec3(positionWorld.xz.mul(0.09), 5), 3).mul(0.09));
+  const pulp = grain(positionWorld.xz.mul(0.011)).r.sub(0.5).mul(0.3).add(grain(positionWorld.xz.mul(0.13)).a.sub(0.5).mul(0.09));
   const stripe = (at, w) => smoothstep(w + 0.05, w, abs(a.sub(at)));
   const lines = stripe(half.sub(0.75), 0.22).mul(0.9).max(step(a, float(0.2)).mul(step(fract(s.div(9)), float(0.5))).mul(0.8));
   let c = mix(color(look.base).mul(pulp.add(1)), line, lines);
@@ -21,10 +21,7 @@ function roadPaint(track, look) {
   c = mix(c, mix(color(look.shoulder), curb, curved), step(half, a));
   const q = floor(vec2(attribute('across', 'float').div(1.25), s.div(1.25)));
   const check = fract(q.x.add(q.y).mul(0.5)).mul(2);
-  m.colorNode = mix(c, mix(line, color(look.ink), check), step(s, float(3.75)).mul(step(a, half)));
-  m.roughnessNode = float(look.rough);
-  if (look.glow) m.emissiveNode = line.mul(lines).mul(look.glow);
-  return m;
+  return new ToyMaterial({ color: mix(c, mix(line, color(look.ink), check), step(s, float(3.75)).mul(step(a, half))), rough: look.rough, glow: look.glow ? line.mul(lines).mul(look.glow) : null, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 }
 
 const strip = (attributes, index) => {

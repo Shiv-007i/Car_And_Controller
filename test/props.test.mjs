@@ -15,3 +15,29 @@ for (const [name, want] of Object.entries(WANT)) test(`${name} stands on the des
   assert.ok(Math.abs(box.min.y) < 0.25, text);
   want.forEach((w, i) => w && assert.ok(Math.abs(size[i] - w) <= Math.max(0.3, w * 0.08), text));
 });
+
+const { MAPS } = await import('../src/maps/index.js');
+const { CARS } = await import('../src/cars/index.js');
+for (const map of Object.values(MAPS)) if (map.world) test(`${map.id}: every prop can be built, stands on the ground and fits what the car bumps into`, async () => {
+  const mod = await import(`../src/props/${map.world}.js`), wrong = [], seen = new Map();
+  const models = [...map.placed(map.track()).map(([m, a, , , , s]) => [m, a, s]), ...map.loose.map(([m, a]) => [m, a, null])];
+  for (const [name, args, shape] of models) {
+    const key = name + JSON.stringify(args);
+    if (seen.has(key)) continue;
+    const make = mod[name.split('.')[1]];
+    if (!make) { wrong.push(`${name} does not exist`); seen.set(key); continue; }
+    const box = new THREE.Box3().setFromObject(make(...args), true), size = box.getSize(new THREE.Vector3());
+    seen.set(key);
+    if (Math.abs(box.min.y) > 0.6) wrong.push(`${key} stands at ${box.min.y.toFixed(2)}`);
+    if (shape && !Array.isArray(shape)) {
+      const [w, d] = shape.r ? [shape.r * 2, shape.r * 2] : [shape.w, shape.d];
+      if (size.x < w * 0.8 || size.z < d * 0.7) wrong.push(`${key} is ${size.x.toFixed(1)} x ${size.z.toFixed(1)}, the car hits ${w} x ${d}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+for (const id in CARS) test(`${id} fits the shared chassis`, () => {
+  const { make, tint, number } = CARS[id], car = make(tint, number), box = new THREE.Box3().setFromObject(car.group, true);
+  assert.ok(box.min.x > -1.35 && box.max.x < 1.35 && box.min.z > -2.6 && box.max.z < 2.6 && box.min.y > 0.1 && box.max.y < 3.3, JSON.stringify(box));
+  assert.ok(car.lamps.length && car.tails.length && car.pipes.length && car.key.length === 3 && car.aerial.length === 3);
+});

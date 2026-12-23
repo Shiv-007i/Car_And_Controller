@@ -8,14 +8,14 @@ import { Keyboard } from './keyboard.js';
 import * as L from '../maps/desk.js';
 import { buildRails, buildRoad, startGate, wedge } from './road.js';
 import { buildRoom, steam } from './room.js';
+import { ToyMaterial } from '../shader.js';
 import { bake, box, cyl, mesh, paint } from '../shapes.js';
 
 function notebook(w, d) {
   const g = new THREE.Group();
-  const page = new THREE.MeshStandardNodeMaterial({ roughness: 0.92 });
   const p = positionLocal.xz, line = (v) => smoothstep(0.1, 0.03, abs(fract(v.div(4)).sub(0.5)).mul(4));
   const c = mix(color('#FBF1DC'), color('#A9B7D6'), max(line(p.x), line(p.y)).mul(0.6));
-  page.colorNode = c;
+  const page = new ToyMaterial({ rough: 0.92, color: c });
   g.add(mesh(box(w, 0.3, d, 0.14), paint('#C85B48', { rough: 0.7 }), 0, 0.15, 0));
   const sheet = mesh(new THREE.BoxGeometry(w - 3, 0.3, d - 3), page, 0, 0.42, 0);
   const rings = new THREE.Group();
@@ -26,17 +26,16 @@ function notebook(w, d) {
 }
 
 function ruler(length) {
-  const m = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.4, clearcoat: 0.5 });
   const p = positionLocal.xz;
   const tick = (every, reach, w) => step(abs(fract(p.x.div(every)).sub(0.5)).mul(every), float(w)).mul(step(p.y, float(-8 + reach)));
   const marks = max(max(tick(1.2, 1.6, 0.09), tick(6, 2.6, 0.13)), tick(12, 4, 0.18));
   const lane = step(abs(p.y.sub(2)), float(0.22)).mul(step(fract(p.x.div(10)), float(0.55))); // centre dashes
-  m.colorNode = mix(color('#F2BE4E'), color('#3A2A2A'), max(marks, lane.mul(0.7)));
+  const m = new ToyMaterial({ rough: 0.4, coat: 0.5, color: mix(color('#F2BE4E'), color('#3A2A2A'), max(marks, lane.mul(0.7))) });
   return mesh(box(length, 0.5, 16, 0.2), m, 0, 0.25, 0);
 }
 
-export function buildDesk(scene, renderer, track, solids) {
-  buildRoom(scene, renderer);
+export function buildDesk(scene, track, solids) {
+  const sun = buildRoom(scene);
   const put = (model, x, z, turn = 0, y = 0) => { model.position.set(x, y, z); model.rotation.y = turn; scene.add(model); return model; };
   const still = (model, ...at) => put(bake(model), ...at);
   const { KEYS, RAMP, BOOK, DOWN, RULER, NOTE, MUG, GATE, LAMP, PLANT, CUP, CUBE, NOTES, TAPE } = L;
@@ -86,7 +85,7 @@ export function buildDesk(scene, renderer, track, solids) {
   scene.add(plane);
 
   return {
-    solids, dominoes: dominoes.items,
+    sun, dominoes: dominoes.items,
     update(cars, dt, now, hear, bump) {
       keyboard.update(cars, dt, (k, i) => { hear('key', 0.5, i); bump(); });
       dominoes.update(cars, dt, () => hear('click', 0.6));

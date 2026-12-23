@@ -13,7 +13,7 @@ export const beach = makeMap({
     [66, 46], [10, 28], [-50, 46], [-110, 36], [-160, 42], ...arc(-176, 87, 45, 250, 90, 5),
   ],
   kickers: [[0.55, 0, 10, 15, 3.2]],
-  scatter: [['beach.palm', [[]], 7, { r: 4, h: 80 }, 12], ['beach.umbrella', [[]], 7, { r: 2, h: 72 }, 20], ['beach.bucket', [['#EE4B6A'], ['#FFD04A'], ['#37B7C3']], 8, { r: 11, h: 21 }, 12], ['beach.beachBall', [[]], 5, { r: 9, h: 18 }, 10], ['beach.crab', [[]], 6, { r: 7, h: 8 }, 8], ['beach.coolBox', [[]], 3, { r: 17, h: 20 }, 18]],
+  scatter: [['beach.palm', [[]], 7, { r: 4, h: 80 }, 12], ['beach.umbrella', [[]], 7, { r: 2, h: 72 }, 20], ['beach.bucket', [['#EE4B6A'], ['#FFD04A'], ['#37B7C3']], 8, { r: 11, h: 21 }, 12], ['beach.beachBall', [[]], 5, { r: 9, h: 18 }, 10], ['beach.crab', [[]], 6, { w: 13, d: 8, h: 8 }, 8], ['beach.coolBox', [[]], 3, { r: 17, h: 20 }, 18]],
   props: [
     ['beach.sandcastle', [], 0, -116, Math.PI / 2, GATE],
     ['beach.palm', [], -160, -76, 0, { r: 4, h: 80 }], ['beach.palm', [], -246, -140, 2, { r: 4, h: 80 }], ['beach.palm', [], 246, 140, 4, { r: 4, h: 80 }], ['beach.palm', [], -176, 88, 1, { r: 4, h: 80 }],

@@ -9,9 +9,9 @@ function rug([hw, hd], night) {
   const p = positionWorld.xz, cell = p.div(62), id = down(cell), q = fract(cell).sub(0.5).abs();
   const square = smoothstep(0.41, 0.4, max(q.x, q.y).add(min(q.x, q.y).mul(0.06))); // printed city blocks with round corners
   const pick = hash(id.x.add(id.y.mul(57)).add(500));
-  const [a, b, c, d] = night ? ['#2E3A78', '#3C3F8C', '#2B5A78', '#4A3A82'] : ['#6FB7A8', '#F0C36A', '#E88F6E', '#8FA6DA'];
+  const [a, b, c, d] = night ? ['#4C4A8E', '#7A4F92', '#2F7480', '#A05A78'] : ['#6FB7A8', '#F0C36A', '#E88F6E', '#8FA6DA'];
   let k = mix(mix(color(a), color(b), step(0.35, pick)), mix(color(c), color(d), step(0.82, pick)), step(0.62, pick));
-  k = mix(color(night ? '#222A5C' : '#F1E3C8'), k, square);
+  k = mix(color(night ? '#3A3468' : '#F1E3C8'), k, square);
   const river = abs(p.y.sub(sin(p.x.mul(0.012)).mul(60)).add(20)).sub(17); // a river winds through town
   k = mix(k, color(night ? '#2F74A8' : '#69BDE0'), smoothstep(1, -1, river));
   k = mix(k, color(night ? '#8FC3EA' : '#FFFFFF'), smoothstep(1.2, 0.4, abs(river.add(4))).mul(0.5));
@@ -22,13 +22,13 @@ function rug([hw, hd], night) {
 }
 
 function room([hw, hd], night) {
-  const g = new THREE.Group(), wall = paint(night ? '#3D3A6E' : '#E9C9A8', { rough: 1 }), trim = paint(night ? '#5A5690' : '#FFF1D6', { rough: 0.7 }), wood = paint(night ? '#4A3550' : '#B9794B', { rough: 0.8 });
+  const g = new THREE.Group(), wall = paint(night ? '#5B4C86' : '#E9C9A8', { rough: 1 }), trim = paint(night ? '#5A5690' : '#FFF1D6', { rough: 0.7 }), wood = paint(night ? '#4A3550' : '#B9794B', { rough: 0.8 });
   const X = hw + 230, Z = hd + 190;
   g.add(mesh(box(X * 2, 10, Z * 2, 0.2), wood, 0, -7.2, 0));
   for (const s of [-1, 1]) {
     g.add(mesh(box(X * 2, 460, 10, 0.2), wall, 0, 220, s * Z), mesh(box(10, 460, Z * 2, 0.2), wall, s * X, 220, 0));
     g.add(mesh(box(X * 2, 26, 14, 1), trim, 0, 11, s * Z), mesh(box(14, 26, Z * 2, 1), trim, s * X, 11, 0));
-    for (let i = -8; i <= 8; i++) g.add(mesh(box(16, 420, 1, 0.1), paint(night ? '#454280' : '#F3D9BC', { rough: 1 }), i * 70, 240, s * (Z - 6)));
+    for (let i = -8; i <= 8; i++) g.add(mesh(box(16, 420, 1, 0.1), paint(night ? '#66568F' : '#F3D9BC', { rough: 1 }), i * 70, 240, s * (Z - 6)));
   }
   // The wooden frame around the rug keeps cars on it.
   for (const s of [-1, 1]) g.add(mesh(box(hw * 2 + 12, 9, 6, 1), paint('#C98B57'), 0, 4.5, s * (hd + 3)), mesh(box(6, 9, hd * 2 + 12, 1), paint('#C98B57'), s * (hw + 3), 4.5, 0));
@@ -57,7 +57,7 @@ function windowPane([hw, hd], night) {
 export function dress({ scene, map, night }) {
   const from = night ? [0.35, 0.75, -0.6] : [0.45, 0.8, -0.5], [hw, hd] = map.size;
   const sun = light(scene, night
-    ? { tint: '#A9BCFF', power: 3.4, from, sky: '#7C86E0', ground: '#6A3F5C', soft: 1.7, air: '#3B3A78', near: 260, far: 1000, mirror: { sky: '#6E7BE0', ground: '#5A3550', glow: '#FFB46A' } }
+    ? { tint: '#D9D6FF', power: 4.6, from, sky: '#A79BE6', ground: '#A0606A', soft: 2.5, air: '#5A4A86', near: 260, far: 1100, mirror: { sky: '#6E7BE0', ground: '#5A3550', glow: '#FFB46A' } }
     : { tint: '#FFE3B4', power: 5.6, from, sky: '#BFD4FF', ground: '#C08A5C', soft: 1.7, air: '#E7CDB4', near: 320, far: 1300, mirror: { sky: '#CFE2FF', ground: '#A87850', glow: '#FFF0C8' } });
   scene.add(floor(map.size, rug(map.size, night)), room(map.size, night), windowPane(map.size, night));
 
@@ -76,7 +76,7 @@ export function dress({ scene, map, night }) {
   return {
     sun, lamps,
     road: night
-      ? { base: '#3D4270', shoulder: '#565C94', line: '#FFE08A', curbs: ['#FFF1D6', '#FF7A3C'], side: '#C98B57', glow: 0.5, rails: ['#FFB23C', '#FFF1D6'], railGlow: 0.35 }
+      ? { base: '#77718F', shoulder: '#9A92B4', line: '#FFE08A', curbs: ['#FFF1D6', '#FF7A3C'], side: '#C98B57', glow: 0.5, rails: ['#FFB23C', '#FFF1D6'], railGlow: 0.35 }
       : { base: '#6B6F8E', shoulder: '#8B90B0', line: '#FFF6DC', curbs: ['#FFF6DC', '#E2503B'], side: '#D9A066', rails: ['#E2503B', '#FFF6DC'] },
   };
 }

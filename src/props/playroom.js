@@ -249,7 +249,7 @@ export function trainEngine() {
   // Front buffer beam & tapered cowcatcher (reaching x = +13.0)
   g.add(mesh(box(1.1, 2.1, 11.4, 0.18), inkMat, 11.85, 3.45, 0));
   const catcher = taper(box(1.6, 2.2, 9.8, 0.15), 0.35, 0.45, -0.45);
-  catcher.rotation.z = -0.15;
+  catcher.rotateZ(-0.15);
   g.add(mesh(catcher, redMat, 12.15, 1.85, 0));
 
   // Front buffers and rear magnetic coupling peg (reaching x = -13.0)
