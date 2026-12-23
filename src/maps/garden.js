@@ -5,7 +5,7 @@ const tulip = (x, z, color, h, turn = 0) => ['garden.tulip', [color, h], x, z, t
 const cap = (x, z, size) => ['garden.mushroom', [size], x, z, x, { r: 5 * size, h: 20 * size }];
 
 export const garden = makeMap({
-  id: 'garden', name: 'Rain Garden', about: 'All curves. Swing through the flowers and over the puddle.', laps: 2,
+  id: 'garden', world: 'garden', mood: 'day', scale: 1.5, name: 'Rain Garden', about: 'All curves. Swing through the flowers and over the puddle.', laps: 2,
   size: [230, 175], walled: true, half: 7.5, bank: 0.16, pads: [0.02, 0.5],
   points: [
     [-60, 142], [0, 146], [70, 142], [135, 128], [182, 96], [194, 48], [172, 6], [166, -32], [192, -74], [184, -120], // up the right side
@@ -14,6 +14,7 @@ export const garden = makeMap({
     [-26, 58], [-74, 34], [-128, 34], [-178, 54], [-200, 96], [-172, 134], [-120, 146],
   ],
   kickers: [[0.37, 0, 9, 13, 2.8]],
+  scatter: [['garden.daisy', [[44], [34], [50]], 26, { r: 1.4, h: 40 }, 9], ['garden.tulip', [['#EE6C4D', 38], ['#F7D774', 34], ['#F08FB0', 42], ['#A98BD6', 36]], 30, { r: 1.4, h: 36 }, 6], ['garden.mushroom', [[0.7], [1], [0.5]], 16, { r: 5, h: 18 }, 11]],
   props: [
     ['garden.wateringCan', [], 118, 66, 0.6, { w: 40, d: 22, h: 34 }], ['garden.gnome', [], -30, 108, 2.6, { r: 9, h: 40 }], ['garden.birdHouse', [], 130, -96, 0.3, { r: 2.4, h: 62 }],
     ['garden.snail', [], -90, 78, 0.6, { w: 18, d: 9, h: 14 }], ['garden.trowel', [], -130, 94, 0.5, { w: 48, d: 12, h: 5 }],

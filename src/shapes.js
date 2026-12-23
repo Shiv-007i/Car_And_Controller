@@ -1,16 +1,18 @@
 // Shared building blocks for every model. All models are made here in code; no downloads.
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { uniform } from 'three/tsl';
+import { PAINTED, ToyMaterial } from './shader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const paints = new Map();
-/** A cached material. Same arguments, same material, so bake() can merge the meshes. */
+/** A cached material. bake() turns every one of them into a single shared one. */
 export function paint(color, { rough = 0.6, metal = 0, flat = false, glow = 0, coat = 0, side = THREE.FrontSide } = {}) {
   const key = [color, rough, metal, flat, glow, coat, side].join();
   if (!paints.has(key)) {
-    const m = coat ? new THREE.MeshPhysicalNodeMaterial({ clearcoat: coat, clearcoatRoughness: 0.12 }) : new THREE.MeshStandardNodeMaterial();
-    m.color.set(color); m.roughness = rough; m.metalness = metal; m.flatShading = flat; m.side = side;
-    if (glow) { m.emissive.set(color); m.emissiveIntensity = glow; }
+    const c = new THREE.Color(color), m = new ToyMaterial({ color: c, rough: uniform(rough), metal: uniform(metal), coat: uniform(coat), side });
+    if (glow) m.emissiveNode = uniform(c.clone().multiplyScalar(glow));
+    m.userData.paint = { hex: c.getHex(THREE.SRGBColorSpace), rough, metal, coat, glow, flat, side };
     paints.set(key, m);
   }
   return paints.get(key);
@@ -37,21 +39,50 @@ export function slab(outline, depth, bevel = 0) {
   return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 16 });
 }
 
-/** Merge a finished, unmoving group into one mesh per material: far fewer draw calls. */
-export function bake(root) {
+const byte = (v) => Math.round(Math.min(1, Math.max(0, v)) * 255);
+/**
+ * Merge a finished, unmoving group into as few meshes as possible: one for all paint, one for each special material.
+ * lamps: [{ x, y, z, color, power, reach }] shine on the paint for good, at no cost while playing.
+ */
+export function bake(root, lamps = []) {
   root.updateMatrixWorld(true);
-  const inverse = root.matrixWorld.clone().invert();
-  const byMaterial = new Map();
+  const inverse = root.matrixWorld.clone().invert(), at = new THREE.Vector3(), up = new THREE.Vector3(), to = new THREE.Vector3();
+  const shine = lamps.map((l) => ({ ...l, rgb: new THREE.Color(l.color) }));
+  const groups = new Map();
   root.traverse((o) => {
     if (!o.isMesh) return;
-    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
+    const skin = o.material.userData.paint;
+    let g = skin?.flat && o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    if (skin?.flat) g.computeVertexNormals();
+    for (const name of Object.keys(g.attributes)) if (!(name === 'position' || name === 'normal' || (name === 'uv' && !skin))) g.deleteAttribute(name);
     g.applyMatrix4(inverse.clone().multiply(o.matrixWorld));
-    if (!byMaterial.has(o.material)) byMaterial.set(o.material, []);
-    byMaterial.get(o.material).push(g);
+    const n = g.attributes.position.count;
+    if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i));
+    if (skin) {
+      const tone = new Uint8Array(n * 4), kind = new Uint8Array(n * 4), lit = new Uint8Array(n * 4);
+      const rgb = [skin.hex >> 16, (skin.hex >> 8) & 255, skin.hex & 255, byte(skin.glow / 8)], look = [byte(skin.rough), byte(skin.metal), byte(skin.coat), 0];
+      for (let i = 0; i < n; i++) {
+        tone.set(rgb, i * 4); kind.set(look, i * 4);
+        if (!shine.length) continue;
+        at.fromBufferAttribute(g.attributes.position, i); up.fromBufferAttribute(g.attributes.normal, i);
+        let r = 0, v = 0, b = 0;
+        for (const l of shine) {
+          to.set(l.x - at.x, l.y - at.y, l.z - at.z);
+          const d = to.length();
+          if (d > l.reach) continue;
+          const k = l.power * Math.max(0, up.dot(to) / d * 0.75 + 0.25) * (1 - d / l.reach) ** 2;
+          r += l.rgb.r * k; v += l.rgb.g * k; b += l.rgb.b * k;
+        }
+        lit.set([byte(r / 4), byte(v / 4), byte(b / 4), 0], i * 4);
+      }
+      g.setAttribute('tone', new THREE.BufferAttribute(tone, 4, true)); g.setAttribute('skin', new THREE.BufferAttribute(kind, 4, true)); g.setAttribute('lit', new THREE.BufferAttribute(lit, 4, true));
+    }
+    const material = skin ? PAINTED[skin.side] : o.material;
+    if (!groups.has(material)) groups.set(material, []);
+    groups.get(material).push(g);
   });
   const out = new THREE.Group();
-  for (const [material, list] of byMaterial) out.add(mesh(mergeGeometries(list), material));
+  for (const [material, list] of groups) out.add(mesh(mergeGeometries(list), material));
   return out;
 }
 

@@ -4,7 +4,7 @@ import { makeMap } from './build.js';
 const GATE = [{ w: 23, d: 50, h: 40, dx: -23.4 }, { w: 23, d: 50, h: 40, dx: 23.4 }]; // the castle, either side of its gateway
 
 export const beach = makeMap({
-  id: 'beach', name: 'Sandcastle Bay', about: 'Wide sweeping bends at full speed, straight through the castle.', laps: 2,
+  id: 'beach', world: 'beach', mood: 'day', scale: 1.4, name: 'Sandcastle Bay', about: 'Wide sweeping bends at full speed, straight through the castle.', laps: 2,
   size: [265, 172], half: 8.5, bank: 0.2, pads: [0.05, 0.3, 0.62],
   points: [
     [-90, 132], [0, 132], [90, 132], ...arc(150, 72, 60, 90, 0), [208, 30], [192, -14], [206, -62], ...arc(166, -84, 44, 10, -90), // along the towels
@@ -13,6 +13,7 @@ export const beach = makeMap({
     [66, 46], [10, 28], [-50, 46], [-110, 36], [-160, 42], ...arc(-176, 87, 45, 250, 90, 5),
   ],
   kickers: [[0.55, 0, 10, 15, 3.2]],
+  scatter: [['beach.palm', [[]], 7, { r: 4, h: 80 }, 12], ['beach.umbrella', [[]], 7, { r: 2, h: 72 }, 20], ['beach.bucket', [['#EE4B6A'], ['#FFD04A'], ['#37B7C3']], 8, { r: 11, h: 21 }, 12], ['beach.beachBall', [[]], 5, { r: 9, h: 18 }, 10], ['beach.crab', [[]], 6, { r: 7, h: 8 }, 8], ['beach.coolBox', [[]], 3, { r: 17, h: 20 }, 18]],
   props: [
     ['beach.sandcastle', [], 0, -116, Math.PI / 2, GATE],
     ['beach.palm', [], -160, -76, 0, { r: 4, h: 80 }], ['beach.palm', [], -246, -140, 2, { r: 4, h: 80 }], ['beach.palm', [], 246, 140, 4, { r: 4, h: 80 }], ['beach.palm', [], -176, 88, 1, { r: 4, h: 80 }],

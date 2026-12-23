@@ -319,8 +319,8 @@ function makeConchGeometry() {
     const theta = t * Math.PI * 4.6;
     const tubeR = 0.08 + 1.38 * Math.pow(t, 1.45);
     const orbitR = 0.05 + 0.35 * Math.pow(t, 1.3);
-    const cx = -1.9 + t * 2.95;
-    const cy = 1.45 + Math.sin(theta) * orbitR;
+    const cx = -2.0 + t * 3.15;
+    const cy = 1.4 + Math.sin(theta) * orbitR;
     const cz = Math.cos(theta) * orbitR;
 
     for (let k = 0; k < ringSegs; k++) {
@@ -351,7 +351,7 @@ function makeConchGeometry() {
   }
   const mouthCenter = positions.length / 3;
   const lastRing = steps * ringSegs;
-  positions.push(0.95, 1.45, 0);
+  positions.push(1.15, 1.4, 0);
   for (let k = 0; k < ringSegs; k++) {
     indices.push(mouthCenter, lastRing + k, lastRing + ((k + 1) % ringSegs));
   }
@@ -377,7 +377,7 @@ function makeScallopGeometry() {
       const u = i / radSegs;
       const ang = (u - 0.5) * Math.PI * 0.78;
       const flute = Math.cos(u * 9 * Math.PI) * 0.14 * v;
-      const x = Math.sin(ang) * r * 0.66;
+      const x = Math.sin(ang) * r * 0.62;
       const y = Math.cos(ang) * r * 0.78 + Math.sin(v * Math.PI) * 0.22;
       const z = Math.sin(v * Math.PI) * 0.55 + flute;
       positions.push(x, y, z);
@@ -884,7 +884,7 @@ export function shell(seed = 0) {
 
     g.add(mesh(makeConchGeometry(), shellMat));
     // Flared inner mouth lip ring at +x
-    const lip = mesh(cyl(1.42, 1.2, 0.5, 14), lipMat, 0.9, 1.45, 0);
+    const lip = mesh(cyl(1.42, 1.2, 0.5, 14), lipMat, 1.05, 1.4, 0);
     lip.rotation.z = Math.PI / 2;
     g.add(lip);
   }

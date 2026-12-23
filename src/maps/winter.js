@@ -6,7 +6,7 @@ const pine = (x, z, size = 1) => ['winter.pine', [size], x, z, x, { r: 5 * size,
 const candle = (x, z, h) => ['winter.candle', [h], x, z, 0, { r: 8.4, h }];
 
 export const winter = makeMap({
-  id: 'winter', name: 'Frosted Table', about: 'Slippery sugar snow. Climb the presents, then hold on for the long slide.', laps: 2,
+  id: 'winter', world: 'winter', mood: 'night', scale: 1.5, name: 'Frosted Table', about: 'Slippery sugar snow. Climb the presents, then hold on for the long slide.', laps: 2,
   size: [235, 165], half: 7.5, bank: 0.14, pads: [0.03, 0.27], grip: 0.72,
   points: [
     [-60, 130], [10, 130], [80, 130], ...arc(130, 90, 40, 90, 0), [172, 50, 0.5], [178, 6, 4], [172, -40, 8], ...arc(134, -84, 40, 15, -90, 4, 11, 14), // climb
@@ -14,6 +14,7 @@ export const winter = makeMap({
     ...arc(-132, -30, 34, 180, 90, 3, 8, 7), [-84, 0, 6], [-36, -24, 5], [16, -34, 4], [64, -18, 3], ...arc(82, 16, 30, -60, 90, 5, 2.4, 0), // the slide
     [36, 50], [-14, 66], [-66, 46], [-116, 58], ...arc(-150, 95, 36, 270, 90, 6),
   ],
+  scatter: [['winter.pine', [[1], [0.7], [1.2], [0.8]], 26, { r: 5, h: 40 }, 12], ['winter.gift', [['#C8324B', 20, 12, 20], ['#2E6B57', 18, 14, 18], ['#E0B04C', 16, 10, 16]], 9, { r: 13, h: 14 }, 14], ['winter.candyCane', [[]], 9, { r: 2.6, h: 30 }, 9], ['winter.candle', [[34]], 5, { r: 8.4, h: 34 }, 10], ['winter.snowman', [[]], 4, { r: 10, h: 36 }, 12]],
   props: [
     house(142, 36, 0, 1), house(-70, 88, 2.8, 2), house(-40, -80, 0.2, 3), house(206, 110, 4, 4), house(-206, 20, 1.6, 5),
     pine(20, 96), pine(36, 88, 0.7), pine(130, 92, 1.2), pine(-20, 26), pine(-120, 16, 0.8), pine(206, -60, 1.1), pine(120, -40, 0.9), pine(-206, -130, 1.2), pine(-150, 96, 1.1), pine(216, 30, 0.8), pine(20, 8, 0.8), pine(80, 16, 1),

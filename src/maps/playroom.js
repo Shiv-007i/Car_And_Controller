@@ -7,7 +7,7 @@ const tree = (x, z, kind) => ['playroom.toyTree', [kind], x, z, 0, { r: 5.5, h: 
 const lamp = (x, z, turn) => ['playroom.streetLamp', [], x, z, turn, { r: 1.6, h: 24 }];
 
 export const playroom = makeMap({
-  id: 'playroom', name: 'Rug City Highway', about: 'A long, fast highway with banked bends and a flyover.', laps: 2,
+  id: 'playroom', world: 'playroom', mood: 'night', name: 'Rug City Highway', about: 'A long, fast highway with banked bends and a flyover.', laps: 2, scale: 1.35,
   size: [320, 210], walled: true, half: 9, bank: 0.26, pads: [0.035, 0.33, 0.45],
   points: [
     [-20, 170], [60, 170], [130, 170], ...arc(200, 110, 60, 90, 0),              // front straight, first banked bend
@@ -20,6 +20,7 @@ export const playroom = makeMap({
     ...arc(-60, 115, 55, 180, 90),
   ],
   kickers: [[0.2, 0, 11, 15, 3.4]],
+  scatter: [['playroom.blockTower', [[1, 21], [2, 22], [1, 23], [3, 24]], 16, { w: 16, d: 16, h: 14 }, 12], ['playroom.toyTree', [[0], [1], [2]], 26, { r: 5.5, h: 20 }, 6]],
   props: [
     tower(70, -20, 5, 1, 0.3), tower(48, -34, 3, 2), tower(92, -6, 2, 3, 0.5), tower(-60, -22, 4, 4, 0.2), tower(-40, -6, 2, 5), tower(-78, -40, 3, 6, 0.6),
     tower(150, 60, 4, 7, 0.1), tower(176, 84, 6, 8, 0.4), tower(132, 92, 2, 9), tower(160, -40, 5, 10, 0.2), tower(190, 10, 3, 11, 0.7), tower(196, -70, 2, 12),

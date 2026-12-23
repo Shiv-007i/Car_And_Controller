@@ -1,0 +1,74 @@
+// Our own shader. It gives painted toys their look at a fraction of the cost of a physical one:
+// no environment maps, no per-pixel noise, and every paint shares one program.
+import * as THREE from 'three/webgpu';
+import { attribute, cameraPosition, diffuseColor, dot, exp2, float, max, mix, normalView, normalWorld, normalize, positionViewDirection, positionWorld, pow, reflect, smoothstep, texture, uniform, vec3, vec4 } from 'three/tsl';
+
+/** What shiny things see around them. Each world sets these. */
+export const ROOM = { sky: uniform(new THREE.Color('#8E86D8')), ground: uniform(new THREE.Color('#6B4032')), glow: uniform(new THREE.Color('#FFB877')), sun: uniform(new THREE.Vector3(0, 1, 0)), rim: uniform(0.16) };
+
+class ToyLight extends THREE.LightingModel {
+  constructor({ rough, metal, coat }) { super(); Object.assign(this, { rough, metal, coat }); }
+
+  direct({ lightDirection, lightColor, reflectedLight }) {
+    const { rough, metal, coat } = this, base = mix(vec3(0.04), diffuseColor.rgb, metal);
+    const facing = dot(normalView, lightDirection).clamp(0, 1), half = dot(normalView, normalize(lightDirection.add(positionViewDirection))).clamp(0, 1);
+    reflectedLight.directDiffuse.addAssign(lightColor.mul(facing).mul(diffuseColor.rgb).mul(metal.mul(0.75).oneMinus()).mul(1 / Math.PI));
+    const tight = exp2(rough.oneMinus().mul(8).add(1.5)); // how small the highlight is
+    const shine = pow(half, tight).mul(tight.mul(0.045).add(0.12)).mul(base).add(pow(half, 380).mul(coat).mul(0.6));
+    reflectedLight.directSpecular.addAssign(lightColor.mul(facing).mul(shine));
+  }
+
+  indirect(builder) {
+    const { ambientOcclusion, irradiance, reflectedLight } = builder.context, { rough, metal, coat } = this;
+    reflectedLight.indirectDiffuse.addAssign(irradiance.mul(ambientOcclusion).mul(diffuseColor.rgb).mul(metal.mul(0.6).oneMinus()).mul(1 / Math.PI));
+    const eye = normalize(positionWorld.sub(cameraPosition)), away = reflect(eye, normalWorld);
+    const graze = pow(dot(normalWorld, eye).negate().clamp(0, 1).oneMinus(), 4);
+    const seen = mix(ROOM.ground, ROOM.sky, smoothstep(-0.3, 0.4, away.y)).add(ROOM.glow.mul(pow(max(dot(away, ROOM.sun), 0), 14).mul(1.6)));
+    const base = mix(vec3(0.05), diffuseColor.rgb, metal), smooth = rough.oneMinus();
+    reflectedLight.indirectSpecular.addAssign(seen.mul(base.add(graze.mul(smooth).mul(0.55))).mul(smooth.mul(0.8).add(0.1)).add(seen.mul(coat).mul(graze.mul(0.5).add(0.05))).mul(ambientOcclusion));
+    reflectedLight.indirectDiffuse.addAssign(ROOM.sky.mul(graze).mul(ROOM.rim).mul(diffuseColor.rgb.add(0.15)));
+  }
+}
+
+const node = (v) => (v?.isNode ? v : float(v));
+/** color, rough, metal, coat, glow: numbers, colours or shader nodes. glow is added light. */
+export class ToyMaterial extends THREE.NodeMaterial {
+  constructor({ color, rough = 0.6, metal = 0, coat = 0, glow = null, side = THREE.FrontSide, ...rest } = {}) {
+    super();
+    this.lights = true;
+    this.side = side;
+    if (color !== undefined) this.colorNode = color?.isNode ? color : uniform(new THREE.Color(color));
+    if (glow) this.emissiveNode = glow;
+    this.surface = { rough: node(rough), metal: node(metal), coat: node(coat) };
+    Object.assign(this, rest);
+  }
+  setupLightingModel() { return new ToyLight(this.surface); }
+}
+
+const tone = attribute('tone', 'vec4'), skin = attribute('skin', 'vec4'), paintColor = pow(tone.rgb, vec3(2.2));
+const vertexPaint = (side) => new ToyMaterial({ side, color: vec4(paintColor, 1), rough: skin.x, metal: skin.y, coat: skin.z, glow: paintColor.mul(tone.a.mul(8)).add(paintColor.mul(attribute('lit', 'vec4').rgb).mul(4)) });
+/** Baked models: colour, shine and lamp light are stored in their points, so one material paints them all. */
+export const PAINTED = { [THREE.FrontSide]: vertexPaint(THREE.FrontSide), [THREE.DoubleSide]: vertexPaint(THREE.DoubleSide) };
+
+// Four kinds of natural noise in one small repeating picture, made once. Reading it costs almost nothing.
+const N = 256;
+const noisePicture = (() => {
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const layer = (cells) => { const g = Array.from({ length: cells * cells }, rand), at = (x, y) => g[(y % cells) * cells + (x % cells)], ease = (t) => t * t * (3 - 2 * t); return (u, v) => { const x = u * cells, y = v * cells, i = Math.floor(x), j = Math.floor(y), a = ease(x - i), b = ease(y - j); return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b; }; };
+  const sum = (from, n) => { const l = Array.from({ length: n }, (_, k) => layer(from * 2 ** k)), total = 2 - 2 ** (1 - n); return (u, v) => l.reduce((s, f, k) => s + f(u, v) / 2 ** k, 0) / total; };
+  const broad = sum(4, 5), fine = sum(16, 4), cells = 12, dots = Array.from({ length: cells * cells }, () => [rand(), rand()]);
+  const data = new Uint8Array(N * N * 4);
+  for (let y = 0, o = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x / N, v = y / N, cx = Math.floor(u * cells), cy = Math.floor(v * cells);
+    let near = 1; // distance to the closest of many scattered dots: pebbles, chips, bubbles
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const d = dots[((cy + j + cells) % cells) * cells + (cx + i + cells) % cells]; near = Math.min(near, Math.hypot(cx + i + d[0] - u * cells, cy + j + d[1] - v * cells)); }
+    data[o++] = broad(u, v) * 255; data[o++] = fine(u, v) * 255; data[o++] = near * 255; data[o++] = rand() * 255;
+  }
+  const t = new THREE.DataTexture(data, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+})();
+/** r: broad clouds, g: fine grain, b: distance to scattered dots, a: speckle. All 0 to 1. Repeats every 1. */
+export const grain = (at) => texture(noisePicture, at);

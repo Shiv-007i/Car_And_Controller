@@ -1352,7 +1352,7 @@ export function lilyPad() {
     const a = notchCenter + notchHalf + 0.45 + (i / 5) * (Math.PI * 2 - notchHalf * 2 - 0.9);
     const holder = new THREE.Group();
     holder.rotation.y = -a;
-    const v = mesh(veinGeo, veinMat, 0, 0.62, 0);
+    const v = mesh(veinGeo, veinMat, 0, 0.67, 0);
     v.rotation.x = Math.PI / 2;
     holder.add(v);
     g.add(holder);
