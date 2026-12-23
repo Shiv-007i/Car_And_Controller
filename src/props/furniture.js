@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { paint, mesh, box, cyl, lathe, wire, slab } from './shapes.js';
+import { paint, mesh, box, cyl, lathe, wire, slab } from '../shapes.js';
 
 const PALETTE = {
   honey: '#F6C66D',

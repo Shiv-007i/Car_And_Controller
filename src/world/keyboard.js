@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, color, texture, uv } from 'three/tsl';
 import { KEYS as KEYBOARD } from './layout.js';
-import { box, mesh, paint } from './shapes.js';
+import { box, mesh, paint } from '../shapes.js';
 
 const PITCH = 9;
 const ROWS = [

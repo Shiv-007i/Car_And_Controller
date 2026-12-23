@@ -1,7 +1,7 @@
 // The paper road and the start gate.
 import * as THREE from 'three/webgpu';
 import { abs, attribute, color, float, floor, fract, max, mix, mx_fractal_noise_float, mx_noise_float, positionWorld, smoothstep, step, vec2, vec3 } from 'three/tsl';
-import { bake, box, cyl, mesh, paint } from './shapes.js';
+import { bake, box, cyl, mesh, paint } from '../shapes.js';
 import { POSTS } from './layout.js';
 
 const CURB = 1.2;

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { bake } from './shapes.js';
+import { bake } from '../shapes.js';
 
 /** Many copies of one model, drawn together. */
 export class Crowd extends THREE.Group {

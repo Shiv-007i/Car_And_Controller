@@ -1,14 +1,14 @@
 // Where everything stands on the desk, and what the car can do with it.
 import * as THREE from 'three/webgpu';
 import { abs, color, float, fract, max, mix, positionLocal, smoothstep, step } from 'three/tsl';
-import * as F from './furniture.js';
-import * as S from './stationery.js';
+import * as F from '../props/furniture.js';
+import * as S from '../props/stationery.js';
 import { Dominoes, Loose } from './loose.js';
 import { Keyboard } from './keyboard.js';
 import * as L from './layout.js';
 import { buildRails, buildRoad, startGate } from './road.js';
 import { buildRoom, steam } from './room.js';
-import { bake, box, cyl, mesh, paint } from './shapes.js';
+import { bake, box, cyl, mesh, paint } from '../shapes.js';
 
 function notebook(w, d) {
   const g = new THREE.Group();

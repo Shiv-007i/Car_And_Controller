@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, abs, color, cos, float, floor, fract, hash, instanceIndex, length, max, min, mix, mx_fractal_noise_float, mx_noise_float, positionLocal, positionWorld, pow, sin, smoothstep, step, time, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { DESK } from './layout.js';
-import { bake, box, cyl, mesh, paint } from './shapes.js';
+import { bake, box, cyl, mesh, paint } from '../shapes.js';
 
 export const SUN = new THREE.Vector3(-120, 82, -200).normalize();
 

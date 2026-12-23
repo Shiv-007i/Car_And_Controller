@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 globalThis.self ??= globalThis;
 const THREE = await import('three/webgpu');
-const F = await import('../src/world/furniture.js'), S = await import('../src/world/stationery.js');
+const F = await import('../src/props/furniture.js'), S = await import('../src/props/stationery.js');
 
 const WANT = { // width, height, depth; null where nothing depends on it
   pencil: [70, 3.6, 3.6], crayon: [26, 4, 4], eraser: [7, 3, 4], pushpin: [2.6, 3.2, 2.6], spool: [6, 6, 6], die: [3.4, 3.4, 3.4], sugarCube: [2.6, 2.6, 2.6],

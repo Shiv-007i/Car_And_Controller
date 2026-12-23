@@ -29,7 +29,7 @@ async function start() {
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(56, 1, 0.5, 1200);
   const track = deskTrack(), desk = buildDesk(scene, renderer, track), race = new Race(track);
-  const car = new Car(race.grid()), model = buildCar('#1F6FEB', 1);
+  const car = new Car(race.grid()), model = buildCar('roadster');
   scene.add(model.root);
   const particles = new Particles(scene), skids = new Skids(scene), chase = new ChaseCamera(camera, desk.solids, desk.dominoes);
   const lens = buildLens(renderer, scene, camera);
