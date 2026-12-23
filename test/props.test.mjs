@@ -41,3 +41,16 @@ for (const id in CARS) test(`${id} fits the shared chassis`, () => {
   assert.ok(box.min.x > -1.35 && box.max.x < 1.35 && box.min.z > -2.6 && box.max.z < 2.6 && box.min.y > 0.1 && box.max.y < 3.3, JSON.stringify(box));
   assert.ok(car.lamps.length && car.tails.length && car.pipes.length && car.key.length === 3 && car.aerial.length === 3);
 });
+
+const { setLevel } = await import('../src/quality.js'), { buildCar } = await import('../src/car-model.js');
+for (const level of [0, 1, 2]) test(`no broken shapes at graphics level ${level}`, async () => {
+  setLevel(level);
+  const wrong = [], look = (name, root) => root.traverse((o) => { if (o.isMesh && ['position', 'normal'].some((k) => o.geometry.attributes[k]?.array.some(Number.isNaN))) wrong.push(name); });
+  for (const id in CARS) look(id, buildCar(id).root);
+  for (const map of Object.values(MAPS)) if (map.world) {
+    const mod = await import(`../src/props/${map.world}.js`), seen = new Set();
+    for (const [name, args] of [...map.placed(map.track()), ...map.loose]) { const key = name + JSON.stringify(args); if (!seen.has(key)) { seen.add(key); look(key, mod[name.split('.')[1]](...args)); } }
+  }
+  setLevel(1);
+  assert.deepEqual([...new Set(wrong)], []);
+});

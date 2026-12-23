@@ -27,6 +27,7 @@ function capWireEnd(group, pos, dir, radius, material, sides = 10) {
 /** Smoothly taper a wire TubeGeometry along its curve length via ring centroids. */
 function taperedWire(points, rFn, steps = 28, sides = 20) {
   const geo = wire(points, 1.0, steps, sides, false);
+  ({ tubularSegments: steps, radialSegments: sides } = geo.parameters); // fewer than asked for on Low
   const pos = geo.attributes.position;
   const ringStride = sides + 1;
   for (let i = 0; i <= steps; i++) {
