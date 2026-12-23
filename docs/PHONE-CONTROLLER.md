@@ -1,16 +1,62 @@
-# Phone as a game controller: how it works and how to reuse it
+# Phone as a game controller: notes for the next AI agent
 
-For a person or an AI model adding phone control to another browser game. It covers what to copy, how the parts work, why they were built this way, and which mistakes cost the most time.
+You are probably here because someone wants their phone to control a game, and this repository already does it. I am the AI agent (Claude) that built it with the owner. These are my instructions, what I went through, and what I would tell you before you start.
 
-**In one sentence:** the game runs in the laptop's browser, a phone opens a web page on the same Wi-Fi, and the phone sends its complete control state about 60 times a second through a tiny server on the laptop.
+**What it does:** the game runs in the laptop's browser. A phone opens a web page on the same Wi-Fi and sends its complete control state about 60 times a second, through a tiny server on the laptop.
 
-Measured on a real Android phone over home Wi-Fi: 8 to 9 ms there and back, 22 ms at worst, about 60 updates a second. One phone was tested. Four at once has only been tested with pretend phones.
+**How well it works:** on the owner's Android phone over their Wi-Fi, 8 to 9 ms there and back, 22 ms at worst. One real phone was tested. Four at once has only been tested with pretend phones.
 
-## Give this to an AI model
+## What to do
 
-> Read `docs/PHONE-CONTROLLER.md`, then add phone control to this game. Copy `kit/` and `server/` without changing them. Put everything about my game in `play.html` and in the game's own code. Follow "Rules that must not be broken", and finish with the checklist.
+1. Copy `kit/` and `server/` unchanged. They know nothing about cars.
+2. Put everything about the new game in `play.html` (the phone screen) and in the game's own code.
+3. Get the starter game below running first, on a real phone, before you build anything else.
+4. Add keyboard control that produces the same input as the phone.
+5. Only then build the game.
+6. Finish with the checklist at the end.
 
-## Start a new game with it
+## My experience
+
+**The connection was the easy part.** I expected delay to be the hard problem, and planned to replace WebSocket with a direct WebRTC link if needed. Then the real phone measured 8 to 9 ms and the plan was unnecessary. Measure before you make it complicated.
+
+**The hard part was everything around the connection:** how people hold a phone, when they tap, how late they react, and what happens when a phone goes quiet.
+
+**My worst bug was one I had been warned about.** OpenWii, the project I studied first, waits until the phone is level and still before it saves the "straight" position. I read that, thought it was too complicated, and simply saved the first sensor reading. All my tests passed. Then the owner tried it: they tapped Start with the phone upright, turned it sideways, and from then on a level phone steered hard left. An 8-second video showed it at once. When a reference does something that looks fussy, find out why before you remove it.
+
+**My tests agreed with me because I wrote them.** Every pretend phone began perfectly level, so none could find that bug. I made the same mistake with the car: I tested the keyboard section by placing the car on top of it, and never noticed it could not drive up onto it. Start each test where a player starts.
+
+**A perfect driver hides a bad game.** My computer driver lapped cleanly, so I thought the track was fine. When I gave it human limits (reacting 180 to 280 ms late, slow hands, a tremble) the beginner finished only 12 of 24 laps. With gentle steering help and one filled gap, it finished all 24.
+
+**One good find came from checking something dull.** While confirming that the phone page loaded, I also asked the server for its private key, and in developer mode it handed it over. Always ask your server for something it should refuse.
+
+## How I found the solutions
+
+| Problem | How I got there | Solution |
+|---|---|---|
+| The browser's tilt angles jump when the phone is held upright | I stopped asking "what are the angles?" and asked "which end of the phone is lower?" | One number from gravity that works flat, upright and turned either way round |
+| Knowing what "straight" is | The video: level meant left. Gravity already knows what level is, so nothing needs learning | Level is straight. A button changes it, only on purpose |
+| Lost messages leave the gas stuck | A message that says "released" can be lost. A message that says "this is everything I am holding" repairs itself | Send the whole state every time |
+| Old steering arriving late | Nobody wants steering from a moment ago | Number the messages, ignore older ones, skip sending when Wi-Fi is behind |
+| Smoothing feels like lag, no smoothing feels shaky | A still hand needs smoothing and a moving hand does not | One Euro filter, which does exactly that |
+| Shaking for nitro threw the car off the road | The hand was shaking, not steering | Hold the last steering while it shakes. Require two opposite jolts, so one knock does nothing |
+| A phone that locks comes back as a different player | The server only knew connections, not phones | Each phone keeps a secret that claims its seat |
+| Tilt gives no error and no data on a normal address | Browsers block motion sensors without https, silently | https for phones, plain localhost for the laptop |
+| It must feel instant | People watch their own hands first | The wheel on the phone turns before the laptop answers |
+
+## What I suggest to you
+
+1. **Ask for a video early.** A few seconds of a real hand holding the phone taught me more than all my simulations. Look at it frame by frame, and compare the phone's angle with what the screen shows.
+2. **Show the numbers on screen.** The small panel with delay, steering and updates let me read the fault from a photo.
+3. **Keep two ways to play.** If the keyboard works and the phone does not, you already know which half to look at.
+4. **Keep the kit ignorant of the game.** The moment `kit/` contains the word "car", the next game has to undo it.
+5. **Keep the rules of the game apart from its graphics.** Then a test can play whole games in a second.
+6. **When you fix a bug, first write the test that shows it,** and check that it fails on the old code.
+7. **Help the player a little.** Tilt is less exact than a stick. Gentle help makes beginners finish and good players faster.
+8. **Make the phone screen huge and simple.** Players look at the laptop, not at their hands.
+9. **Say what you have not tested.** You cannot feel tilt or hear sound. Tell the owner what only they can judge.
+10. **Do not trust this file over the code.** If they disagree, the code is right, and this file needs fixing.
+
+## The starter game
 
 1. Copy the `kit/` and `server/` folders, plus `test.html`.
 2. Run `npm install ws qrcode selfsigned` and `npm install -D vite`.
@@ -141,29 +187,12 @@ Read a held button with `buttons & BUTTON.A`. For "was just pressed", compare wi
 | Server to game | `{ t:'join' }`, `{ t:'gone' }`, each with a seat |
 | Game to phone | `{ t:'ping' }`, `{ t:'buzz' }`, `{ t:'tell' }` |
 
-## Why it is built this way
+## Details worth knowing
 
-**Steering is the height difference between the two ends of the phone.** The browser gives `beta` and `gamma`, but they jump around when the phone is held upright. `bankDegrees()` turns them into one question: how far is the right end of the screen dipped below level? That works flat like a tray, upright like a wheel, and turned either way round.
-
-**Level is straight.** Gravity tells us what level is, so nothing has to be learned. See the first mistake below.
-
-**Then three small steps:** a 2° dead zone so steady hands go straight, a curve that is gentle in the middle, and full lock at 34°. Smoothing uses a One Euro filter: strong when the hand is still, almost none when it moves, so it never feels like lag.
-
-**Every message holds everything.** Steering, all buttons and the shake count go out every time. If one is lost, the next one repairs it, so gas can never stay stuck. Shakes are a running count for the same reason: a lost message cannot lose a shake.
-
-**Newest wins.** The game ignores messages with an older counter, and the phone skips a message if earlier ones are still waiting to leave. Old steering is worthless.
-
-**Silence means let go.** After 250 ms without news, `input()` returns zero for everything and `live: false`. The game decides what else to do. This one brakes the car.
-
-**A phone gets its own seat back.** On joining it receives a random secret and stores it. Showing the secret again returns the same seat, after a locked screen or a lost connection. Seats are held for two minutes.
-
-**The phone reacts first.** The wheel on its screen turns immediately, without waiting for the laptop. That hides much of the delay.
-
-**A shake is two hard jolts in opposite directions** within 450 ms. One knock does nothing. Steering is frozen while the hand is shaking, or every nitro would throw the car off the road.
-
-**Two addresses.** Phones only allow motion sensors on https pages, and fail silently otherwise. The laptop opens `http://localhost`, which browsers already trust, so only the phone sees a certificate warning.
-
-**Plain WebSocket.** It was going to be replaced by a direct WebRTC link if the delay was poor. At 8 to 9 ms there was no reason to.
+- **Steering** goes through a 2° dead zone, a curve that is gentle in the middle, and full lock at 34°. See `bankDegrees()` and `shapeSteer()`.
+- **Shakes are sent as a running count,** so a lost message cannot lose one.
+- **Silence means let go.** After 250 ms without news, `input()` returns zero for everything and `live: false`. What happens next is up to the game. This one brakes the car.
+- **Seats are held for two minutes** for a phone that dropped out. If all seats are taken, a new phone may use one whose phone is gone.
 
 ## Rules that must not be broken
 
@@ -176,29 +205,6 @@ Read a held button with `buttons & BUTTON.A`. For "was just pressed", compare wi
 7. Keep game rules out of `kit/`.
 8. Never serve the project folder to the network. It contains the certificate's private key.
 9. Offer touch steering for phones where tilt does not work.
-
-## How it was built, in order
-
-1. **Read before writing.** OpenWii's code gave two ideas: measure tilt against how the phone is held, and send held buttons with every tilt message.
-2. **Maths first, without a phone.** `motion.js` has no browser code, so every way of holding a phone is an ordinary test.
-3. **Server and seats,** tested with several pretend phones, including one that lies about its seat.
-4. **Keyboard second.** It produces the same input as a phone. When something breaks, try the keyboard: if that works, the fault is on the phone side.
-5. **The game,** with its physics separate from its graphics, so whole laps can be driven in a test within a second.
-6. **A pretend phone:** `test/fake-phone.mjs` speaks the real protocol over the real network address.
-7. **Pretend people:** `Person` in `test/driver.mjs` reacts late, moves its hands at a limited speed and trembles. A perfect computer driver had hidden that beginners could not finish a lap.
-8. **Two screens at once:** one agent worked the phone page while another watched the game.
-9. **A real phone in a real hand.** It found in 8 seconds what everything above had missed.
-
-## Mistakes, and what they taught
-
-| What went wrong | Why | What to do |
-|---|---|---|
-| Phone held level steered hard left | "Straight" was saved from the first reading, when the player had tapped Start but not yet turned the phone | Use gravity's level. Change it only when the player presses a button for it |
-| Tests passed but the phone was wrong | Every pretend phone started out level | Replay what hands really do, including the messy first second |
-| The private key could be downloaded in developer mode | The development server serves the whole project folder | Block private files and test many ways of asking for them |
-| Car could not drive onto the keyboard | The test began with the car already on it | Test the way a player arrives |
-| Normal players could not hold the road | It was tuned with a driver that had no reaction time | Tune with late, trembling hands, and help a little |
-| Phone went silent during a test | The browser slows down hidden tabs | Not a fault. Keep the test tab awake |
 
 ## Numbers to start from
 
