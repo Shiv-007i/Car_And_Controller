@@ -24,12 +24,13 @@ const say = (text) => console.log(`${(performance.now() / 1000).toFixed(1)}s  ${
 
 say(`seat ${await connect()}`);
 await wait(600);
-phone.b = 16; await wait(150); phone.b = 0; await wait(250); say(`one more lap: ${phone.told?.laps}`);
+phone.b = 16; await wait(150); phone.b = 0; await wait(250); say(`next car: ${phone.told?.car}`);
 phone.b = 1; say('start'); await wait(200); say(`phase ${phone.told?.phase}`);
 await wait(3000); say(`phase ${phone.told?.phase}, gas`); await wait(900);
 phone.x = -0.7; say('steer left'); await wait(300);
-phone.b = 3; say('gas and brake: drift'); await wait(900);
-phone.b = 1; phone.x = 0; phone.k++; say('shake'); await wait(500);
+phone.b = 65; say('gas and Drift'); await wait(900);
+phone.b = 1; phone.x = 0; phone.k++; await wait(500); say(`shaken, which must do nothing: nitro ${phone.told?.nitro}`);
+phone.b = 33; await wait(500); say(`Nitro: ${phone.told?.nitro}`); phone.b = 1;
 phone.quiet = true; say('gone quiet with the gas held'); await wait(1600);
 phone.ws.close(); await wait(400);
 say(`back in seat ${await connect()}`); phone.quiet = false; phone.b = 0; await wait(700);
