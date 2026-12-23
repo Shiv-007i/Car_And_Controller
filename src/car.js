@@ -23,7 +23,7 @@ export const TUNE = {
 export const NITRO_CELLS = 3;
 
 export class Car {
-  constructor(spawn) { this.nitro = NITRO_CELLS; this.reset(spawn); }
+  constructor(spawn, { grip = 1 } = {}) { this.nitro = NITRO_CELLS; this.hold = grip; this.pull = 1; this.reset(spawn); } // pull: a little more than 1 in someone's slipstream
 
   /** Drop the car in at a spot. */
   reset(spawn = this.spawn, drop = 5) {
@@ -72,7 +72,7 @@ export class Car {
     if (this.y < -12) { this.fallen += dt; if (this.fallen > 0.6) this.emit('fell'); }
   }
 
-  #top() { return this.boost > 0 ? TUNE.nitroSpeed : TUNE.topSpeed * (this.onRoad ? 1 : TUNE.offRoad); }
+  #top() { return this.boost > 0 ? TUNE.nitroSpeed : TUNE.topSpeed * this.pull * (this.onRoad ? 1 : TUNE.offRoad); }
 
   #grip(input, dt) {
     const T = TUNE, fx = Math.sin(this.heading), fz = Math.cos(this.heading), top = this.#top();
@@ -85,7 +85,7 @@ export class Car {
     else if (input.gas) fwd += (fwd < 0 ? T.brake : T.accel * clamp(1.25 * (1 - fwd / top), 0, 1)) * dt;
     else fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), T.coast * dt);
     if (fwd > top) fwd += (top - fwd) * ease(1.6, dt); // nitro fades out instead of snapping off
-    side *= 1 - ease(T.grip, dt);
+    side *= 1 - ease(T.grip * this.hold, dt);
     // Turning needs movement; full strength from about walking pace.
     const lock = mix(T.turn, T.turnAtTop, clamp(Math.abs(fwd) / T.topSpeed, 0, 1));
     this.yaw += (-this.steer * lock * clamp(fwd / 11, -1, 1) - this.yaw) * ease(13, dt);
@@ -148,6 +148,12 @@ export class Car {
     return true;
   }
 
+  /** Driven over a boost pad. */
+  pushOn() {
+    if (this.boost < 0.75) this.emit('pad');
+    this.boost = Math.max(this.boost, 0.9);
+  }
+
   emit(type, power = 1) { this.events.push({ type, power }); }
 
   #endDrift() {
@@ -198,7 +204,7 @@ export class Car {
       if (!was && this.vy < -14) this.emit('land', Math.min(1, -this.vy / 45));
       // A slope lifts the car and carries into a jump; a small edge steeper than 45 degrees does not.
       const rise = was ? ground - this.y : 0;
-      this.climb = rise > 0 && rise <= Math.hypot(this.vx, this.vz) * dt ? rise / dt : 0;
+      this.climb = rise > 0 && rise <= Math.hypot(this.vx, this.vz) * dt * 1.05 ? rise / dt : 0;
       this.y = ground;
       this.vy = 0;
       this.grounded = true;

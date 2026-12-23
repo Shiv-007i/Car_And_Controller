@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>World viewer</title><style>body{margin:0;overflow:hidden}canvas{width:100vw;height:100vh;display:block}#t{position:fixed;left:6px;top:4px;color:#fff;font:13px system-ui;text-shadow:0 0 3px #000}</style><div id="t"></div><canvas id="c"></canvas>
+<script type="module">
+// Dev only: /test/world.html?map=beach&at=0.3 shows the view of a driver there. &top looks from above.
+import { Engine } from '/src/engine.js'; import { buildCar } from '/src/car-model.js';
+const q = new URLSearchParams(location.search), e = new Engine(); await e.init(document.getElementById('c'));
+const t0 = performance.now(), w = await e.load(q.get('map') ?? 'playroom'), car = buildCar(q.get('car') ?? 'roadster'); w.scene.add(car.root);
+window.go = (at) => { const i = Math.round(at * w.track.count), p = w.track.get(i); window.me = { x: p.x, y: w.track.surface(p), z: p.z, heading: p.heading, pitch: -Math.atan(p.grade), roll: Math.atan(p.lean), vx: p.tx * 40, vz: p.tz * 40, speed: 40, side: 0, steer: 0, slip: 0, lateral: 0, forward: 0, boost: 0, yaw: 0, grounded: true }; e.chase.angle = null; e.chase.y = window.me.y; };
+go(+(q.get('at') ?? 0)); window.engine = e; let last = performance.now();
+e.renderer.setAnimationLoop((now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; car.update(me, {}, dt); w.update([{ ...me, vx: 0, vz: 0 }], dt, now / 1000, () => {}, () => {});
+  if (q.has('top')) { const [a, b] = w.map.size ?? [170, 100]; e.camera.position.set(0, Math.max(a, b * 1.5) * 1.5, b * 1.5); e.camera.fov = 50; e.camera.updateProjectionMatrix(); e.camera.lookAt(0, 0, 0); e.lens.focus.value = a * 1.8; w.sun.follow(0, 0); } else e.lens.focus.value = e.chase.update(me, dt) + 1.5;
+  e.draw(now, me.x, me.z, [me]); const i = e.renderer.info.render; document.getElementById('t').textContent = `${w.map.id} ${e.fps} fps, ${i.drawCalls} draws, ${(i.triangles / 1000) | 0}k triangles, built in ${(window.built ??= performance.now() - t0) | 0} ms`; });
+</script>

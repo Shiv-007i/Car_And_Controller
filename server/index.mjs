@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import QRCode from 'qrcode';
 import { createHub } from '../kit/hub.mjs';
+import { createRaceHub } from '../net/race-hub.mjs';
 import { ensureCert, lanAddresses } from './network.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -18,7 +19,7 @@ const PHONE_PORT = Number(process.env.PHONE_PORT) || 8443; // phones: https, or 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json' };
 const PAGES = { '/': '/index.html', '/play': '/play.html', '/test': '/test.html' };
 
-const vite = DEV && await (await import('vite')).createServer({ root: ROOT, appType: 'mpa', server: { middlewareMode: true, hmr: false, allowedHosts: true, fs: { deny: ['.certs/**', '.env*', '.git/**', '.gemini-team/**'] } } });
+const vite = DEV && await (await import('vite')).createServer({ root: ROOT, appType: 'mpa', server: { middlewareMode: true, hmr: false, ws: false, allowedHosts: true, fs: { deny: ['.certs/**', '.env*', '.git/**', '.gemini-team/**'] } } });
 
 const small = new Map(); // squeezed copies of our own files, made once
 function squeeze(file, body) { if (!small.has(file)) small.set(file, gzipSync(body)); return small.get(file); }
@@ -56,14 +57,14 @@ async function handle(req, res, isPhone) {
 
 if (!DEV && !fs.existsSync(DIST)) { console.error('Run "npm start" so the game is built first.'); process.exit(1); }
 
-const hub = createHub({ online: PUBLIC });
+const hub = createHub({ online: PUBLIC }), races = createRaceHub({ online: PUBLIC });
 const guard = (isPhone) => (req, res) => handle(req, res, isPhone).catch((e) => { console.error(e); if (!res.headersSent) res.writeHead(500); res.end(); });
 const servers = [[http.createServer(guard(false)), PORT, process.env.HOST ?? (PUBLIC ? '0.0.0.0' : '127.0.0.1')]];
 if (!PUBLIC) servers.push([https.createServer(await ensureCert(path.join(ROOT, '.certs')), guard(true)), PHONE_PORT, '0.0.0.0']);
 for (const [server, port, address] of servers) {
   server.on('upgrade', (req, socket, head) => {
     socket.on('error', () => {}); // a stranger hanging up must not stop everybody's game
-    if (req.url === '/ws') hub.upgrade(req, socket, head); else socket.destroy();
+    if (req.url === '/ws') hub.upgrade(req, socket, head); else if (req.url === '/race') races.upgrade(req, socket, head); else socket.destroy();
   });
   server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${port} is busy. Is the game already running?` : e); process.exit(1); });
   await new Promise((done) => server.listen(port, address, done));

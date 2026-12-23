@@ -1,8 +1,9 @@
 // A giant keyboard to drive over. Keys sink and light up under the wheels.
 import * as THREE from 'three/webgpu';
-import { attribute, color, texture, uv } from 'three/tsl';
-import { KEYS as KEYBOARD } from './layout.js';
-import { box, mesh, paint } from './shapes.js';
+import { attribute, color, texture, uv, vec3 } from 'three/tsl';
+import { KEYS as KEYBOARD } from '../maps/desk.js';
+import { ToyMaterial } from '../shader.js';
+import { box, mesh, paint } from '../shapes.js';
 
 const PITCH = 9;
 const ROWS = [
@@ -34,8 +35,7 @@ export class Keyboard extends THREE.Group {
       g.computeVertexNormals();
       const glow = new THREE.InstancedBufferAttribute(new Float32Array(keys.length), 1).setUsage(THREE.DynamicDrawUsage);
       g.setAttribute('glow', glow);
-      const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.55 });
-      m.emissiveNode = color('#FF8A3D').mul(attribute('glow', 'float')).mul(0.9);
+      const m = new ToyMaterial({ rough: 0.55, color: vec3(1), glow: color('#FF8A3D').mul(attribute('glow', 'float')).mul(0.9) });
       const caps = new THREE.InstancedMesh(g, m, keys.length);
       caps.castShadow = caps.receiveShadow = true;
       caps.frustumCulled = false;
@@ -66,8 +66,7 @@ export class Keyboard extends THREE.Group {
     const cell = new Float32Array(n * 2);
     this.keys.forEach((k, i) => { cell[i * 2] = i % 8; cell[i * 2 + 1] = 7 - (i >> 3); });
     quad.setAttribute('cell', new THREE.InstancedBufferAttribute(cell, 2));
-    const m = new THREE.MeshStandardNodeMaterial({ transparent: true, roughness: 0.7, depthWrite: false });
-    m.colorNode = color('#2B3550');
+    const m = new ToyMaterial({ transparent: true, rough: 0.7, depthWrite: false, color: color('#2B3550') });
     m.opacityNode = texture(tex, uv().add(attribute('cell', 'vec2')).div(8)).a;
     this.legends = new THREE.InstancedMesh(quad, m, n);
     this.legends.receiveShadow = true;
@@ -85,12 +84,11 @@ export class Keyboard extends THREE.Group {
     k.glowBuffer.needsUpdate = true;
   }
 
-  update(car, dt, onKey) {
-    const x = car.x - this.position.x, z = car.z - this.position.z;
-    const over = car.grounded && Math.abs(x) < KEYBOARD.w / 2 + 3 && Math.abs(z) < KEYBOARD.d / 2 + 3;
+  update(cars, dt, onKey) {
+    const over = cars.map((c) => ({ x: c.x - this.position.x, z: c.z - this.position.z, on: c.grounded, mine: c === cars[0] })).filter((c) => c.on && Math.abs(c.x) < KEYBOARD.w / 2 + 3 && Math.abs(c.z) < KEYBOARD.d / 2 + 3);
     this.keys.forEach((k, i) => {
-      const pressed = over && Math.abs(x - k.x) < k.w / 2 + 0.9 && Math.abs(z - k.z) < PITCH / 2 + 0.9;
-      if (pressed && k.down < 0.3 && !k.held) onKey(k, i, x - k.x);
+      const by = over.find((c) => Math.abs(c.x - k.x) < k.w / 2 + 0.9 && Math.abs(c.z - k.z) < PITCH / 2 + 0.9), pressed = !!by;
+      if (by?.mine && k.down < 0.3 && !k.held) onKey(k, i);
       k.held = pressed;
       const down = k.down + ((pressed ? 1 : 0) - k.down) * (1 - Math.exp(-(pressed ? 40 : 12) * dt));
       const glow = pressed ? 1 : k.glow * Math.exp(-1.6 * dt);

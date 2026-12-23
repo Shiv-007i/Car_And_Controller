@@ -1,6 +1,18 @@
 // Where solid things stand. Kept apart from the models so the whole circuit can be driven in tests.
-import { deskTrack } from '../track.js';
-import { Solids } from './solids.js';
+import { Track, arc } from '../track.js';
+import { Solids } from '../world/solids.js';
+import { guardRails } from './rails.js';
+
+const deskTrack = () => new Track([
+  [20, 74], [44, 74], [72, 74], ...arc(102, 52, 22, 90, 0),           // start straight, under the headphones
+  [124, 38], [124, 18], [124, -2], [124, -28], [124, -52], ...arc(106, -66, 18, 0, -90), // up the book, jump, down again
+  [84, -84], [50, -84], [10, -84], [-30, -84],                        // flat out along the ruler
+  [-62, -80], [-92, -72], [-116, -54], [-126, -30], [-126, 0],        // across the keys
+  ...arc(-84, 30, 42, 180, 0, 6),                                     // the long drift around the mug
+  ...arc(-22, 6, 20, 180, 270), [-2, -14], [20, -21], [44, -10],      // flick right, left, right
+  ...arc(70, 8, 24, -90, 90, 6), [50, 32], [26, 30],                  // hairpin around the puzzle cube
+  ...arc(0, 52, 22, 270, 90, 6),                                      // and back round to the line
+], 7.5);
 
 export const DESK = { hw: 170, hd: 100 };
 export const KEYS = { x: -99, z: -64, w: 131, d: 50, base: 0.8, top: 1.25 };
@@ -19,23 +31,7 @@ export const CRAYONS = [['#C85B48', -34, 96, 0.02], ['#F6C66D', -4, 95.5, -0.03]
 export const SPOOLS = [[-144, -4], [-146, 14], [-147, 32], [-144, 50], [-135, 66], [-121, 80], [-103, 88]];
 export const POSTS = { x: 20, z: 74, reach: 10.5 }; // the start gate straddles the road
 
-/** Guardrails: short straight pieces along the outside of every corner. */
-export function cornerRails(track, solids) {
-  const REACH = track.half + 2.3, bendNear = (i) => { for (let k = -5; k <= 5; k++) { const b = track.get(i + k).bend; if (Math.abs(b) > 0.017) return Math.sign(b); } return 0; };
-  const post = (i, side) => { const p = track.get(i); return { x: p.x + p.tz * side * REACH, z: p.z - p.tx * side * REACH }; };
-  const rails = [];
-  for (let i = 0; i < track.count; i += 2) {
-    const side = bendNear(i); // a right-hand bend needs its rail on the left
-    if (!side) continue;
-    const a = post(i, side), b = post(i + 2, side), x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, y = solids.height(x, z, 20);
-    // Not on the ramps, and never across another piece of road.
-    if (y > 2 || y < 0 || track.at.some((p) => Math.hypot(p.x - x, p.z - z) < track.half + 1.4)) continue;
-    rails.push({ x, z, y, length: Math.hypot(b.x - a.x, b.z - a.z), turn: Math.atan2(b.x - a.x, b.z - a.z) });
-  }
-  return rails;
-}
-
-export function buildSolids(track = deskTrack()) {
+function buildSolids(track) {
   const s = new Solids(DESK.hw, DESK.hd);
   s.box(KEYS.x, KEYS.z, KEYS.w, KEYS.d, KEYS.base);
   s.box(KEYS.x, KEYS.z, KEYS.w - 5, KEYS.d - 5, KEYS.top, { tag: 'keys' });
@@ -57,8 +53,7 @@ export function buildSolids(track = deskTrack()) {
   for (const [, x, z, rot] of CRAYONS) s.box(x, z, 26, 4, 4, { rot });
   for (const [x, z] of SPOOLS) s.post(x, z, 3, 6);
   for (const d of [-1, 1]) s.post(POSTS.x, POSTS.z + d * POSTS.reach, 1.9, 30);
-  s.rails = cornerRails(track, s);
-  for (const r of s.rails) s.box(r.x, r.z, 0.8, r.length + 0.3, r.y + 3.6, { rot: r.turn, tag: 'rail' });
+  s.rails = guardRails(track, s);
   return s;
 }
 
@@ -72,3 +67,5 @@ export const LOOSE = {
   clipViolet: [[8, 12, 0.6], [46, 10, 1.2], [100, 28, 2]], clipBrass: [[-106, 92, 1.6], [44, 18, 2.6]],
 };
 export const DOMINOES = Array.from({ length: 23 }, (_, i) => [22 + i * 2.7, 47 + Math.sin(i * 0.3) * 1.2, Math.PI / 2 - Math.cos(i * 0.3) * 0.13]);
+
+export const desk = { id: 'desk', name: 'Sunset Desk', about: 'Tight and technical. Watch the keyboard.', laps: 3, track: deskTrack, solids: buildSolids };

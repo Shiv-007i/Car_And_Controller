@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Speed test</title><style>body{margin:0;overflow:hidden}canvas{width:100vw;height:100vh}</style><canvas id="c"></canvas>
+<script type="module">
+// Dev only: how long the graphics card and the processor need for one picture with eight cars. window.run(level, map)
+import * as THREE from 'three/webgpu'; import { Engine } from '/src/engine.js'; import { Q, setLevel } from '/src/quality.js'; import { Field } from '/src/field.js'; import { CARS } from '/src/cars/index.js';
+const e = new Engine(); await e.init(document.getElementById('c')); e.renderer.setAnimationLoop(null);
+const mid = (a) => a.sort((x, y) => x - y)[a.length >> 1];
+window.run = async (level, map, seconds = 4) => {
+  setLevel(level); Q.auto = false; e.fit(); const world = await e.load(map), f = new Field(world, 9);
+  Object.keys(CARS).forEach((car, i) => f.add({ id: i, name: car, car, kind: i === 7 ? 'me' : 'bot', place: i })); f.start(); for (const r of f.racers) r.race.phase = 'racing';
+  const timer = new THREE.GPUTimer(e.renderer), gpu = [], cpu = [], sim = []; let n = 0, last = performance.now(), end = last + seconds * 1000;
+  await new Promise((done) => e.renderer.setAnimationLoop((now) => {
+    const t0 = performance.now(); f.step(Math.min(0.05, (now - last) / 1000), { steer: 0, gas: true }, { onStep: (cars) => world.update(cars, 1 / 120, now / 1000, () => {}, () => {}) }); last = now;
+    const me = f.me.seen, t1 = performance.now(); e.chase.update(me, 0.007); timer.begin(); e.draw(now, me.x, me.z, f.racers.map((r) => r.seen)); const t = timer.end(); const t2 = performance.now();
+    if (++n > 60) { sim.push(t1 - t0); cpu.push(t2 - t1); t.then((v) => v?.delta && gpu.push(v.delta)); }
+    if (now > end) { e.renderer.setAnimationLoop(null); done(); }
+  }));
+  await new Promise((r) => setTimeout(r, 200)); const i = e.renderer.info.render, out = { map, level: Q.name, size: [e.renderer.domElement.width, e.renderer.domElement.height].join('x'), gpuMs: +mid(gpu)?.toFixed(2), drawMs: +mid(cpu).toFixed(2), physicsMs: +mid(sim).toFixed(2), draws: i.drawCalls, triangles: i.triangles / 1000 | 0, frames: n };
+  f.clear(); return out;
+};
+window.ready = true;
+</script>

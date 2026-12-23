@@ -1,8 +1,9 @@
 import { OneEuro, shapeSteer } from '../kit/motion.js';
 
 // A simple computer driver: looks ahead along the road, brakes for bends, drifts the tight ones.
-export function drive(car, track, mark, { drifts = true, pace = 1 } = {}) {
-  const v = Math.max(8, Math.hypot(car.vx, car.vz)), aim = track.get(mark + Math.round((5 + v * 0.27) / track.gap));
+export function drive(car, track, mark, { drifts = true, pace = 1, lane = 0 } = {}) {
+  const v = Math.max(8, Math.hypot(car.vx, car.vz)), ahead = track.get(mark + Math.round((5 + v * 0.27) / track.gap));
+  const aim = { x: ahead.x + ahead.tz * lane, z: ahead.z - ahead.tx * lane }; // lane: units left of the middle
   const travel = car.sliding && v > 10 ? Math.atan2(car.vx, car.vz) : car.heading;
   const turn = -Math.atan2(Math.sin(Math.atan2(aim.x - car.x, aim.z - car.z) - travel), Math.cos(Math.atan2(aim.x - car.x, aim.z - car.z) - travel));
   let bend = 0;
@@ -32,5 +33,26 @@ export class Person {
     this.bank += Math.max(-reach, Math.min(reach, aim - this.bank));
     this.input = { steer: shapeSteer(this.filter.next(this.bank + (this.random() - 0.5) * this.tremor, this.tick / 0.12)), gas: want.gas, brake: want.brake || want.drift };
     return this.input;
+  }
+}
+
+const NAMES = ['Zip', 'Tock', 'Cog', 'Pip', 'Rusty', 'Dot', 'Sprocket', 'Bolt', 'Widget', 'Ziggy', 'Tinker', 'Gizmo'];
+/** A computer rival: a person with a character of its own. */
+export class Bot extends Person {
+  constructor(n, random = Math.random) {
+    const skill = random();
+    super({ reaction: 230 - skill * 110, hand: 200 + skill * 150, tremor: 1.6 - skill, pace: 0.94 + skill * 0.1, drifts: skill > 0.25, lane: 0, random });
+    Object.assign(this, { skill, wander: random() * 9, speed: 0.93 + skill * 0.06 });
+  }
+  static name = (n) => NAMES[n % NAMES.length];
+  /** Also says when to use nitro. */
+  think(car, race) {
+    const { track, mark } = race;
+    this.wander += 1 / 120;
+    this.style.lane = Math.sin(this.wander * 0.35) * track.half * 0.42;
+    const input = this.step(car, track, mark);
+    let straight = true;
+    for (let k = 0; k < 40; k += 8) if (Math.abs(track.get(mark + k).bend) > 0.008) straight = false;
+    return { ...input, nitro: straight && car.nitro >= 1 && race.clock > 4 && this.random() < 0.004 };
   }
 }

@@ -4,7 +4,7 @@ export class KeyboardInput {
   held = new Set(); steer = 0; onPress = () => {};
   constructor() {
     addEventListener('keydown', (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input, select')) return;
       if (e.target.closest?.('button, summary') && (e.code === 'Space' || e.code === 'Enter')) return; // let buttons be buttons
       if (KEYS[e.code]) { e.preventDefault(); this.held.add(e.code); }
       if (!e.repeat) this.onPress(e.code, KEYS[e.code]);

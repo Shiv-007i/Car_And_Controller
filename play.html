@@ -10,7 +10,8 @@
 </head>
 <body>
   <div id="pad" hidden>
-    <div id="brake" class="pedal" role="button" aria-label="Brake and reverse"><b>Brake</b></div>
+    <div id="slide">◀ slide to steer ▶</div>
+    <div id="left" class="thumb"><div class="high drift"><b>Drift</b></div><div class="low brake"><b>Brake</b></div></div>
     <div id="middle">
       <p id="line" role="status">Connecting…</p>
       <svg id="wheel" viewBox="-100 -100 200 200" aria-hidden="true">
@@ -19,17 +20,16 @@
         <path d="M-74 4C-40-6-22-10 0-10S40-6 74 4L70 22C40 12 26 18 14 34L9 76H-9L-14 34C-26 18-40 12-70 22Z" fill="#FFF1D6"/>
         <circle r="17" fill="#14306B"/><path d="M-3-10h6v20h-6z" fill="#FFF1D6"/>
       </svg>
-      <div class="laps"><button id="fewer" type="button" aria-label="Fewer laps">−</button><b id="laps">3 laps</b><button id="more" type="button" aria-label="More laps">+</button></div>
       <div id="cells"><i></i><i></i><i></i></div>
-      <p id="hint">Shake for nitro</p>
       <div class="tools"><button id="center" type="button">Set straight</button><button id="mode" type="button">Touch steer</button><button id="reset" type="button">Restart lap</button></div>
     </div>
-    <div id="gas" class="pedal" role="button" aria-label="Gas"><b>Gas</b></div>
+    <div id="right" class="thumb"><div class="high nitro"><b>Nitro</b></div><div class="low gas"><b>Gas</b></div></div>
+    <div id="choose"><button id="before" type="button" aria-label="Previous car">◀</button><b id="car"></b><button id="after" type="button" aria-label="Next car">▶</button><button id="action" type="button">Start</button></div>
   </div>
   <div id="join">
     <h1>Tilt<i>//</i>Race</h1>
     <p>Tap, then hold the phone sideways like a steering wheel. Level is straight.</p>
-    <label id="ask" hidden>Open this site on a laptop, then type the code it shows <input id="room" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE"></label>
+    <label id="ask" hidden>Open this site on a laptop, then type the phone code it shows <input id="room" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE"></label>
     <p id="wrong" role="alert"></p>
     <button id="start" type="button">Take the wheel</button>
   </div>

@@ -61,6 +61,8 @@ export class Sound {
     } else if (name === 'click') { this.#blip('square', 1500 + Math.random() * 500, 700, 0.04, 0.06); this.#puff(2600, 1200, 0.03, 0.18); }
     else if (name === 'knock') { this.#blip('sine', 420, 120, 0.12, 0.2 * power + 0.08); this.#puff(1800, 600, 0.06, 0.2); }
     else if (name === 'hit') { this.#blip('sine', 170, 45, 0.28, 0.55 * power + 0.12); this.#puff(900, 200, 0.16, 0.45 * power); }
+    else if (name === 'bump') { this.#blip('triangle', 210, 90, 0.16, 0.4 * power + 0.12); this.#puff(1300, 400, 0.1, 0.3); }
+    else if (name === 'pad') { this.#puff(600, 4200, 0.45, 0.4); this.#blip('triangle', 330, 1320, 0.35, 0.14); }
     else if (name === 'land') { this.#blip('sine', 130, 50, 0.2, 0.45 * power + 0.1); this.#puff(500, 160, 0.14, 0.25); }
     else if (name === 'nitro') { this.#puff(400, 3800, 0.75, 0.55); this.#blip('sawtooth', 110, 700, 0.6, 0.12); }
     else if (name === 'driftBoost') { this.#puff(900, 2800, 0.3, 0.3 * power); this.#blip('triangle', 440, 990, 0.2, 0.14); }

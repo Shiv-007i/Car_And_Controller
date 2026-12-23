@@ -2,12 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Car } from '../src/car.js';
 import { Race } from '../src/race.js';
-import { deskTrack } from '../src/track.js';
-import { DOMINOES, LOOSE, buildSolids } from '../src/world/layout.js';
+import { DOMINOES, LOOSE, desk } from '../src/maps/desk.js';
 import { help } from '../src/assist.js';
-import { Person, drive } from './driver.mjs';
+import { Person, drive } from '../src/driver.js';
 
-const track = deskTrack(), solids = buildSolids();
+const track = desk.track(), solids = desk.solids(track);
 
 test('the road is clear, stays on the desk and never touches itself', () => {
   track.at.forEach((p, i) => {

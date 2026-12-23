@@ -1,61 +1,137 @@
-// The paper road and the start gate.
+// The road and everything that belongs to it: curbs, bridges, pillars, boost pads, jumps, rails and the start gate.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, color, float, floor, fract, max, mix, mx_fractal_noise_float, mx_noise_float, positionWorld, smoothstep, step, vec2, vec3 } from 'three/tsl';
-import { bake, box, cyl, mesh, paint } from './shapes.js';
-import { POSTS } from './layout.js';
+import { abs, attribute, color, float, floor, fract, mix, positionWorld, smoothstep, step, time, vec2 } from 'three/tsl';
+import { ToyMaterial, grain } from '../shader.js';
+import { bake, box, cyl, mesh, paint } from '../shapes.js';
 
-const CURB = 1.2;
+const THICK = 1.2;
+/** How a road looks. Each world changes what it wants. */
+export const ROAD = { base: '#8D8799', shoulder: '#A49EB0', line: '#FFF1D6', curbs: ['#FFF1D6', '#E2503B'], ink: '#1F2440', side: '#C98B57', post: '#C9973F', rails: ['#E2503B', '#FFF1D6'], glow: 0, rough: 0.88, bank: false };
 
-export function buildRoad(track, solids) {
-  // Rings of points across the road. It stops where the keyboard, books and ruler are the road.
-  const own = (p) => !solids.list.some((s) => s.tag && s.tag !== 'rail' && solids.height(p.x, p.z, 9) > 0 && inside(s, p));
-  const inside = (s, p) => { const dx = p.x - s.x, dz = p.z - s.z; return Math.abs(dx * s.cos - dz * s.sin) <= s.hw && Math.abs(dx * s.sin + dz * s.cos) <= s.hd; };
-  const pos = [], across = [], along = [], bend = [], index = [];
-  for (let i = 0; i <= track.count; i++) {
-    const p = track.get(i);
-    for (const side of [-1, 1]) {
-      const r = side * (track.half + CURB);
-      pos.push(p.x + p.tz * r, 0.05, p.z - p.tx * r);
-      across.push(r); along.push(i * track.gap); bend.push(Math.abs(p.bend));
-    }
-    if (i < track.count && own(p) && own(track.get(i + 1))) { const a = i * 2; index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-  for (const [name, list] of Object.entries({ across, along, bend })) g.setAttribute(name, new THREE.Float32BufferAttribute(list, 1));
-  g.setIndex(index);
-
-  const m = new THREE.MeshStandardNodeMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+function roadPaint(track, look) {
   const a = abs(attribute('across', 'float')), s = attribute('along', 'float'), half = float(track.half);
-  const cream = color('#FFF1D6'), red = color('#E2503B');
-  const pulp = mx_noise_float(vec3(positionWorld.xz.mul(1.7), 2)).mul(0.05).add(mx_fractal_noise_float(vec3(positionWorld.xz.mul(0.09), 5), 3).mul(0.09));
-  let c = color('#8D8799').mul(pulp.add(1));
-  const line = (at, w) => smoothstep(w + 0.05, w, abs(a.sub(at)));
-  c = mix(c, cream, line(half.sub(0.75), 0.22).mul(0.9));
-  c = mix(c, cream, step(a, float(0.2)).mul(step(fract(s.div(9)), float(0.5))).mul(0.8));
-  // Corners get striped curbs, straights get plain paper edges.
+  const line = color(look.line);
+  const pulp = grain(positionWorld.xz.mul(0.011)).r.sub(0.5).mul(0.3).add(grain(positionWorld.xz.mul(0.13)).a.sub(0.5).mul(0.09));
+  const stripe = (at, w) => smoothstep(w + 0.05, w, abs(a.sub(at)));
+  const lines = stripe(half.sub(0.75), 0.22).mul(0.9).max(step(a, float(0.2)).mul(step(fract(s.div(9)), float(0.5))).mul(0.8));
+  let c = mix(color(look.base).mul(pulp.add(1)), line, lines);
+  // Corners get striped curbs, straights get plain edges.
   const curved = step(float(0.014), attribute('bend', 'float'));
-  const curb = mix(cream, red, step(0.5, fract(s.div(5))));
-  c = mix(c, mix(color('#A49EB0'), curb, curved), step(half, a));
+  const curb = mix(color(look.curbs[0]), color(look.curbs[1]), step(0.5, fract(s.div(5))));
+  c = mix(c, mix(color(look.shoulder), curb, curved), step(half, a));
   const q = floor(vec2(attribute('across', 'float').div(1.25), s.div(1.25)));
   const check = fract(q.x.add(q.y).mul(0.5)).mul(2);
-  c = mix(c, mix(cream, color('#1F2440'), check), step(s, float(3.75)).mul(step(a, half)));
-  m.colorNode = c;
-  m.roughnessNode = float(0.88);
-  const road = new THREE.Mesh(g, m);
-  road.receiveShadow = true;
-  return road;
+  return new ToyMaterial({ color: mix(c, mix(line, color(look.ink), check), step(s, float(3.75)).mul(step(a, half))), rough: look.rough, glow: look.glow ? line.mul(lines).mul(look.glow) : null, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 }
 
-export function startGate() {
-  const g = new THREE.Group(), r = POSTS.reach;
-  for (const s of [-1, 1]) {
-    g.add(mesh(cyl(1.5, 1.8, 1.6, 20), paint('#C9973F', { rough: 0.35, metal: 0.9 }), 0, 0.8, s * r));
-    for (let i = 0; i < 6; i++) g.add(mesh(cyl(0.72, 0.72, 2.7, 16), paint(i % 2 ? '#E2503B' : '#FFF1D6', { rough: 0.4 }), 0, 2.9 + i * 2.7, s * r));
-    g.add(mesh(new THREE.SphereGeometry(1.15, 18, 12), paint('#C9973F', { rough: 0.35, metal: 0.9 }), 0, 18.6, s * r));
+const strip = (attributes, index) => {
+  const g = new THREE.BufferGeometry();
+  for (const [name, list, size] of attributes) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  g.setIndex(index);
+  return g;
+};
+
+/** covers: tags of solid things that take the place of the paper road, such as the keyboard. */
+export function buildRoad(track, solids, look = ROAD, covers = ['keys', 'book', 'ruler']) {
+  const out = new THREE.Group(), E = track.edge;
+  const taken = solids.list.filter((s) => covers.includes(s.tag));
+  const inside = (s, p) => { const dx = p.x - s.x, dz = p.z - s.z; return Math.abs(dx * s.cos - dz * s.sin) <= s.hw && Math.abs(dx * s.sin + dz * s.cos) <= s.hd; };
+  const own = (p) => !taken.some((s) => inside(s, p));
+  const pos = [], normal = [], across = [], along = [], bend = [], index = [], body = [], bodyIndex = [];
+  const lift = (p) => track.surface(p, 0) > 0.05;
+  for (let i = 0; i <= track.count; i++) {
+    const p = track.get(i), n = new THREE.Vector3(-p.tz * p.lean, 1, p.tx * p.lean).addScaledVector(new THREE.Vector3(p.tx, 0, p.tz), -p.grade).normalize();
+    for (const side of [-1, 1]) {
+      const r = side * E, x = p.x + p.tz * r, z = p.z - p.tx * r, y = track.surface(p, r);
+      pos.push(x, y + 0.05, z); normal.push(n.x, n.y, n.z);
+      across.push(r); along.push(i * track.gap); bend.push(Math.abs(p.bend));
+      const low = look.bank ? -0.2 : Math.max(-0.2, y - THICK);
+      body.push(x, y + 0.02, z, x + p.tz * side * (look.bank ? (y - low) * 0.5 : 0), low, z - p.tx * side * (look.bank ? (y - low) * 0.5 : 0));
+    }
+    if (i === track.count) break;
+    const q = track.get(i + 1);
+    if (own(p) && own(q)) { const a = i * 2; index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    if (lift(p) || lift(q)) {
+      const a = i * 4, b = a + 4; // right top, right low, left top, left low
+      bodyIndex.push(a, a + 1, b, b, a + 1, b + 1, a + 2, b + 2, a + 3, b + 2, b + 3, a + 3, a + 1, a + 3, b + 1, b + 1, a + 3, b + 3);
+    }
   }
-  const dark = paint('#1F2440', { rough: 0.7 }), cream = paint('#FFF1D6', { rough: 0.7 });
+  const road = new THREE.Mesh(strip([['position', pos, 3], ['normal', normal, 3], ['across', across, 1], ['along', along, 1], ['bend', bend, 1]], index), roadPaint(track, look));
+  road.receiveShadow = true;
+  out.add(road);
+  if (bodyIndex.length) {
+    const g = strip([['position', body, 3]], bodyIndex).toNonIndexed();
+    g.computeVertexNormals();
+    const m = mesh(g, look.sideMaterial ?? paint(look.side, { rough: 0.8, side: THREE.DoubleSide }));
+    out.add(m);
+    if (!look.bank) out.add(pillars(track, look));
+  }
+  return out;
+}
+
+function pillars(track, look) {
+  const g = new THREE.Group(), wood = paint(look.side, { rough: 0.8 }), trim = paint(look.post, { rough: 0.5 });
+  let last = -99;
+  track.at.forEach((p, i) => {
+    const top = p.y - THICK;
+    if (top < 2.4 || i - last < 15) return;
+    // Not in the middle of a road passing underneath.
+    if (track.at.some((q) => q.y < p.y - 5 && Math.hypot(q.x - p.x, q.z - p.z) < track.half * 2 + 3)) return;
+    last = i;
+    for (const s of [-1, 1]) {
+      const r = s * track.half * 0.62, x = p.x + p.tz * r, z = p.z - p.tx * r;
+      g.add(mesh(cyl(1.3, 1.5, top, 12), wood, x, top / 2, z), mesh(cyl(2.1, 2.3, 0.8, 14), trim, x, 0.4, z), mesh(cyl(1.9, 1.5, 0.8, 14), trim, x, top - 0.4, z));
+    }
+  });
+  return bake(g);
+}
+
+/** Glowing arrows that run forwards. */
+export function buildPads(track, tint = '#45E0FF') {
+  const out = new THREE.Group();
+  const m = new THREE.MeshBasicNodeMaterial({ polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const u = attribute('u', 'float'), v = attribute('v', 'float');
+  const arrow = step(0.45, fract(v.mul(3).add(abs(u).mul(1.1)).sub(time.mul(2.2))));
+  const frame = step(0.93, abs(u)).max(step(0.94, abs(v.sub(0.5)).mul(2)));
+  m.colorNode = mix(color('#14224d'), color(tint).mul(3.2), arrow.max(frame));
+  for (const pad of track.pads) {
+    const pos = [], us = [], vs = [], index = [], R = track.half * 0.52, n = 6;
+    for (let k = 0; k <= n; k++) {
+      const p = track.get(pad - 3 + k);
+      for (const s of [-1, 1]) { const r = s * R; pos.push(p.x + p.tz * r, track.surface(p, r) + 0.1, p.z - p.tx * r); us.push(s); vs.push(k / n); }
+      if (k < n) { const a = k * 2; index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    }
+    const g = strip([['position', pos, 3], ['u', us, 1], ['v', vs, 1]], index);
+    g.computeVertexNormals();
+    out.add(new THREE.Mesh(g, m));
+  }
+  return out;
+}
+
+/** A wedge to drive up, with arrows. Low end at local -z. */
+export function wedge(w, d, h, tint, under = '#3E7C82') {
+  const g = new THREE.Group(), slope = Math.atan2(h, d), len = Math.hypot(h, d), lean = new THREE.Group(), cream = paint('#F7E7C6');
+  lean.add(mesh(box(w, 0.7, len, 0.25), paint(tint, { rough: 0.55 }), 0, -0.35, 0));
+  for (const s of [-1, 1]) lean.add(mesh(box(w * 0.04, 0.12, len - 2, 0.04), cream, s * (w / 2 - w * 0.065), 0.02, 0));
+  const k = Math.min(1, w / 28 + 0.1), n = Math.max(1, Math.round(len / 12));
+  for (let i = 0; i < n; i++) for (const s of [-1, 1]) { // chevrons point the way up
+    const c = mesh(box(7.4 * k, 0.12, 1.5 * k, 0.04), cream, s * 2.5 * k, 0.02, (i - (n - 1) / 2) * 7);
+    c.rotation.y = s * 0.7; lean.add(c);
+  }
+  lean.rotation.x = -slope;
+  lean.position.y = h / 2;
+  g.add(lean, mesh(box(w * 0.89, h * 0.56, d * 0.3, 0.4), paint(under, { rough: 0.7 }), 0, h * 0.28, d * 0.34));
+  return bake(g);
+}
+
+export function startGate(track, look = ROAD) {
+  const g = new THREE.Group(), r = track.half + 3, brass = paint(look.post, { rough: 0.35, metal: look.post === ROAD.post ? 0.9 : 0 });
+  for (const s of [-1, 1]) {
+    g.add(mesh(cyl(1.5, 1.8, 1.6, 20), brass, 0, 0.8, s * r));
+    for (let i = 0; i < 6; i++) g.add(mesh(cyl(0.72, 0.72, 2.7, 16), paint(look.rails[i % 2], { rough: 0.4 }), 0, 2.9 + i * 2.7, s * r));
+    g.add(mesh(new THREE.SphereGeometry(1.15, 18, 12), brass, 0, 18.6, s * r));
+  }
+  const dark = paint(look.ink, { rough: 0.7 }), cream = paint('#FFF1D6', { rough: 0.7 });
   const cols = 16, w = (r * 2 - 1.4) / cols;
   for (let i = 0; i < cols; i++) for (let j = 0; j < 3; j++) g.add(mesh(new THREE.BoxGeometry(0.3, w, w), (i + j) % 2 ? dark : cream, 0, 15.6 - j * w - Math.sin((i + 0.5) / cols * Math.PI) * 0.8, (i - cols / 2 + 0.5) * w));
   const tints = ['#E2503B', '#F6C66D', '#3E7C82', '#7759A8'];
@@ -63,20 +139,22 @@ export function startGate() {
     const t = (i + 0.5) / 9, f = mesh(cyl(0.02, 0.85, 1.7, 3), paint(tints[i % 4], { rough: 0.8, flat: true }), 0, 11.2 - Math.sin(t * Math.PI) * 0.9, (t - 0.5) * (r * 2 - 2));
     f.rotation.set(Math.PI, Math.PI / 2, 0); f.scale.z = 0.12; g.add(f);
   }
-  const out = bake(g);
-  out.position.set(POSTS.x, 0, POSTS.z);
+  const out = bake(g), p = track.get(0);
+  out.position.set(p.x, track.surface(p), p.z);
+  out.rotation.y = p.heading - Math.PI / 2;
   return out;
 }
 
-/** Lolly sticks on brass pins. */
-export function buildRails(rails) {
-  const g = new THREE.Group(), brass = paint('#C9973F', { rough: 0.35, metal: 0.9 });
+/** Sticks on pins, along the corners and the bridges. */
+export function buildRails(rails, look = ROAD) {
+  const g = new THREE.Group(), brass = paint(look.post, { rough: 0.35, metal: look.post === ROAD.post ? 0.9 : 0 });
+  const [a, b] = look.rails.map((c) => paint(c, { rough: 0.55, glow: look.railGlow ?? 0 }));
   rails.forEach((r, i) => {
     const piece = new THREE.Group();
     piece.position.set(r.x, r.y, r.z);
-    piece.rotation.y = r.turn;
-    piece.add(mesh(box(0.34, 1.05, r.length + 0.22, 0.16), paint(i % 2 ? '#E2503B' : '#FFF1D6', { rough: 0.55 }), 0, 1.75, 0));
-    if (i % 2) piece.add(mesh(cyl(0.2, 0.24, 2.3, 10), brass, 0, 1.15, 0), mesh(cyl(0.55, 0.62, 0.22, 14), brass, 0, 0.11, 0));
+    piece.rotation.set(-(r.rise ?? 0), r.turn, 0, 'YXZ');
+    piece.add(mesh(new THREE.BoxGeometry(0.34, 1.05, r.length + 0.24), i % 2 ? a : b, 0, 1.75, 0));
+    if (i % 2) piece.add(mesh(cyl(0.2, 0.24, 2.3, 8), brass, 0, 1.15, 0), mesh(cyl(0.55, 0.62, 0.22, 10), brass, 0, 0.11, 0));
     g.add(piece);
   });
   return bake(g);

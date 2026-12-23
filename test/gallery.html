@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>Model gallery</title>
+<style>body{margin:0;background:#4b4266;overflow:hidden;font:14px system-ui;color:#fff}canvas{display:block}#t{position:fixed;left:8px;top:6px}</style><div id="t"></div><canvas id="c"></canvas>
+<script type="module">
+// Dev only: /test/gallery.html?cars or ?kitchen, ?garden ... &back turns the cars round.
+import * as THREE from 'three/webgpu';
+const q = new URLSearchParams(location.search), what = [...q.keys()][0] ?? 'cars';
+const r = new THREE.WebGPURenderer({ canvas: document.getElementById('c'), antialias: true }); await r.init();
+r.setPixelRatio(1); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.toneMapping = THREE.ACESFilmicToneMapping;
+const s = new THREE.Scene(); s.background = new THREE.Color('#8f86b0');
+const sun = new THREE.DirectionalLight('#ffd9b0', 5); sun.position.set(-40, 90, 60); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); s.add(sun, new THREE.HemisphereLight('#c9c4ff', '#8a5a3a', 1.6));
+const models = [];
+if (what === 'cars') { const { buildCar } = await import('/src/car-model.js'), { CARS } = await import('/src/cars/index.js'); for (const id in CARS) { const m = buildCar(id); m.update({ x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, speed: 0, side: 0, steer: 0, slip: 0, lateral: 0, forward: 0, boost: 0, grounded: true }, {}, 0.016); models.push([id, m.root]); } }
+else { const mod = await import(`/src/props/${what}.js`); for (const k in mod) { const tinted = /color/.test(mod[k].toString().split(')')[0]); models.push([k, tinted ? mod[k]('#C85B48') : mod[k]()]); } }
+const sizes = models.map(([, m]) => new THREE.Box3().setFromObject(m)), cols = Math.ceil(Math.sqrt(models.length * 1.6)), rows = Math.ceil(models.length / cols), one = what === 'cars';
+const pitch = one ? 5.4 : 60; let depth = one ? 6.4 : 62;
+models.forEach(([, m], i) => { const b = sizes[i], k = one ? 1 : 48 / Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z); m.scale.setScalar(k); m.position.set((i % cols - (cols - 1) / 2) * pitch, -b.min.y * k, (Math.floor(i / cols) - (rows - 1) / 2) * depth); if (q.has('back')) m.rotation.y = 0.5; else if (one) m.rotation.y = Math.PI + 0.55; m.traverse((o) => { o.castShadow = o.receiveShadow = true; }); s.add(m); });
+if (one && !q.has('back')) models.forEach(([, m]) => { m.rotation.y = 0.6; }); if (q.has('back')) models.forEach(([, m]) => { m.rotation.y = Math.PI + 0.5; });
+const W = cols * pitch, D = rows * depth, floor = new THREE.Mesh(new THREE.PlaneGeometry(W * 3, D * 4).rotateX(-Math.PI / 2), new THREE.MeshStandardNodeMaterial({ color: '#b9896a' })); floor.receiveShadow = true; s.add(floor);
+Object.assign(sun.shadow.camera, { left: -W, right: W, top: D * 1.4, bottom: -D * 1.4, near: 1, far: 400 }); if (one) sun.position.multiplyScalar(0.3);
+const c = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 2000), far = Math.max(W / c.aspect, D * 0.95) * 1.75; c.position.set(0, far * 0.62, far * 0.85); c.lookAt(0, one ? 0.6 : 8, 0);
+let tris = 0; document.getElementById('t').textContent = models.map(([n, m], i) => { let t = 0; m.traverse((o) => { if (o.isMesh) t += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; }); const b = sizes[i]; return `${n} ${[b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].map((v) => v.toFixed(1)).join('x')} ${t | 0}t`; }).join(' | ');
+r.setAnimationLoop(() => r.render(s, c));
+</script>
