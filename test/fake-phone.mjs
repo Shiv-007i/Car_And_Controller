@@ -1,12 +1,13 @@
-// A pretend phone, for checking the game without one: node test/fake-phone.mjs https://192.168.x.x:8443
+// A pretend phone, for checking the game without one: node test/fake-phone.mjs https://192.168.x.x:8443 CODE
+// It always talks through the server, like a phone whose direct link is blocked.
 import WebSocket from 'ws';
 const base = new URL(process.argv[2] ?? 'https://localhost:8443');
 const phone = { secret: null, x: 0, b: 0, k: 0, n: 0, buzzes: 0 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const connect = () => new Promise((ok, no) => {
   // The certificate is home-made, exactly what a phone is asked to accept.
-  const ws = phone.ws = new WebSocket(`wss://${base.host}/ws`, { origin: base.origin, rejectUnauthorized: false });
-  ws.on('open', () => ws.send(JSON.stringify({ t: 'phone', secret: phone.secret })));
+  const ws = phone.ws = new WebSocket(`${base.protocol === 'http:' ? 'ws' : 'wss'}://${base.host}/ws`, { origin: base.origin, rejectUnauthorized: false });
+  ws.on('open', () => ws.send(JSON.stringify({ t: 'phone', secret: phone.secret, room: process.argv[3] })));
   ws.on('error', no);
   ws.on('message', (raw) => {
     const m = JSON.parse(raw);
@@ -14,6 +15,7 @@ const connect = () => new Promise((ok, no) => {
     if (m.t === 'buzz') phone.buzzes++;
     if (m.t === 'tell') phone.told = m.data;
     if (m.t === 'full') no(new Error('no free seat'));
+    if (m.t === 'noroom') no(new Error('no game with that code'));
     if (m.t === 'seat') { phone.secret = m.secret; phone.n = 0; ok(m.seat); }
   });
 });

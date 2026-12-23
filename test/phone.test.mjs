@@ -9,7 +9,10 @@ define('document', { documentElement: { requestFullscreen: async () => {} }, add
 define('screen', { orientation: { angle: 0, lock: async () => {}, addEventListener: (_, fn) => turned.push(fn) } });
 define('navigator', { wakeLock: { request: async () => ({}) } });
 define('location', { protocol: 'https:', host: 'x' });
-define('WebSocket', class { readyState = 0; send() {} });
+const sockets = [];
+define('WebSocket', class { readyState = 1; sent = []; constructor() { sockets.push(this); } send(m) { this.sent.push(JSON.parse(m)); } close() {} hear(m) { this.onmessage({ data: JSON.stringify(m) }); } });
+define('localStorage', { getItem: () => null, setItem() {} });
+define('setTimeout', () => 0);
 define('setInterval', () => 0);
 const { PhonePad } = await import('../kit/phone.js');
 
@@ -39,4 +42,18 @@ test('Set straight uses the present angle, and turning the phone round goes back
   hold(46, -40); assert.ok(pad.x > 0.9);
   rotateScreen(270); hold(0, 40); assert.equal(pad.x, 0);
   hold(-34, 40); assert.ok(pad.x > 0.95, 'right is still right the other way round');
+});
+test('joins with the code, sends its whole state, and asks again only if it was playing', async () => {
+  const pad = new PhonePad(), news = [];
+  for (const type of ['seat', 'noroom', 'lost']) pad.addEventListener(type, () => news.push(type));
+  await pad.start('ABCDE');
+  const ws = sockets.at(-1);
+  ws.onopen();
+  assert.deepEqual(ws.sent[0], { t: 'phone', secret: null, room: 'ABCDE', direct: false });
+  ws.hear({ t: 'noroom' });
+  ws.hear({ t: 'seat', seat: 0, secret: 'x', room: 'ABCDE' });
+  pad.press(1, true);
+  assert.deepEqual([ws.sent.at(-1).t, ws.sent.at(-1).b], ['in', 1]);
+  ws.hear({ t: 'noroom' });
+  assert.deepEqual(news, ['noroom', 'seat', 'lost']);
 });

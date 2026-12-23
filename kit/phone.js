@@ -1,31 +1,39 @@
 // The phone's side of the kit: joining, tilt, shake, buttons, reconnecting. Knows nothing about cars.
+import { Direct } from './direct.js';
 import { OneEuro, ShakeDetector, bankDegrees, shapeSteer } from './motion.js';
 
 const KEY = 'tilt-seat-secret';
+const RETRIES = 25; // times a phone that was playing asks for its game again, three seconds apart
 const store = { // private tabs can refuse storage; the seat then simply is not remembered
   get() { try { return localStorage.getItem(KEY); } catch { return null; } },
   set(v) { try { localStorage.setItem(KEY, v); } catch { /* not remembered */ } },
 };
 
 export class PhonePad extends EventTarget {
-  x = 0; buttons = 0; shakes = 0; seat = null; tiltWorks = false; useTouch = false;
-  #n = 0; #center = 0; #bank = 0; #lastSend = 0; #started = false; #filter = new OneEuro(); #shake = new ShakeDetector();
+  x = 0; buttons = 0; shakes = 0; seat = null; room = ''; tiltWorks = false; useTouch = false;
+  #n = 0; #center = 0; #bank = 0; #lastSend = 0; #started = false; #retries = 0; #lost = false; #direct = null;
+  #filter = new OneEuro(); #shake = new ShakeDetector();
 
-  /** Call from a tap: fullscreen, wake lock and vibration all need one. */
-  async start() {
+  /** Call from a tap: fullscreen, wake lock and vibration all need one. room: the code on the game's screen. */
+  async start(room = '') {
+    this.room = room;
+    if (this.#started) { this.#direct?.close(); return this.#open(); } // trying another code
     this.#started = true;
+    // iPhones ask the player first, and only listen during the tap itself.
+    const asked = [globalThis.DeviceOrientationEvent, globalThis.DeviceMotionEvent].map((e) => e?.requestPermission?.().catch(() => {}));
+    this.#open(); // before asking for fullscreen: some browsers never answer that
+    setInterval(() => this.#send(), 16); // keeps held buttons alive even if the sensor pauses
     try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* still playable */ }
     try { await screen.orientation.lock('landscape'); } catch { /* the page asks them to turn it */ }
     this.#stayAwake();
+    await Promise.all(asked);
     addEventListener('deviceorientation', (e) => this.#onTilt(e));
     addEventListener('devicemotion', (e) => this.#onMotion(e));
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') { this.#stayAwake(); if (this.ws?.readyState > 1) this.#open(); }
+      if (document.visibilityState === 'visible') { this.#stayAwake(); if (this.ws?.readyState > 1 && !this.#lost) this.#open(); }
       else { this.buttons = 0; this.#send(true); }
     });
     screen.orientation?.addEventListener('change', () => this.useLevel());
-    this.#open();
-    setInterval(() => this.#send(), 16); // keeps held buttons alive even if the sensor pauses
   }
 
   // Straight ahead is a level phone. Never learn it from the first reading: people tap Start while still
@@ -45,7 +53,7 @@ export class PhonePad extends EventTarget {
 
   #onTilt(e) {
     if (e.beta === null || e.gamma === null) return;
-    this.tiltWorks = true;
+    if (!this.tiltWorks) { this.tiltWorks = true; this.#emit('tilt'); }
     this.#bank = bankDegrees(e.beta, e.gamma, screen.orientation?.angle ?? 90);
     const now = performance.now();
     if (this.useTouch || this.#shake.isRough(now)) return;
@@ -65,33 +73,67 @@ export class PhonePad extends EventTarget {
 
   async #stayAwake() { try { this.lock = await navigator.wakeLock.request('screen'); } catch { /* low battery */ } }
   #emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
+  #gone(replaced = false) { this.seat = null; this.#emit('lost', { replaced }); }
 
   #open() {
+    this.#lost = false;
+    const old = this.ws;
     const ws = this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'phone', secret: store.get() }));
-    ws.onmessage = (e) => {
-      const msg = JSON.parse(e.data);
-      if (msg.t === 'ping') ws.send(JSON.stringify({ t: 'pong', id: msg.id }));
-      else if (msg.t === 'seat') { store.set(msg.secret); this.seat = msg.seat; this.#emit('seat', msg); }
-      else if (msg.t === 'buzz') navigator.vibrate?.(msg.p);
-      else if (msg.t === 'tell') this.#emit('tell', msg.data);
-      else this.#emit(msg.t, msg);
-    };
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'phone', secret: store.get(), room: this.room, direct: !!this.#direct?.open }));
+    ws.onmessage = (e) => { if (ws === this.ws) this.#read(JSON.parse(e.data)); };
     ws.onclose = (e) => {
       if (ws !== this.ws) return;
-      this.seat = null;
-      this.#emit('lost', { replaced: e.code === 4001 });
-      if (e.code !== 4001) setTimeout(() => { if (ws === this.ws) this.#open(); }, 500);
+      const replaced = e.code === 4001;
+      if (replaced) this.#direct?.close();
+      if (!this.#direct?.open) this.#gone(replaced); // on a direct line the game goes on without the server
+      if (!replaced && !this.#lost) setTimeout(() => { if (ws === this.ws) this.#open(); }, 1000);
     };
+    old?.close(); // a second attempt never leaves the first one hanging
   }
+
+  #read(msg) {
+    if (msg.t === 'ping') this.#out({ t: 'pong', id: msg.id });
+    else if (msg.t === 'rtc') this.#meet(msg.d);
+    else if (msg.t === 'buzz') navigator.vibrate?.(msg.p);
+    else if (msg.t === 'tell') this.#emit('tell', msg.data);
+    else if (msg.t === 'seat') {
+      store.set(msg.secret);
+      this.seat = msg.seat;
+      this.room = msg.room;
+      this.#retries = RETRIES;
+      this.#emit('seat', msg);
+    } else if (msg.t === 'noroom') {
+      // The game may only be reloading, so a phone that was playing keeps asking for a while.
+      const playing = this.#direct?.open; // the server restarted and the game is not back yet: play on
+      if (!playing) this.seat = null;
+      if (playing || this.#retries-- > 0) { if (!playing) this.#gone(); setTimeout(() => this.#open(), 3000); }
+      else { this.#lost = true; this.#retries = 0; this.#emit('noroom'); }
+    } else this.#emit(msg.t, msg);
+  }
+
+  #meet(d) {
+    if (!d || !Direct.possible) return;
+    if (d.sdp?.type === 'offer') {
+      this.#direct?.close();
+      const link = this.#direct = new Direct({
+        id: d.id, offers: false,
+        signal: (back) => { if (this.ws.readyState === 1) this.ws.send(JSON.stringify({ t: 'rtc', d: back })); },
+        message: (msg) => this.#read(msg),
+        change: (open) => { if (!open && link === this.#direct && this.ws.readyState !== 1) this.#gone(); },
+      });
+    }
+    if (d.id === this.#direct?.id) this.#direct.hear(d);
+  }
+
+  #out(msg) { if (this.#direct?.open) this.#direct.send(msg); else if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(msg)); }
 
   // The whole state every time, so a lost or skipped message fixes itself with the next one.
   #send(now = false) {
     const t = performance.now();
-    if (!this.#started || this.seat === null || this.ws?.readyState !== 1) return;
+    if (!this.#started || this.seat === null) return;
     if (!now && t - this.#lastSend < 14) return;
-    if (this.ws.bufferedAmount > 400) return; // Wi-Fi is behind: old steering is worthless, skip it
+    if ((this.#direct?.open ? this.#direct.waiting : this.ws.bufferedAmount) > 400) return; // Wi-Fi is behind: old steering is worthless, skip it
     this.#lastSend = t;
-    this.ws.send(JSON.stringify({ t: 'in', n: ++this.#n, x: +this.x.toFixed(3), b: this.buttons, k: this.shakes }));
+    this.#out({ t: 'in', n: ++this.#n, x: +this.x.toFixed(3), b: this.buttons, k: this.shakes });
   }
 }

@@ -2,9 +2,9 @@
 
 You are probably here because someone wants their phone to control a game, and this repository already does it. I am the AI agent (Claude) that built it with the owner. These are my instructions, what I went through, and what I would tell you before you start.
 
-**What it does:** the game runs in the laptop's browser. A phone opens a web page on the same Wi-Fi and sends its complete control state about 60 times a second, through a tiny server on the laptop.
+**What it does:** the game runs in the laptop's browser. A phone opens a web page on the same Wi-Fi and sends its complete control state about 60 times a second. A tiny server introduces the two, then they talk straight to each other. It works at home and as a public website.
 
-**How well it works:** on the owner's Android phone over their Wi-Fi, 8 to 9 ms there and back, 22 ms at worst. One real phone was tested. Four at once has only been tested with pretend phones.
+**How well it works:** on the owner's Android phone over their Wi-Fi, 8 to 9 ms there and back, 22 ms at worst. That was through the laptop's own server. The direct link came later and has only been tested between browser tabs. One real phone was tested. Four at once has only been tested with pretend phones.
 
 ## What to do
 
@@ -17,7 +17,9 @@ You are probably here because someone wants their phone to control a game, and t
 
 ## My experience
 
-**The connection was the easy part.** I expected delay to be the hard problem, and planned to replace WebSocket with a direct WebRTC link if needed. Then the real phone measured 8 to 9 ms and the plan was unnecessary. Measure before you make it complicated.
+**The connection was the easy part.** I expected delay to be the hard problem, and planned to replace WebSocket with a direct WebRTC link if needed. Then the real phone measured 8 to 9 ms and the plan was unnecessary, so I dropped it. Measure before you make it complicated.
+
+**Going online changed that answer.** A public server may be a country away, and every movement would travel there and back. So the direct link came after all, and the server now only introduces the two. I tested it by switching the server off in the middle of a race: the car kept driving. A decision is only right for the situation it was made in.
 
 **The hard part was everything around the connection:** how people hold a phone, when they tap, how late they react, and what happens when a phone goes quiet.
 
@@ -41,6 +43,8 @@ You are probably here because someone wants their phone to control a game, and t
 | Shaking for nitro threw the car off the road | The hand was shaking, not steering | Hold the last steering while it shakes. Require two opposite jolts, so one knock does nothing |
 | A phone that locks comes back as a different player | The server only knew connections, not phones | Each phone keeps a secret that claims its seat |
 | Tilt gives no error and no data on a normal address | Browsers block motion sensors without https, silently | https for phones, plain localhost for the laptop |
+| A public server is far away | At home the detour was free, online it is not. Phone and laptop are usually in the same room | Direct link (`kit/direct.js`), with the server as the spare route |
+| Many games on one server | One screen used to push out the other | A room per game with a five-letter code, and limits on guessing and flooding |
 | It must feel instant | People watch their own hands first | The wheel on the phone turns before the laptop answers |
 
 ## What I suggest to you
@@ -70,7 +74,8 @@ You are probably here because someone wants their phone to control a game, and t
   "type": "module",
   "scripts": {
     "start": "vite build && node server/index.mjs",
-    "dev": "node server/index.mjs --dev"
+    "dev": "node server/index.mjs --dev",
+    "build": "vite build"
   }
 }
 ```
@@ -113,8 +118,10 @@ The game, on the laptop:
   }
   frame();
 
-  const [first] = await (await fetch('/api/join')).json(); // every address a phone could use, best first
-  if (first) { document.getElementById('qr').innerHTML = first.qr; document.getElementById('link').textContent = first.link; }
+  phones.addEventListener('room', async (e) => {
+    const { links } = await (await fetch(`/api/join?room=${e.detail.room}`)).json(); // every address a phone could use, best first
+    if (links[0]) { document.getElementById('qr').innerHTML = links[0].qr; document.getElementById('link').textContent = links[0].link; }
+  });
 </script>
 ```
 
@@ -135,7 +142,7 @@ The controller, on the phone:
   import { PhonePad } from '/kit/phone.js';
 
   const pad = new PhonePad(), start = document.getElementById('start'), gas = document.getElementById('gas');
-  start.onclick = () => { start.hidden = true; gas.hidden = false; pad.start(); }; // must run inside a tap
+  start.onclick = () => { start.hidden = true; gas.hidden = false; pad.start(new URLSearchParams(location.search).get('room') ?? ''); }; // must run inside a tap
   gas.onpointerdown = (e) => { pad.press(1, true); gas.setPointerCapture(e.pointerId); };
   gas.onpointerup = gas.onpointercancel = () => pad.press(1, false);
 </script>
@@ -156,7 +163,8 @@ PHONE  play.html + kit/phone.js        LAPTOP SERVER            LAPTOP BROWSER  
 |---|---|---|
 | `kit/motion.js` | Maths only: tilt angle, steering curve, smoothing, shake | No |
 | `kit/phone.js` | Sensors, buttons, sending, reconnecting | No |
-| `kit/hub.mjs` | Seats: who is player 0 to 3, passes messages on | No |
+| `kit/hub.mjs` | Rooms and seats: whose game, and who is player 0 to 3 | No |
+| `kit/direct.js` | The straight line between phone and game (WebRTC) | No |
 | `kit/host.js` | What the game talks to | No |
 | `server/network.mjs` | Finds the laptop's address, makes the certificate | No |
 | `server/index.mjs` | Serves the pages, runs the hub | No |
@@ -168,12 +176,13 @@ PHONE  play.html + kit/phone.js        LAPTOP SERVER            LAPTOP BROWSER  
 |---|---|
 | `new PhoneHost({ players })` | Open 1 to 4 seats |
 | `phones.input(seat)` | `{ x, buttons, live }`, or `null` for an empty seat |
-| `phones.stats(seat)` | `{ rtt, worst, rate }`: delay in ms and updates a second |
+| `phones.stats(seat)` | `{ rtt, worst, rate, direct }`: delay in ms, updates a second, and whether the link is direct |
 | `phones.buzz(seat, 60)` | Vibrate, with a number or a pattern like `[30, 40, 60]` |
 | `phones.tell(seat, { ... })` | Send anything for the phone page to show |
-| events `join`, `leave`, `shake`, `replaced` | `e.detail.seat`. `join` has `back: true` for a returning phone |
+| events `join`, `leave`, `shake` | `e.detail.seat`. `join` has `back: true` for a returning phone |
+| events `room`, `busy`, `replaced` | The code to show (`e.detail.room`), server full, opened in another tab |
 
-On the phone page: `pad.start()`, `pad.press(bit, down)`, `pad.steerByTouch(x)`, `pad.useTouch`, `pad.centerHere()`, `pad.useLevel()`, and the events `seat`, `host`, `full`, `lost`, `shake`, `tell`.
+On the phone page: `pad.start(code)`, `pad.press(bit, down)`, `pad.steerByTouch(x)`, `pad.useTouch`, `pad.centerHere()`, `pad.useLevel()`, and the events `seat`, `host`, `full`, `noroom`, `lost`, `shake`, `tilt`, `tell`.
 
 Read a held button with `buttons & BUTTON.A`. For "was just pressed", compare with last frame: `const pressed = now & ~before`.
 
@@ -182,9 +191,11 @@ Read a held button with `buttons & BUTTON.A`. For "was just pressed", compare wi
 | Direction | Message |
 |---|---|
 | Phone to game | `{ t:'in', n, x, b, k }`: counter, steering, buttons as bits, number of shakes so far |
-| Phone to server | `{ t:'phone', secret }` when joining |
-| Server to phone | `{ t:'seat', seat, secret }`, or `{ t:'full' }` |
-| Server to game | `{ t:'join' }`, `{ t:'gone' }`, each with a seat |
+| Phone to server | `{ t:'phone', secret, room }` when joining |
+| Game to server | `{ t:'host', players, room, key }`. Room and key only when asking for an old code back |
+| Both ways | `{ t:'rtc', d }`: setting up the direct link |
+| Server to phone | `{ t:'seat', seat, secret }`, `{ t:'full' }` or `{ t:'noroom' }` |
+| Server to game | `{ t:'room', room, key }`, then `{ t:'join' }` and `{ t:'gone' }`, each with a seat |
 | Game to phone | `{ t:'ping' }`, `{ t:'buzz' }`, `{ t:'tell' }` |
 
 ## Details worth knowing
@@ -192,6 +203,9 @@ Read a held button with `buttons & BUTTON.A`. For "was just pressed", compare wi
 - **Steering** goes through a 2° dead zone, a curve that is gentle in the middle, and full lock at 34°. See `bankDegrees()` and `shapeSteer()`.
 - **Shakes are sent as a running count,** so a lost message cannot lose one.
 - **Silence means let go.** After 250 ms without news, `input()` returns zero for everything and `live: false`. What happens next is up to the game. This one brakes the car.
+- **`in`, `pong`, `buzz` and `tell` use the direct link when it is open.** It may lose messages, which is why each one says everything.
+- **The game says `alive` every 30 seconds.** Free hosting falls asleep when nobody talks to it.
+- **Codes are short because people type them,** so the server limits wrong guesses. A game's secret key, not its code, lets it have the code back.
 - **Seats are held for two minutes** for a phone that dropped out. If all seats are taken, a new phone may use one whose phone is gone.
 
 ## Rules that must not be broken
@@ -242,6 +256,12 @@ The kit sends one steering axis. Tilting forward and back as well, or pointing a
 
 Open `/test` on the laptop, in place of the game, to see up to four phones as dots with their delay. If the dot moves well, the fault is in the game.
 
+## Putting it online
+
+Set `PUBLIC=1` on any host that runs Node and keeps connections open. The host does the https, so phones see no warning. [render.yaml](../render.yaml) is a working example for Render. Copy it along with `npm run build`.
+
+Before you publish: open two games at once and check that each phone reaches only its own, stop the server during a game, and look at **Route** on a phone that uses mobile data.
+
 ## Checklist
 
 - [ ] Start the phone page while holding the phone upright, then turn it: level goes straight
@@ -253,4 +273,4 @@ Open `/test` on the laptop, in place of the game, to see up to four phones as do
 - [ ] A person who has never seen it can play without help
 - [ ] Delay on `/test` is usually under 20 ms
 
-**Not tested yet:** four real phones together, iPhones (they need an extra permission request), and more than one Android model.
+**Not tested yet:** four real phones together, iPhones (the permission request is written but untried), the direct link on real phones, and more than one Android model.

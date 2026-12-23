@@ -1,98 +1,135 @@
-// Joins phones to one game screen. Knows about seats and messages, nothing about cars.
-import { randomBytes } from 'node:crypto';
+// Joins phones to game screens. Every game gets a room with a short code, so many can play at once.
+// Knows about rooms, seats and messages, nothing about cars.
+import { randomBytes, randomInt } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 
-const RECLAIM_MS = 120_000; // how long a lost phone's seat is kept for it
+const RECLAIM_MS = 120_000; // how long a lost phone's seat, or a lost game's room, is kept for it
+const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // none that look alike
+const CODE = /^[A-HJKMNP-Z2-9]{5}$/, SECRET = /^[0-9a-f]{32}$/;
+const RELAYED = new Set(['in', 'pong', 'rtc']); // all a phone may say to its game
 
-export function createHub() {
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
-  let host = null;
-  let maxPlayers = 1;
-  const seats = []; // seat number -> { secret, socket, lostAt }
-
+/** online: strangers share this server, so a phone must always bring a code. */
+export function createHub({ online = false, maxRooms = 500, maxPerAddress = 200, maxWrongCodes = 120 } = {}) {
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 8192 });
+  const rooms = new Map(); // code -> { code, key, host, max, seats, lostAt }
+  const addresses = new Map(); // address -> { open, wrong }
   const send = (ws, msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); };
+  const secret = () => randomBytes(16).toString('hex');
 
-  function takeSeat(secret) {
-    const mine = seats.findIndex((s) => s && s.secret === secret);
-    if (mine >= 0 && mine < maxPlayers) return mine;
-    for (let i = 0; i < maxPlayers; i++) {
-      const s = seats[i];
-      if (!s || (!s.socket && Date.now() - s.lostAt > RECLAIM_MS)) return i;
-    }
-    // Nobody is waiting on an empty seat more than someone standing here now.
-    const lost = seats.findIndex((s, i) => i < maxPlayers && !s.socket);
-    return lost;
-  }
-
-  function seatPhone(ws, msg) {
-    const secret = typeof msg.secret === 'string' && msg.secret.length === 32 ? msg.secret : randomBytes(16).toString('hex');
-    const seat = takeSeat(secret);
-    if (seat < 0) return send(ws, { t: 'full' });
-    const old = seats[seat];
-    const back = old?.secret === secret;
-    if (back && old.socket && old.socket !== ws) { old.socket.seat = undefined; old.socket.close(4001, 'replaced'); }
-    seats[seat] = { secret, socket: ws, lostAt: 0 };
-    ws.seat = seat;
-    send(ws, { t: 'seat', seat, secret, host: host?.readyState === 1 });
-    send(host, { t: 'join', seat, back });
+  function newCode() {
+    for (;;) { const code = Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); if (!rooms.has(code)) return code; }
   }
 
   function setHost(ws, msg) {
-    if (host && host !== ws) host.close(4002, 'another screen took over');
-    host = ws;
+    const known = CODE.test(msg.room) && SECRET.test(msg.key), old = known ? rooms.get(msg.room) : undefined;
+    let room = old?.key === msg.key ? old : undefined;
+    if (!room) {
+      if (rooms.size >= maxRooms) return send(ws, { t: 'busy' });
+      // After a server restart a game asks for its old code back, so the phones find it again.
+      room = { code: known && !old ? msg.room : newCode(), key: known && !old ? msg.key : secret(), host: null, max: 1, seats: [], lostAt: 0 };
+      rooms.set(room.code, room);
+    }
+    if (room.host && room.host !== ws) { room.host.room = undefined; room.host.close(4002, 'another screen took over'); }
+    room.host = ws;
+    room.max = Math.min(4, Math.max(1, msg.players | 0));
+    ws.room = room;
     ws.isHost = true;
-    maxPlayers = Math.min(4, Math.max(1, msg.players | 0));
-    seats.forEach((s, seat) => {
+    send(ws, { t: 'room', room: room.code, key: room.key });
+    room.seats.forEach((s, seat) => {
       if (!s?.socket) return;
-      if (seat < maxPlayers) { send(host, { t: 'join', seat, back: true }); send(s.socket, { t: 'host', on: true }); }
-      else { s.socket.seat = undefined; send(s.socket, { t: 'full' }); seats[seat] = null; }
+      if (seat < room.max) { send(ws, { t: 'join', seat, back: true, direct: false }); send(s.socket, { t: 'host', on: true }); }
+      else { s.socket.seat = undefined; send(s.socket, { t: 'full' }); room.seats[seat] = null; }
     });
   }
 
-  wss.on('connection', (ws) => {
-    ws.alive = true;
+  function takeSeat({ seats, max }, mine) {
+    const own = seats.findIndex((s) => s && s.secret === mine);
+    if (own >= 0 && own < max) return own;
+    for (let i = 0; i < max; i++) if (!seats[i] || (!seats[i].socket && Date.now() - seats[i].lostAt > RECLAIM_MS)) return i;
+    // Nobody is waiting on an empty seat more than someone standing here now.
+    return seats.findIndex((s, i) => i < max && !s.socket);
+  }
+
+  function seatPhone(ws, msg) {
+    const code = typeof msg.room === 'string' ? msg.room.toUpperCase() : '';
+    const room = rooms.get(code) ?? (!online && !code && rooms.size === 1 ? [...rooms.values()][0] : undefined);
+    if (!room) {
+      const from = addresses.get(ws.address);
+      if (from && ++from.wrong > maxWrongCodes) return ws.close(4003, 'too many wrong codes');
+      return send(ws, { t: 'noroom' });
+    }
+    const mine = typeof msg.secret === 'string' && SECRET.test(msg.secret) ? msg.secret : secret();
+    const seat = takeSeat(room, mine);
+    if (seat < 0) return send(ws, { t: 'full' });
+    const old = room.seats[seat], back = old?.secret === mine;
+    if (back && old.socket && old.socket !== ws) { old.socket.seat = undefined; old.socket.close(4001, 'replaced'); }
+    room.seats[seat] = { secret: mine, socket: ws, lostAt: 0 };
+    Object.assign(ws, { seat, room });
+    send(ws, { t: 'seat', seat, secret: mine, room: room.code, host: room.host?.readyState === 1 });
+    send(room.host, { t: 'join', seat, back, direct: msg.direct === true });
+  }
+
+  wss.on('connection', (ws, address) => {
+    Object.assign(ws, { alive: true, address, said: 0 });
     ws.on('pong', () => { ws.alive = true; });
     ws.on('error', () => {});
     ws.on('message', (raw) => {
+      if (++ws.said > 300) return ws.terminate(); // counted per second; a phone needs about 65
       let msg;
       try { msg = JSON.parse(raw); } catch { return; }
       if (!msg || typeof msg !== 'object') return;
       if (ws.isHost) {
-        // The game may talk to one seat: ping, buzz, status.
-        if (Number.isInteger(msg.to)) send(seats[msg.to]?.socket, msg);
-      } else if (msg.t === 'host') setHost(ws, msg);
+        // The game may talk to one of its own seats: ping, buzz, status, direct link.
+        if (Number.isInteger(msg.to)) send(ws.room?.seats[msg.to]?.socket, msg);
+      } else if (ws.seat !== undefined) { if (RELAYED.has(msg.t)) send(ws.room.host, { ...msg, seat: ws.seat }); }
+      else if (msg.t === 'host') setHost(ws, msg);
       else if (msg.t === 'phone') seatPhone(ws, msg);
-      else if (ws.seat !== undefined && (msg.t === 'in' || msg.t === 'pong')) send(host, { ...msg, seat: ws.seat });
     });
     ws.on('close', () => {
-      if (ws === host) {
-        host = null;
-        seats.forEach((s) => send(s?.socket, { t: 'host', on: false }));
-      } else if (ws.seat !== undefined && seats[ws.seat]?.socket === ws) {
-        Object.assign(seats[ws.seat], { socket: null, lostAt: Date.now() });
-        send(host, { t: 'gone', seat: ws.seat });
+      const from = addresses.get(address);
+      if (from) from.open--;
+      const { room } = ws;
+      if (!room) return;
+      if (ws === room.host) {
+        Object.assign(room, { host: null, lostAt: Date.now() });
+        room.seats.forEach((s) => send(s?.socket, { t: 'host', on: false }));
+      } else if (ws.seat !== undefined && room.seats[ws.seat]?.socket === ws) {
+        Object.assign(room.seats[ws.seat], { socket: null, lostAt: Date.now() });
+        send(room.host, { t: 'gone', seat: ws.seat });
       }
     });
   });
 
-  // A phone that walks out of Wi-Fi never says goodbye, so ask.
+  const second = setInterval(() => { for (const ws of wss.clients) ws.said = 0; }, 1000);
+  // A phone that walks out of Wi-Fi never says goodbye, so ask. Clear out rooms nobody came back to.
   const beat = setInterval(() => {
     for (const ws of wss.clients) {
       if (!ws.alive) { ws.terminate(); continue; }
       ws.alive = false;
       ws.ping();
     }
+    for (const room of rooms.values()) {
+      if (room.host || Date.now() - room.lostAt < RECLAIM_MS) continue;
+      rooms.delete(room.code);
+      room.seats.forEach((s) => { if (s?.socket) { s.socket.seat = s.socket.room = undefined; send(s.socket, { t: 'noroom' }); } });
+    }
   }, 4000);
-  beat.unref();
+  const minute = setInterval(() => { for (const [a, n] of addresses) { n.wrong = 0; if (n.open <= 0) addresses.delete(a); } }, 60_000);
+  for (const timer of [second, beat, minute]) timer.unref();
 
   return {
+    rooms,
     upgrade(req, socket, head) {
-      // Only pages we served may connect, not any website open on this laptop.
+      // Only pages we served may connect, not any other website.
       let origin;
       try { origin = new URL(req.headers.origin).host; } catch { /* no origin: not a browser page */ }
-      if (origin !== req.headers.host) return socket.destroy();
-      wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws));
+      const address = (online && req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.socket.remoteAddress;
+      const from = addresses.get(address) ?? { open: 0, wrong: 0 };
+      if (origin !== req.headers.host || from.open >= maxPerAddress) return socket.destroy();
+      from.open++;
+      addresses.set(address, from);
+      wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, address));
     },
-    close() { clearInterval(beat); wss.clients.forEach((c) => c.terminate()); wss.close(); },
+    close() { [second, beat, minute].forEach(clearInterval); wss.clients.forEach((c) => c.terminate()); wss.close(); },
   };
 }

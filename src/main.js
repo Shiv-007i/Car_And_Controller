@@ -16,6 +16,8 @@ const STEP = 1 / 120;
 const SEAT = 0;
 const RECORD = 'tilt-race-best-lap';
 
+const phones = new PhoneHost({ players: 1 });
+
 async function start() {
   await Promise.all([document.fonts.load('600 40px "Barlow Condensed"'), document.fonts.load('700 italic 40px "Barlow Condensed"')]);
   const renderer = new THREE.WebGPURenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance', forceWebGL: new URLSearchParams(location.search).has('webgl') });
@@ -31,7 +33,7 @@ async function start() {
   scene.add(model.root);
   const particles = new Particles(scene), skids = new Skids(scene), chase = new ChaseCamera(camera, desk.solids, desk.dominoes);
   const lens = buildLens(renderer, scene, camera);
-  const keys = new KeyboardInput(), phones = new PhoneHost({ players: 1 }), sound = new Sound();
+  const keys = new KeyboardInput(), sound = new Sound();
 
   let sharpness = Math.min(devicePixelRatio, 1.5);
   const fit = () => {
@@ -82,8 +84,9 @@ async function start() {
     else if (action) phoneLost = false;
   };
   addEventListener('pointerdown', () => sound.unlock());
-  const joined = (on) => { $('joined').hidden = !on; $('steps').hidden = $('link').hidden = on; };
+  const joined = (on) => { document.body.classList.toggle('with-phone', on); };
   phones.addEventListener('join', (e) => { phoneLost = false; joined(true); sound.play('join'); toast(e.detail.back ? 'Welcome back' : 'Phone connected'); phones.buzz(SEAT, [30, 40, 60]); });
+  if (phones.seats.size) joined(true); // a phone can be quicker than the desk
   phones.addEventListener('leave', () => { phoneLost = race.phase === 'racing'; joined(false); toast('Phone lost. Car stopping'); });
   phones.addEventListener('shake', nitro);
   phones.addEventListener('replaced', () => { $('status').textContent = 'The game is open in another tab. Close that one, then reload this page.'; });
@@ -190,7 +193,7 @@ async function start() {
       phones.tell(SEAT, { nitro: +car.nitro.toFixed(2), boost: car.boost > 0, phase: race.phase, laps: race.laps, lap: race.lap, missed: race.missed, lit: race.lit, best: race.phase === 'done' ? clockText(Math.min(...race.times)) : '' });
       if (!document.body.classList.contains('quiet')) {
         const s = phones.stats(SEAT), ms = (v) => (v == null ? '–' : `${v.toFixed(0)} ms`);
-        const rows = [['Phone', s ? (phones.input(SEAT).live ? 'live' : 'silent') : 'none'], ['There and back', ms(s?.rtt)], ['Worst', ms(s?.worst)], ['Updates', s ? `${s.rate}/s` : '–'], ['Steering', input.steer.toFixed(2)], ['Gas / brake', `${+input.gas} / ${+input.brake}`], ['Game', `${fps} fps`], ['Slip angle', `${(Math.abs(car.slip) * 57.3).toFixed(0)}°`], ['Drawing', renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL']];
+        const rows = [['Phone', s ? (phones.input(SEAT).live ? 'live' : 'silent') : 'none'], ['There and back', ms(s?.rtt)], ['Worst', ms(s?.worst)], ['Updates', s ? `${s.rate}/s` : '–'], ['Route', s ? (s.direct ? 'direct' : 'via server') : '–'], ['Steering', input.steer.toFixed(2)], ['Gas / brake', `${+input.gas} / ${+input.brake}`], ['Game', `${fps} fps`], ['Slip angle', `${(Math.abs(car.slip) * 57.3).toFixed(0)}°`], ['Drawing', renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL']];
         $('debug').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
       }
     }
@@ -253,15 +256,20 @@ async function start() {
   }
 }
 
-async function showLink() {
-  const links = await (await fetch('/api/join')).json();
+async function showLink(room) {
+  const { online, links } = await (await fetch(`/api/join?room=${room}`)).json();
   let i = 0;
-  const show = () => { $('qr').innerHTML = links[i].qr; $('link').textContent = links[i].link; };
+  const show = () => { $('qr').innerHTML = links[i].qr; $('link').textContent = online ? '' : links[i].link; };
   if (!links.length) { $('link').textContent = 'This laptop is not on a network. Connect to Wi-Fi and reload.'; return; }
+  $('warning').hidden = $('help').hidden = online;
+  $('typed').hidden = !online;
+  $('site').textContent = `${location.host}/play`;
+  $('code').textContent = room;
   $('other').hidden = links.length < 2;
   $('other').onclick = () => { i = (i + 1) % links.length; show(); };
   show();
 }
 
-showLink().catch(() => { $('link').textContent = 'The game server is not answering. Is it still running?'; });
+phones.addEventListener('room', (e) => showLink(e.detail.room).catch(() => { $('link').textContent = 'The game server is not answering. Reload the page to try again.'; }));
+phones.addEventListener('busy', () => { $('link').textContent = 'Too many people are playing right now. You can still drive with the keyboard.'; });
 start().catch((e) => { console.error(e); $('status').textContent = `The game could not start: ${e.message}`; });

@@ -39,3 +39,8 @@ h1 i { color: #ffb29f; font-style: normal; letter-spacing: -.12em; margin-right:
 .laps b { min-width: 84px; text-align: center; } .laps button { width: 58px; height: 58px; font-size: 32px; padding: 0; }
 .resting .laps { display: flex; } .resting #cells, .resting #hint { display: none; } .resting #wheel { width: min(32vh, 20vw); }
 #pad[data-lit="1"] { background: #5b1220; } #pad[data-lit="2"] { background: #8c1a22; } #pad[data-lit="3"] { background: #d02a22; }
+#ask { display: grid; justify-items: center; gap: 8px; }
+#ask input { width: 6.4em; font: 700 40px 'Barlow Condensed', sans-serif; text-align: center; text-transform: uppercase; letter-spacing: .12em; padding: 5px 0; border: 0; border-radius: 10px; background: #fff1d6; color: #14306b; user-select: text; -webkit-user-select: text; }
+#ask input::placeholder { color: #14306b55; }
+#wrong:empty { display: none; } #wrong { font-weight: 600; color: #ffd9cf; }
+@media (max-height: 400px) { #join { gap: 9px; } #join h1 { font-size: 48px; } #start { font-size: 28px; padding: 10px 30px; } }

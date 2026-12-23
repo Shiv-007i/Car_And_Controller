@@ -25,6 +25,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 1; pointer-event
 .laps button:hover { background: #f3d9a8; }
 .laps output { min-width: 74px; text-align: center; font: italic 700 27px var(--tape); font-variant-numeric: tabular-nums; }
 #record { min-height: 24px; margin: 14px 0 12px; }
+body:not(.with-phone) #joined, .with-phone :is(#steps, #link, #typed) { display: none; }
 #joined { font-size: 21px; line-height: 1.2; } #joined b { display: block; color: #1656bd; }
 #results h2 { font: 800 clamp(64px, 8vw, 112px)/.9 'Bricolage Grotesque Variable', sans-serif; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
 #times { list-style: none; padding: 0; margin: 20px 0 26px; font-size: 25px; max-height: 42vh; overflow: auto; font-variant-numeric: tabular-nums; }
@@ -36,6 +37,7 @@ h1 i { color: var(--hot); font-style: normal; letter-spacing: -.12em; margin-rig
 .ticket { display: grid; grid-template-columns: 148px 1fr; gap: 18px; align-items: center; background: var(--paper); color: var(--ink); padding: 14px; border-radius: 10px; rotate: -1.2deg; box-shadow: 0 18px 50px #1d123599; }
 #qr svg { display: block; width: 148px; height: 148px; }
 .how ol { padding-left: 1.05em; font-size: 17px; line-height: 1.2; display: grid; gap: 5px; }
+#typed { margin-top: 9px; font-size: 16px; line-height: 1.25; } #typed b { color: #1656bd; } #code { font-size: 25px; letter-spacing: .08em; }
 #link { font-weight: 600; font-size: 15px; margin-top: 8px; overflow-wrap: anywhere; user-select: all; color: #1656bd; }
 button { font: 600 15px var(--tape); color: var(--ink); background: #f3d9a8; border: 0; border-radius: 5px; padding: 4px 9px; margin-top: 6px; cursor: pointer; }
 button:focus-visible, summary:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }

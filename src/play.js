@@ -29,15 +29,24 @@ function useTouch(on) {
 $('mode').onclick = () => useTouch(!pad.useTouch);
 $('center').onclick = () => { pad.centerHere(); navigator.vibrate?.(20); line('This is straight now'); };
 
+const code = new URLSearchParams(location.search).get('room') ?? '';
+$('ask').hidden = !!code;
+$('room').onkeydown = (e) => { if (e.key === 'Enter') $('start').click(); };
+
 $('start').onclick = () => {
+  const room = ($('ask').hidden ? code : $('room').value).trim().toUpperCase();
+  $('wrong').textContent = '';
+  $('room').blur();
   $('join').hidden = true;
   $('pad').hidden = false;
   document.body.classList.add('playing');
   history.pushState(null, ''); // a stray back-swipe lands here instead of leaving the game
-  pad.start();
+  pad.start(room);
   setTimeout(() => {
-    if (pad.tiltWorks) return;
+    if (pad.tiltWorks || pad.useTouch) return;
     useTouch(true);
+    // An iPhone player may still be reading the question about motion access.
+    pad.addEventListener('tilt', () => { useTouch(false); line('Tilt to steer'); }, { once: true });
     line(isSecureContext ? 'No tilt sensor found. Slide to steer.' : 'Tilt needs the https address. Slide to steer.');
   }, 1800);
 };
@@ -46,6 +55,12 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 
 pad.addEventListener('seat', (e) => line(e.detail.host ? 'You are driving' : 'Waiting for the laptop'));
 pad.addEventListener('host', (e) => line(e.detail.on ? 'You are driving' : 'Waiting for the laptop'));
+pad.addEventListener('noroom', () => {
+  $('wrong').textContent = 'No game has that code. Look at the laptop and try again.';
+  $('ask').hidden = $('join').hidden = false;
+  $('pad').hidden = true;
+  document.body.classList.remove('playing');
+});
 pad.addEventListener('full', () => line('Someone else has this car'));
 pad.addEventListener('lost', (e) => { shownNews = undefined; line(e.detail.replaced ? 'Playing in another tab' : 'Reconnecting…'); });
 pad.addEventListener('shake', () => { navigator.vibrate?.([20, 20, 40]); $('hint').textContent = 'Nitro!'; setTimeout(() => { $('hint').textContent = 'Shake for nitro'; }, 900); });

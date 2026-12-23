@@ -3,6 +3,7 @@ import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import QRCode from 'qrcode';
 import { createHub } from '../kit/hub.mjs';
 import { ensureCert, lanAddresses } from './network.mjs';
@@ -10,22 +11,30 @@ import { ensureCert, lanAddresses } from './network.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
 const DEV = process.argv.includes('--dev');
+// On the internet (PUBLIC=1) the hosting company gives one port and does the https itself.
+const PUBLIC = process.env.PUBLIC === '1';
 const PORT = Number(process.env.PORT) || 3210; // this laptop: plain http, localhost counts as secure
 const PHONE_PORT = Number(process.env.PHONE_PORT) || 8443; // phones: https, or tilt stays silent
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json' };
 const PAGES = { '/': '/index.html', '/play': '/play.html', '/test': '/test.html' };
 
 const vite = DEV && await (await import('vite')).createServer({ root: ROOT, appType: 'mpa', server: { middlewareMode: true, hmr: false, allowedHosts: true, fs: { deny: ['.certs/**', '.env*', '.git/**', '.gemini-team/**'] } } });
 
+const small = new Map(); // squeezed copies of our own files, made once
+function squeeze(file, body) { if (!small.has(file)) small.set(file, gzipSync(body)); return small.get(file); }
+
 async function handle(req, res, isPhone) {
+  if (!URL.canParse(req.url, 'http://x')) return res.writeHead(400).end();
   const url = new URL(req.url, 'http://x');
   if (isPhone && url.pathname === '/') return res.writeHead(302, { Location: '/play' }).end();
   if (url.pathname === '/api/join') {
-    const links = await Promise.all(lanAddresses().map(async (ip) => {
-      const link = `https://${ip}:${PHONE_PORT}/play`;
+    const room = url.searchParams.get('room') ?? '', tail = `/play${/^\w{5}$/.test(room) ? `?room=${room}` : ''}`;
+    const homes = PUBLIC ? [`https://${req.headers.host}`] : lanAddresses().map((ip) => `https://${ip}:${PHONE_PORT}`);
+    const links = await Promise.all(homes.map(async (home) => {
+      const link = home + tail;
       return { link, qr: await QRCode.toString(link, { type: 'svg', margin: 1 }) };
     }));
-    return res.writeHead(200, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store' }).end(JSON.stringify(links));
+    return res.writeHead(200, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store' }).end(JSON.stringify({ online: PUBLIC, links }));
   }
   let page;
   try { page = PAGES[url.pathname] ?? decodeURIComponent(url.pathname); } catch { return res.writeHead(400).end(); }
@@ -34,21 +43,31 @@ async function handle(req, res, isPhone) {
   const file = path.join(DIST, page);
   if (!file.startsWith(DIST + path.sep)) return res.writeHead(403).end();
   fs.readFile(file, (err, body) => {
+    // Link previews need the picture's full address, which only the host knows.
+    if (!err && page === '/index.html' && process.env.RENDER_EXTERNAL_URL) body = Buffer.from(body.toString().replace('content="/share.jpg"', `content="${process.env.RENDER_EXTERNAL_URL}/share.jpg"`));
+    const type = TYPES[path.extname(file)] ?? 'application/octet-stream';
     if (err) return res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' }).end(body);
+    const head = { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', Vary: 'Accept-Encoding', 'Cache-Control': page.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' }; // assets carry a fingerprint in their name
+    const zip = /^text|json|svg/.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+    if (zip) { head['Content-Encoding'] = 'gzip'; body = squeeze(file, body); }
+    res.writeHead(200, head).end(body);
   });
 }
 
 if (!DEV && !fs.existsSync(DIST)) { console.error('Run "npm start" so the game is built first.'); process.exit(1); }
 
-const hub = createHub();
+const hub = createHub({ online: PUBLIC });
 const guard = (isPhone) => (req, res) => handle(req, res, isPhone).catch((e) => { console.error(e); if (!res.headersSent) res.writeHead(500); res.end(); });
-const servers = [[http.createServer(guard(false)), PORT, process.env.HOST ?? '127.0.0.1'], [https.createServer(await ensureCert(path.join(ROOT, '.certs')), guard(true)), PHONE_PORT, '0.0.0.0']];
+const servers = [[http.createServer(guard(false)), PORT, process.env.HOST ?? (PUBLIC ? '0.0.0.0' : '127.0.0.1')]];
+if (!PUBLIC) servers.push([https.createServer(await ensureCert(path.join(ROOT, '.certs')), guard(true)), PHONE_PORT, '0.0.0.0']);
 for (const [server, port, address] of servers) {
-  server.on('upgrade', (req, socket, head) => (req.url === '/ws' ? hub.upgrade(req, socket, head) : socket.destroy()));
+  server.on('upgrade', (req, socket, head) => {
+    socket.on('error', () => {}); // a stranger hanging up must not stop everybody's game
+    if (req.url === '/ws') hub.upgrade(req, socket, head); else socket.destroy();
+  });
   server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${port} is busy. Is the game already running?` : e); process.exit(1); });
   await new Promise((done) => server.listen(port, address, done));
 }
 console.log(`\n  Game (open on this laptop):  http://localhost:${PORT}`);
-for (const ip of lanAddresses()) console.log(`  Phone:                       https://${ip}:${PHONE_PORT}/play`);
-console.log('\n  If Windows asks about the firewall, choose Allow, or phones cannot connect.\n');
+if (!PUBLIC) for (const ip of lanAddresses()) console.log(`  Phone:                       https://${ip}:${PHONE_PORT}/play`);
+if (!PUBLIC) console.log('\n  If Windows asks about the firewall, choose Allow, or phones cannot connect.\n');

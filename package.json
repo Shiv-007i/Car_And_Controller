@@ -17,6 +17,7 @@
   "scripts": {
     "start": "vite build && node server/index.mjs",
     "dev": "node server/index.mjs --dev",
+    "build": "vite build",
     "test": "node --test test/*.test.mjs"
   },
   "engines": {

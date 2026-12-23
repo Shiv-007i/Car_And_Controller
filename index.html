@@ -4,6 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TILT//RACE</title>
+  <meta name="description" content="Race a wind-up toy car around a giant desk at sunset. Your phone is the steering wheel.">
+  <meta property="og:title" content="TILT//RACE">
+  <meta property="og:description" content="Race a wind-up toy car around a giant desk at sunset. Your phone is the steering wheel.">
+  <meta property="og:image" content="/share.jpg">
+  <script>if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600) location.replace('/play');</script>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231F6FEB'/><path d='M8 22 14 8h5l-6 14zM17 22 23 8h4l-6 14z' fill='%23FFF1D6'/></svg>">
   <link rel="stylesheet" href="/src/game.css">
 </head>
@@ -24,13 +29,14 @@
     <section class="ticket" aria-label="Join with your phone">
       <div id="qr"></div>
       <div class="how">
-        <p id="joined" hidden><b>Phone connected.</b> Press Gas on the phone to start.</p>
-        <ol id="steps"><li>Same Wi-Fi as this laptop</li><li>Scan with an Android phone</li><li>Chrome will warn you: tap <b>Advanced</b>, then <b>Proceed</b></li></ol>
+        <p id="joined"><b>Phone connected.</b> Press Start on the phone.</p>
+        <ol id="steps"><li>Same Wi-Fi as this laptop</li><li>Scan with your phone</li><li id="warning">Chrome will warn you: tap <b>Advanced</b>, then <b>Proceed</b></li></ol>
+        <p id="typed" hidden>Or open <b id="site"></b> and type <b id="code"></b></p>
         <p id="link"></p>
         <button id="other" type="button" hidden>Try another address</button>
       </div>
     </section>
-    <details><summary>Phone page won't open?</summary><p>If Windows asked about the firewall, choose Allow. College and guest Wi-Fi often stop devices from seeing each other. If so, turn on the phone's hotspot, connect this laptop to it and reload this page.</p></details>
+    <details id="help"><summary>Phone page won't open?</summary><p>If Windows asked about the firewall, choose Allow. College and guest Wi-Fi often stop devices from seeing each other. If so, turn on the phone's hotspot, connect this laptop to it and reload this page.</p></details>
   </main>
   <section id="results" aria-live="polite">
     <h2 id="total"></h2>

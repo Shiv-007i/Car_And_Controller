@@ -23,6 +23,16 @@ npm start
 
 College and guest Wi-Fi often stop devices from seeing each other. If the page never opens, connect the laptop to the phone's hotspot and restart.
 
+## Put it on the internet
+
+[render.yaml](render.yaml) holds the settings for [Render](https://render.com): sign in with GitHub, choose **New**, then **Blueprint**, pick this repository and apply. Every push to `main` is then published by itself. No certificate warning there, and each game screen gets its own code.
+
+Anywhere else that runs Node and keeps connections open: build with `npm ci --include=dev && npm run build`, start with `node server/index.mjs`, and set `PUBLIC=1`.
+
+The server only introduces a phone to its laptop. After that they talk straight to each other, so steering stays as fast as at home and a race survives a server restart. The panel shows **Route: direct** when it works. If a network blocks it, everything goes through the server, which is slower.
+
+To try it locally: `npm run build`, then start with `PUBLIC=1`.
+
 ## Controls
 
 | | Phone | Keyboard |
@@ -50,6 +60,6 @@ M turns sound off, H hides the numbers, Esc quits the race.
 - `src/track.js`: the shape of the road. `src/race.js`: laps and times.
 - `src/world/`: the desk. `layout.js` says where solid things stand. All models, shaders and sounds are made in code.
 - `npm run dev` for working on it, `npm test` for the tests, which include a computer driver racing full laps.
-- `node test/fake-phone.mjs https://<laptop address>:8443` drives the game without a phone.
+- `node test/fake-phone.mjs https://<laptop address>:8443 <code>` drives the game without a phone.
 
-Settings: `PORT`, `PHONE_PORT`, `PUBLIC_IP`.
+Settings: `PORT`, `PHONE_PORT`, `PUBLIC_IP`, `PUBLIC`.
