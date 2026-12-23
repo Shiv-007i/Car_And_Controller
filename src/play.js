@@ -22,12 +22,12 @@ for (const end of ['pointerup', 'pointercancel']) slide.addEventListener(end, ()
 function useTouch(on) {
   pad.useTouch = on;
   pad.steerByTouch(0);
-  pad.recenter();
+  pad.useLevel();
   document.body.classList.toggle('touch', on);
   $('mode').textContent = on ? 'Tilt steer' : 'Touch steer';
 }
 $('mode').onclick = () => useTouch(!pad.useTouch);
-$('center').onclick = () => { pad.recenter(); navigator.vibrate?.(20); line('Centered'); };
+$('center').onclick = () => { pad.centerHere(); navigator.vibrate?.(20); line('This is straight now'); };
 
 $('start').onclick = () => {
   $('join').hidden = true;

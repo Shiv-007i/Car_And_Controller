@@ -4,6 +4,8 @@ Race a wind-up toy car around a giant desk at sunset: over a book jump, across a
 
 **Stage 1:** one car, one phone, one world. Four players and more worlds come later.
 
+**Want phone control in your own game?** See [docs/PHONE-CONTROLLER.md](docs/PHONE-CONTROLLER.md).
+
 ## Run it
 
 You need [Node](https://nodejs.org) 22 or newer.

@@ -9,7 +9,7 @@ const store = { // private tabs can refuse storage; the seat then simply is not 
 
 export class PhonePad extends EventTarget {
   x = 0; buttons = 0; shakes = 0; seat = null; tiltWorks = false; useTouch = false;
-  #n = 0; #center = null; #bank = 0; #lastSend = 0; #started = false; #filter = new OneEuro(); #shake = new ShakeDetector();
+  #n = 0; #center = 0; #bank = 0; #lastSend = 0; #started = false; #filter = new OneEuro(); #shake = new ShakeDetector();
 
   /** Call from a tap: fullscreen, wake lock and vibration all need one. */
   async start() {
@@ -23,12 +23,16 @@ export class PhonePad extends EventTarget {
       if (document.visibilityState === 'visible') { this.#stayAwake(); if (this.ws?.readyState > 1) this.#open(); }
       else { this.buttons = 0; this.#send(true); }
     });
-    screen.orientation?.addEventListener('change', () => this.recenter());
+    screen.orientation?.addEventListener('change', () => this.useLevel());
     this.#open();
     setInterval(() => this.#send(), 16); // keeps held buttons alive even if the sensor pauses
   }
 
-  recenter() { this.#center = null; this.#filter.reset(); }
+  // Straight ahead is a level phone. Never learn it from the first reading: people tap Start while still
+  // holding the phone upright, and that angle would become "straight" for the whole game.
+  useLevel() { this.#center = 0; this.#filter.reset(); }
+  /** Only for a button the player presses on purpose: the way they hold it now is straight. */
+  centerHere() { this.#center = this.#bank; this.#filter.reset(); }
 
   press(bit, down) {
     const next = down ? this.buttons | bit : this.buttons & ~bit;
@@ -43,7 +47,6 @@ export class PhonePad extends EventTarget {
     if (e.beta === null || e.gamma === null) return;
     this.tiltWorks = true;
     this.#bank = bankDegrees(e.beta, e.gamma, screen.orientation?.angle ?? 90);
-    if (this.#center === null) this.#center = this.#bank;
     const now = performance.now();
     if (this.useTouch || this.#shake.isRough(now)) return;
     this.x = shapeSteer(this.#filter.next(this.#bank - this.#center, now));
