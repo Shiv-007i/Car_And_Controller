@@ -7,7 +7,7 @@ const tree = (x, z, kind) => ['playroom.toyTree', [kind], x, z, 0, { r: 5.5, h: 
 const lamp = (x, z, turn) => ['playroom.streetLamp', [], x, z, turn, { r: 1.6, h: 24 }];
 
 export const playroom = makeMap({
-  id: 'playroom', world: 'playroom', mood: 'night', name: 'Rug City Highway', about: 'A long, fast highway with banked bends and a flyover.', laps: 2, scale: 1.35,
+  id: 'playroom', world: 'playroom', mood: 'night', name: 'Rug City Highway', about: 'A long, fast highway with banked bends and a flyover.', laps: 2, exposure: 0.95, scale: 1.35,
   size: [320, 210], walled: true, half: 9, bank: 0.26, pads: [0.035, 0.33, 0.45],
   points: [
     [-20, 170], [60, 170], [130, 170], ...arc(200, 110, 60, 90, 0),              // front straight, first banked bend

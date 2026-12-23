@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, diffuseColor, dot, exp2, float, max, mix, normalView, normalWorld, normalize, positionViewDirection, positionWorld, pow, reflect, smoothstep, texture, uniform, vec3, vec4 } from 'three/tsl';
 
 /** What shiny things see around them. Each world sets these. */
-export const ROOM = { sky: uniform(new THREE.Color('#8E86D8')), ground: uniform(new THREE.Color('#6B4032')), glow: uniform(new THREE.Color('#FFB877')), sun: uniform(new THREE.Vector3(0, 1, 0)), rim: uniform(0.16) };
+export const ROOM = { sky: uniform(new THREE.Color('#8E86D8')), ground: uniform(new THREE.Color('#6B4032')), glow: uniform(new THREE.Color('#FFB877')), sun: uniform(new THREE.Vector3(0, 1, 0)), rim: uniform(0.16), bounce: uniform(0.3) };
 
 class ToyLight extends THREE.LightingModel {
   constructor({ rough, metal, coat }) { super(); Object.assign(this, { rough, metal, coat }); }
@@ -21,6 +21,8 @@ class ToyLight extends THREE.LightingModel {
   indirect(builder) {
     const { ambientOcclusion, irradiance, reflectedLight } = builder.context, { rough, metal, coat } = this;
     reflectedLight.indirectDiffuse.addAssign(irradiance.mul(ambientOcclusion).mul(diffuseColor.rgb).mul(metal.mul(0.6).oneMinus()).mul(1 / Math.PI));
+    // Light bounced around the room: from above it has the colour of the sky, from below that of the floor.
+    reflectedLight.indirectDiffuse.addAssign(mix(ROOM.ground, ROOM.sky, normalWorld.y.mul(0.5).add(0.5)).mul(ROOM.bounce).mul(diffuseColor.rgb).mul(ambientOcclusion));
     const eye = normalize(positionWorld.sub(cameraPosition)), away = reflect(eye, normalWorld);
     const graze = pow(dot(normalWorld, eye).negate().clamp(0, 1).oneMinus(), 4);
     const seen = mix(ROOM.ground, ROOM.sky, smoothstep(-0.3, 0.4, away.y)).add(ROOM.glow.mul(pow(max(dot(away, ROOM.sun), 0), 14).mul(1.6)));

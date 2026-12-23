@@ -2,7 +2,7 @@ import { arc } from '../track.js';
 import { makeMap } from './build.js';
 
 export const shore = makeMap({
-  id: 'shore', world: 'beach', mood: 'night', name: 'Last Light Shore', about: 'The fastest one. Giant omega bends as the sun goes down.', laps: 2, scale: 1.55,
+  id: 'shore', world: 'beach', mood: 'night', name: 'Last Light Shore', about: 'The fastest one. Giant omega bends as the sun goes down.', laps: 2, exposure: 1.2, scale: 1.55,
   size: [300, 184], half: 8.5, bank: 0.24, pads: [0.02, 0.2, 0.34, 0.86],
   points: [
     [-130, 150], [-40, 150], [60, 150], [140, 150], ...arc(190, 90, 60, 90, 0), [250, 40], [250, -30], [250, -80], ...arc(190, -100, 60, 0, -90), // the coast road

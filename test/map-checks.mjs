@@ -4,10 +4,10 @@ import { help } from '../src/assist.js';
 import { Car } from '../src/car.js';
 import { MAPS } from '../src/maps/index.js';
 import { Race } from '../src/race.js';
-import { Person } from './driver.mjs';
+import { Person } from '../src/driver.js';
 
 const PEOPLE = { beginner: { reaction: 280, hand: 160, tremor: 2.5, drifts: false, pace: 0.8 }, average: {}, good: { reaction: 120, hand: 350, tremor: 0.8 } };
-export function lap(map, traits, seed = 1, laps = 1) {
+function lap(map, traits, seed = 1, laps = 1) {
   let r = seed * 7919; const random = () => ((r = (r * 16807) % 2147483647) / 2147483647);
   const track = map.track(), solids = map.solids(track), race = new Race(track, laps), car = new Car(race.grid(), map), person = new Person({ ...traits, random });
   race.phase = 'racing';
@@ -28,7 +28,8 @@ export function lap(map, traits, seed = 1, laps = 1) {
   return { race, seen, track };
 }
 
-for (const map of Object.values(MAPS)) {
+/** Split over a few files, so they run at the same time. */
+export const checkMaps = (part, parts) => Object.values(MAPS).filter((_, i) => i % parts === part).forEach((map) => {
   const track = map.track(), solids = map.solids(track);
   test(`${map.id}: the road is wide open, carries the car and never runs into itself`, () => {
     const wrong = [];
@@ -62,4 +63,4 @@ for (const map of Object.values(MAPS)) {
       assert.ok(race.phase === 'done' && seen.fell === 0 && seen.missed === 0 && !seen.stuck.length, JSON.stringify({ seed, mark: race.mark, times: race.times, ...seen, hits: [...new Set(seen.hits)].slice(0, 10) }));
     }
   });
-}
+});

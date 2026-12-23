@@ -1,7 +1,7 @@
 // Drives the real phone page the way a hand would: by sending it tilt, shake and touch events.
 // Needs `npm run dev`, with the game open in one tab and /play in another.
 import { deskTrack } from '/src/track.js';
-import { Person } from '/test/driver.mjs';
+import { Person } from '/src/driver.js';
 
 const $ = (id) => document.getElementById(id), track = deskTrack();
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -9,11 +9,11 @@ import { ROOM, ToyMaterial, grain } from '../shader.js';
  * The sun or moon, the light from all around, the air, and what shiny things mirror.
  * from: direction towards the light. reach: half the width of the area that gets shadows.
  */
-export function light(scene, { tint = '#FFD9B0', power = 5, from = [-0.5, 0.8, -0.6], sky = '#A9A2EA', ground = '#9A5A3A', soft = 1.5, air = '#C98A86', near = 170, far = 620, behind = air, mirror = {}, reach = 150 }) {
+export function light(scene, { tint = '#FFD9B0', power = 5, from = [-0.5, 0.8, -0.6], sky = '#A9A2EA', ground = '#9A5A3A', soft = 1.5, air = '#C98A86', near = 170, far = 620, behind = air, mirror = {}, reach = 150, bounce = 0.3 }) {
   scene.fog = new THREE.Fog(air, near, far);
   scene.background = new THREE.Color(behind);
   const dir = new THREE.Vector3(...from).normalize();
-  ROOM.sky.value.set(mirror.sky ?? sky); ROOM.ground.value.set(mirror.ground ?? ground); ROOM.glow.value.set(mirror.glow ?? tint); ROOM.sun.value.copy(dir);
+  ROOM.sky.value.set(mirror.sky ?? sky); ROOM.ground.value.set(mirror.ground ?? ground); ROOM.glow.value.set(mirror.glow ?? tint); ROOM.sun.value.copy(dir); ROOM.bounce.value = bounce;
   const sun = new THREE.DirectionalLight(tint, power), cam = sun.shadow.camera;
   sun.castShadow = true;
   Object.assign(cam, { left: -reach, right: reach, top: reach, bottom: -reach, near: 10, far: 900 });

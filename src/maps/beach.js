@@ -4,7 +4,7 @@ import { makeMap } from './build.js';
 const GATE = [{ w: 23, d: 50, h: 40, dx: -23.4 }, { w: 23, d: 50, h: 40, dx: 23.4 }]; // the castle, either side of its gateway
 
 export const beach = makeMap({
-  id: 'beach', world: 'beach', mood: 'day', scale: 1.4, name: 'Sandcastle Bay', about: 'Wide sweeping bends at full speed, straight through the castle.', laps: 2,
+  id: 'beach', world: 'beach', mood: 'day', scale: 1.4, name: 'Sandcastle Bay', about: 'Wide sweeping bends at full speed, straight through the castle.', laps: 2, exposure: 0.8,
   size: [265, 172], half: 8.5, bank: 0.2, pads: [0.05, 0.3, 0.62],
   points: [
     [-90, 132], [0, 132], [90, 132], ...arc(150, 72, 60, 90, 0), [208, 30], [192, -14], [206, -62], ...arc(166, -84, 44, 10, -90), // along the towels

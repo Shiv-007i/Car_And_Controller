@@ -6,7 +6,7 @@ const pine = (x, z, size = 1) => ['winter.pine', [size], x, z, x, { r: 5 * size,
 const candle = (x, z, h) => ['winter.candle', [h], x, z, 0, { r: 8.4, h }];
 
 export const winter = makeMap({
-  id: 'winter', world: 'winter', mood: 'night', scale: 1.5, name: 'Frosted Table', about: 'Slippery sugar snow. Climb the presents, then hold on for the long slide.', laps: 2,
+  id: 'winter', world: 'winter', mood: 'night', scale: 1.5, name: 'Frosted Table', about: 'Slippery sugar snow. Climb the presents, then hold on for the long slide.', laps: 2, exposure: 1.1,
   size: [235, 165], half: 7.5, bank: 0.14, pads: [0.03, 0.27], grip: 0.72,
   points: [
     [-60, 130], [10, 130], [80, 130], ...arc(130, 90, 40, 90, 0), [172, 50, 0.5], [178, 6, 4], [172, -40, 8], ...arc(134, -84, 40, 15, -90, 4, 11, 14), // climb

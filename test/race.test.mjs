@@ -4,7 +4,7 @@ import { Car } from '../src/car.js';
 import { Race } from '../src/race.js';
 import { DOMINOES, LOOSE, desk } from '../src/maps/desk.js';
 import { help } from '../src/assist.js';
-import { Person, drive } from './driver.mjs';
+import { Person, drive } from '../src/driver.js';
 
 const track = desk.track(), solids = desk.solids(track);
 

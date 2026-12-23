@@ -4,7 +4,7 @@ import { makeMap } from './build.js';
 const jar = (x, z, seed) => ['kitchen.spiceJar', [seed], x, z, seed, { r: 4.5, h: 13 }];
 
 export const kitchen = makeMap({
-  id: 'kitchen', world: 'kitchen', mood: 'night', scale: 1.45, name: 'Midnight Kitchen', about: 'Two endless straights along the counter, then a tangle by the stove.', laps: 2,
+  id: 'kitchen', world: 'kitchen', mood: 'night', scale: 1.45, name: 'Midnight Kitchen', about: 'Two endless straights along the counter, then a tangle by the stove.', laps: 2, exposure: 1.35,
   size: [280, 100], half: 7.5, bank: 0.12, pads: [0.06, 0.32, 0.42],
   points: [
     [-90, 76], [0, 76], [100, 76], [180, 76], ...arc(212, 30, 46, 90, 0), ...arc(212, -32, 46, 0, -90), // front edge, round the stove

@@ -3,7 +3,7 @@ import { makeMap } from './build.js';
 const cap = (x, z, size) => ['garden.mushroom', [size], x, z, x, { r: 5 * size, h: 20 * size }];
 
 export const firefly = makeMap({
-  id: 'firefly', world: 'garden', mood: 'night', name: 'Firefly Grove', about: 'A winding night drive between glowing mushrooms.', laps: 2, scale: 1.55,
+  id: 'firefly', world: 'garden', mood: 'night', name: 'Firefly Grove', about: 'A winding night drive between glowing mushrooms.', laps: 2, exposure: 1.45, scale: 1.55,
   size: [235, 180], half: 7.5, walled: true, bank: 0.18, pads: [0.03, 0.36, 0.7],
   points: [
     [-90, 152], [-20, 152], [50, 150], [110, 142], [160, 116], [196, 74], [204, 24], [188, -24], [192, -74], [172, -122], // the long outside bend

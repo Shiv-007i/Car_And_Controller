@@ -233,7 +233,7 @@ export function dress({ scene, map, track, clear, night }) {
   return {
     sun, lamps,
     road: night
-      ? { base: '#435258', shoulder: '#5D7178', line: '#FFE69E', curbs: ['#FFF0C8', '#FF784E'], side: '#4E372C', post: '#D9A84E', rails: ['#FF8F4C', '#FFF0C8'], ink: '#131E22', glow: 0.42, railGlow: 0.3, rough: 0.74 }
+      ? { base: '#7B8C8E', shoulder: '#9DB0B0', line: '#FFE69E', curbs: ['#FFF0C8', '#FF784E'], side: '#4E372C', post: '#D9A84E', rails: ['#FF8F4C', '#FFF0C8'], ink: '#131E22', glow: 0.42, railGlow: 0.3, rough: 0.74 }
       : { base: '#9E988C', shoulder: '#C5BEB0', line: '#FFF7DF', curbs: ['#FFF7DF', '#D96045'], side: '#8C5D3C', post: '#D49E48', rails: ['#D96045', '#FFF7DF'], ink: '#242B28', glow: 0, railGlow: 0, rough: 0.78 },
   };
 }

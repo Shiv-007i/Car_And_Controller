@@ -23,7 +23,7 @@ export const TUNE = {
 export const NITRO_CELLS = 3;
 
 export class Car {
-  constructor(spawn, { grip = 1 } = {}) { this.nitro = NITRO_CELLS; this.hold = grip; this.reset(spawn); }
+  constructor(spawn, { grip = 1 } = {}) { this.nitro = NITRO_CELLS; this.hold = grip; this.pull = 1; this.reset(spawn); } // pull: a little more than 1 in someone's slipstream
 
   /** Drop the car in at a spot. */
   reset(spawn = this.spawn, drop = 5) {
@@ -72,7 +72,7 @@ export class Car {
     if (this.y < -12) { this.fallen += dt; if (this.fallen > 0.6) this.emit('fell'); }
   }
 
-  #top() { return this.boost > 0 ? TUNE.nitroSpeed : TUNE.topSpeed * (this.onRoad ? 1 : TUNE.offRoad); }
+  #top() { return this.boost > 0 ? TUNE.nitroSpeed : TUNE.topSpeed * this.pull * (this.onRoad ? 1 : TUNE.offRoad); }
 
   #grip(input, dt) {
     const T = TUNE, fx = Math.sin(this.heading), fz = Math.cos(this.heading), top = this.#top();

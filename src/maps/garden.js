@@ -5,7 +5,7 @@ const tulip = (x, z, color, h, turn = 0) => ['garden.tulip', [color, h], x, z, t
 const cap = (x, z, size) => ['garden.mushroom', [size], x, z, x, { r: 5 * size, h: 20 * size }];
 
 export const garden = makeMap({
-  id: 'garden', world: 'garden', mood: 'day', scale: 1.5, name: 'Rain Garden', about: 'All curves. Swing through the flowers and over the puddle.', laps: 2,
+  id: 'garden', world: 'garden', mood: 'day', scale: 1.5, name: 'Rain Garden', about: 'All curves. Swing through the flowers and over the puddle.', laps: 2, exposure: 0.9,
   size: [230, 175], walled: true, half: 7.5, bank: 0.16, pads: [0.02, 0.5],
   points: [
     [-60, 142], [0, 146], [70, 142], [135, 128], [182, 96], [194, 48], [172, 6], [166, -32], [192, -74], [184, -120], // up the right side

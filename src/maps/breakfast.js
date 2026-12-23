@@ -4,11 +4,11 @@ import { makeMap } from './build.js';
 const jar = (x, z, seed) => ['kitchen.spiceJar', [seed], x, z, seed, { r: 4.5, h: 13 }];
 
 export const breakfast = makeMap({
-  id: 'breakfast', world: 'kitchen', mood: 'day', name: 'Breakfast Rush', about: 'Weave along the counter edge, then fly over the whole kitchen.', laps: 2, scale: 1.5,
+  id: 'breakfast', world: 'kitchen', mood: 'day', name: 'Breakfast Rush', about: 'Weave along the counter edge, then fly over the whole kitchen.', laps: 2, exposure: 0.78, scale: 1.5,
   size: [285, 106], half: 7.5, bank: 0.16, pads: [0.03, 0.12, 0.8],
   points: [
     [-60, -84], [-120, -84], [-180, -84], ...arc(-212, -44, 40, -90, -180), [-252, -10], ...arc(-212, 26, 40, 180, 90), // round the toaster
-    [-150, 80], [-90, 60], [-30, 82], [30, 60], [90, 82], [150, 64], ...arc(206, 38, 40, 80, 0), // the wave
+    [-150, 80], [-90, 60], [-30, 82], [30, 60], [90, 80], [150, 72], ...arc(206, 36, 40, 90, 0), // the wave
     [246, 14], ...arc(206, 4, 40, 0, -90), [150, -30], [90, -42], [40, -36], ...arc(14, -14, 22, -90, -270, 6), // back through the jars
     [60, 14, 2], [110, 6, 7], ...arc(150, -14, 28, 90, 0, 3, 11, 13), ...arc(150, -56, 28, 0, -90, 3, 13, 12), [90, -84, 8], [30, -84, 3], [-10, -84, 0.5], // over the top
   ],
