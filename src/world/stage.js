@@ -80,7 +80,7 @@ export function drift(count, { area = [300, 46, 190], low = 2, tint = '#FFD9A0',
 /** Bright dots in one drawing: fairy lights, windows, stars, lanterns far away. points: [x, y, z, colour]. */
 export function dots(points, radius = 0.6, bright = 5) {
   const m = new THREE.MeshBasicNodeMaterial({ fog: false }), d = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(radius, 1), m, points.length), c = new THREE.Color();
-  points.forEach(([x, y, z, tint], i) => { d.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, y, z)); d.setColorAt(i, c.set(tint).multiplyScalar(bright)); });
+  points.forEach(([x, y, z, tint], i) => { d.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, y, z)); d.setColorAt(i, c.set(tint).multiplyScalar(Q.bloom ? bright : Math.min(bright, 1.3))); });
   d.frustumCulled = false;
   return d;
 }

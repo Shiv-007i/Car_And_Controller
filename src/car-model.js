@@ -21,11 +21,13 @@ export function buildCar(id = 'roadster', { ghost = false, shadow = true } = {})
   const { make, tint, number } = CARS[id];
   const root = new THREE.Group(), body = new THREE.Group(), look = make(tint, number);
   const shell = paint(tint, { rough: 0.32, coat: 1 }), dark = paint('#1B2036', { rough: 0.4 }), brass = paint('#D9A441', { rough: 0.25, metal: 0.95 });
-  body.add(bake(look.group));
+  // Parts that never move against each other are merged: eight cars are then a few draws each, not dozens.
+  const fixed = new THREE.Group(), frame = new THREE.Group();
+  fixed.add(look.group);
 
   const brake = uniform(0.8), lamps = paint('#FFF3CF', { glow: 3 }), tail = new ToyMaterial({ color: '#8E1B1B', glow: color('#FF2A1A').mul(brake) });
-  for (const at of look.lamps) { const l = mesh(cyl(0.15, 0.15, 0.06, 18), lamps, ...at); l.rotation.x = Math.PI / 2; body.add(l); }
-  for (const at of look.tails) body.add(mesh(box(0.42, 0.17, 0.08, 0.04), tail, ...at));
+  for (const at of look.lamps) { const l = mesh(cyl(0.15, 0.15, 0.06, 18), lamps, ...at); l.rotation.x = Math.PI / 2; fixed.add(l); }
+  for (const at of look.tails) fixed.add(mesh(box(0.42, 0.17, 0.08, 0.04), tail, ...at));
 
   const key = new THREE.Group(), parts = new THREE.Group();
   const stem = mesh(cyl(0.07, 0.07, 0.5, 10), brass, 0, 0, -0.2); stem.rotation.x = Math.PI / 2;
@@ -37,7 +39,9 @@ export function buildCar(id = 'roadster', { ghost = false, shadow = true } = {})
 
   const aerial = new THREE.Group();
   aerial.position.set(...look.aerial);
-  aerial.add(mesh(cyl(0.02, 0.03, 1.5, 6), dark, 0, 0.75, 0), mesh(new THREE.IcosahedronGeometry(0.15, 2), paint('#FF6B4A', { rough: 0.4, glow: 0.35 }), 0, 1.55, 0));
+  const whip = new THREE.Group();
+  whip.add(mesh(cyl(0.02, 0.03, 1.5, 6), dark, 0, 0.75, 0), mesh(new THREE.IcosahedronGeometry(0.15, 2), paint('#FF6B4A', { rough: 0.4, glow: 0.35 }), 0, 1.55, 0));
+  aerial.add(bake(whip));
   body.add(aerial);
 
   // Starts lit for a moment so the flame shader is ready before the first nitro, behind the loading screen.
@@ -56,15 +60,18 @@ export function buildCar(id = 'roadster', { ghost = false, shadow = true } = {})
   root.add(body);
 
   // Coil springs on arms, out where everyone can see them work.
-  const coil = wire(Array.from({ length: 61 }, (_, i) => { const t = i / 60 * Math.PI * 9; return [Math.cos(t) * 0.15, i / 60, Math.sin(t) * 0.15]; }), 0.042, 54, 5);
+  const coil = bake(new THREE.Group().add(mesh(wire(Array.from({ length: 61 }, (_, i) => { const t = i / 60 * Math.PI * 9; return [Math.cos(t) * 0.15, i / 60, Math.sin(t) * 0.15]; }), 0.042, 54, 5), paint('#FF6B4A', { rough: 0.35 }))));
   const LOW = 0.38, HIGH = 1.12, coils = [];
   for (const [x, z] of [[0.92, 2.24], [-0.92, 2.24], [0.92, -2.24], [-0.92, -2.24]]) { // same order as the suspension
-    const spring = mesh(coil, paint('#FF6B4A', { rough: 0.35 }), x, LOW, z), back = Math.sign(z);
-    root.add(spring, mesh(cyl(0.06, 0.06, 0.8, 10), brass, x, LOW + 0.36, z), mesh(box(0.13, 0.11, 1, 0.04), dark, x, LOW - 0.03, z - back * 0.45));
-    body.add(mesh(cyl(0.2, 0.2, 0.07, 16), brass, x, HIGH, z), mesh(box(0.16, 0.12, 0.42, 0.04), shell, x * 0.95, HIGH - 0.02, z - back * 0.2));
+    const spring = coil.clone(), back = Math.sign(z);
+    spring.position.set(x, LOW, z);
+    root.add(spring);
+    frame.add(mesh(cyl(0.06, 0.06, 0.8, 10), brass, x, LOW + 0.36, z), mesh(box(0.13, 0.11, 1, 0.04), dark, x, LOW - 0.03, z - back * 0.45));
+    fixed.add(mesh(cyl(0.2, 0.2, 0.07, 16), brass, x, HIGH, z), mesh(box(0.16, 0.12, 0.42, 0.04), shell, x * 0.95, HIGH - 0.02, z - back * 0.2));
     coils.push(spring);
   }
-  for (const z of [-1.35, 1.35]) { const axle = mesh(cyl(0.09, 0.09, 1.9, 10), dark, 0, 0.56, z); axle.rotation.z = Math.PI / 2; root.add(axle); }
+  for (const z of [-1.35, 1.35]) { const axle = mesh(cyl(0.09, 0.09, 1.9, 10), dark, 0, 0.56, z); axle.rotation.z = Math.PI / 2; frame.add(axle); }
+  body.add(bake(fixed)); root.add(bake(frame));
 
   const wheels = [];
   const tyre = wheel();

@@ -63,7 +63,7 @@ export class Engine {
     this.fps = Math.round(this.#frames * 1000 / (now - this.#since));
     this.#since = now; this.#frames = 0;
     // Hidden or throttled pages say nothing about speed, and the first seconds are spent preparing shaders.
-    if (document.hidden || this.fps < 8 || ++this.#settled < 4) return false;
+    if (document.hidden || this.fps < 3 || ++this.#settled < 4) return false;
     if (this.fps < 50) { this.#slow++; this.#fast = 0; } else { this.#slow = 0; this.#fast = this.fps >= 58 ? this.#fast + 1 : 0; }
     if (this.#slow >= 3) {
       this.#slow = 0;

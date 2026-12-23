@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { uniform } from 'three/tsl';
+import { Q } from './quality.js';
 import { PAINTED, ToyMaterial } from './shader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -18,6 +19,9 @@ export function paint(color, { rough = 0.6, metal = 0, flat = false, glow = 0, c
   return paints.get(key);
 }
 
+// On weak computers round things get by with fewer sides.
+const round = (sides) => (Q.level || sides < 12 ? sides : Math.max(10, Math.round(sides * 0.62)));
+
 export function mesh(geometry, material, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(geometry, material);
   m.position.set(x, y, z);
@@ -25,14 +29,14 @@ export function mesh(geometry, material, x = 0, y = 0, z = 0) {
   return m;
 }
 /** Box with softened edges, centred on its middle. */
-export const box = (w, h, d, r = 0.2) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.01, h / 2.01, d / 2.01));
+export const box = (w, h, d, r = 0.2) => new RoundedBoxGeometry(w, h, d, Q.level ? 2 : 1, Math.min(r, w / 2.01, h / 2.01, d / 2.01));
 /** Cylinder or cone, centred on its middle. */
-export const cyl = (rTop, rBottom, h, sides = 16) => new THREE.CylinderGeometry(rTop, rBottom, h, sides);
+export const cyl = (rTop, rBottom, h, sides = 16) => new THREE.CylinderGeometry(rTop, rBottom, h, round(sides));
 /** Spin a profile of [radius, height] points around the y axis. */
-export const lathe = (points, sides = 32) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), sides);
+export const lathe = (points, sides = 32) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), round(sides));
 /** A round wire through [x, y, z] points. */
 export const wire = (points, r, steps = 48, sides = 8, closed = false) =>
-  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), closed), steps, r, sides, closed);
+  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), closed), round(steps), r, Q.level ? sides : Math.min(sides, 5), closed);
 /** Push a flat [x, y] outline out along z. */
 export function slab(outline, depth, bevel = 0) {
   const shape = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)));

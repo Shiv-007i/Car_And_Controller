@@ -367,7 +367,7 @@ function frame(now) {
 /** A car right in front of the lens is not drawn, or it would hide your own. */
 function clearView() {
   const c = engine.camera.position;
-  for (const r of field.racers) if (r !== field.me && r.kind !== 'ghost' && r.model.root.visible && r.model.root.position.distanceTo(c) < 7.5) r.model.root.visible = false; else if (r.kind === 'bot') r.model.root.visible = true;
+  for (const r of field.racers) if (r !== field.me && r.kind !== 'ghost' && r.seen.x !== undefined) r.model.root.visible = !r.rival?.quiet && Math.hypot(r.seen.x - c.x, r.seen.y - c.y, r.seen.z - c.z) > 7.5;
 }
 let nagged = 0;
 /** Ten times a second is enough for words and numbers. */
