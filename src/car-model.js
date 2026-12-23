@@ -11,7 +11,7 @@ function wheel() {
   spin(lathe([[0.3, -0.23], [0.5, -0.24], [0.56, -0.17], [0.56, 0.17], [0.5, 0.24], [0.3, 0.23]], 26), paint('#22242E', { rough: 0.9 }));
   spin(cyl(0.33, 0.33, 0.36, 20), paint('#F7E7C6', { rough: 0.35 }));
   spin(cyl(0.12, 0.12, 0.44, 12), paint('#C9973F', { rough: 0.3, metal: 0.9 }));
-  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; for (const s of [-1, 1]) g.add(mesh(box(0.05, 0.16, 0.09, 0.02), paint('#22242E', { rough: 0.9 }), s * 0.17, Math.cos(a) * 0.21, Math.sin(a) * 0.21)).children.at(-1).rotation.x = a; }
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; for (const s of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.05, 0.16, 0.09), paint('#22242E', { rough: 0.9 }), s * 0.17, Math.cos(a) * 0.21, Math.sin(a) * 0.21)).children.at(-1).rotation.x = a; }
   return bake(g);
 }
 
@@ -56,7 +56,7 @@ export function buildCar(id = 'roadster') {
   root.add(body);
 
   // Coil springs on arms, out where everyone can see them work.
-  const coil = wire(Array.from({ length: 61 }, (_, i) => { const t = i / 60 * Math.PI * 9; return [Math.cos(t) * 0.15, i / 60, Math.sin(t) * 0.15]; }), 0.042, 90, 6);
+  const coil = wire(Array.from({ length: 61 }, (_, i) => { const t = i / 60 * Math.PI * 9; return [Math.cos(t) * 0.15, i / 60, Math.sin(t) * 0.15]; }), 0.042, 54, 5);
   const LOW = 0.38, HIGH = 1.12, coils = [];
   for (const [x, z] of [[0.92, 2.24], [-0.92, 2.24], [0.92, -2.24], [-0.92, -2.24]]) { // same order as the suspension
     const spring = mesh(coil, paint('#FF6B4A', { rough: 0.35 }), x, LOW, z), back = Math.sign(z);

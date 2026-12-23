@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Car, TUNE } from '../src/car.js';
 import { Suspension } from '../src/suspension.js';
 import { Solids } from '../src/world/solids.js';
-import { KEYS, buildSolids } from '../src/world/layout.js';
+import { KEYS, desk } from '../src/maps/desk.js';
 
 const idle = { steer: 0, gas: false, brake: false, drift: false };
 const drive = (car, world, input, seconds, watch) => { for (let i = 0; i < seconds * 120; i++) { car.step({ ...idle, ...input }, world, 1 / 120); watch?.(car); } };
@@ -90,7 +90,7 @@ test('a ramp launches the car and it lands', () => {
 });
 test('the keyboard can be driven onto from every open side, fast or slow, and drifted on', () => {
   for (const [x, z, heading] of [[KEYS.x, -20, Math.PI], [-15, KEYS.z, -Math.PI / 2], [-15, -84, -Math.PI / 2], [-40, -25, -2.4], [-126, -20, Math.PI]]) for (const run of [0, 20]) {
-    const world = buildSolids(), car = new Car({ x, z, heading });
+    const world = desk.solids(desk.track()), car = new Car({ x, z, heading });
     drive(car, world, {}, 1);
     car.vx = Math.sin(heading) * run; car.vz = Math.cos(heading) * run;
     let hits = 0, top = 0;

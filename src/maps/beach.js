@@ -1,0 +1,29 @@
+import { arc } from '../track.js';
+import { makeMap } from './build.js';
+
+const GATE = [{ w: 23, d: 50, h: 40, dx: -23.4 }, { w: 23, d: 50, h: 40, dx: 23.4 }]; // the castle, either side of its gateway
+
+export const beach = makeMap({
+  id: 'beach', name: 'Sandcastle Bay', about: 'Wide sweeping bends at full speed, straight through the castle.', laps: 2,
+  size: [265, 172], half: 8.5, bank: 0.2, pads: [0.05, 0.3, 0.62],
+  points: [
+    [-90, 132], [0, 132], [90, 132], ...arc(150, 72, 60, 90, 0), [208, 30], [192, -14], [206, -62], ...arc(166, -84, 44, 10, -90), // along the towels
+    [110, -127], [50, -118], [0, -116], [-50, -118], [-104, -130], ...arc(-160, -76, 60, -90, -270, 8), // through the castle, round the palm
+    [-104, -12], [-50, -36], [4, -30], [54, -48], [96, -34], ...arc(118, 6, 32, -70, 90, 6), // little dunes
+    [66, 46], [10, 28], [-50, 46], [-110, 36], [-160, 42], ...arc(-176, 87, 45, 250, 90, 5),
+  ],
+  kickers: [[0.55, 0, 10, 15, 3.2]],
+  props: [
+    ['beach.sandcastle', [], 0, -116, Math.PI / 2, GATE],
+    ['beach.palm', [], -160, -76, 0, { r: 4, h: 80 }], ['beach.palm', [], -246, -140, 2, { r: 4, h: 80 }], ['beach.palm', [], 246, 140, 4, { r: 4, h: 80 }], ['beach.palm', [], -176, 88, 1, { r: 4, h: 80 }],
+    ['beach.umbrella', [], 40, 86, 0.4, { r: 2, h: 72 }], ['beach.umbrella', [], 150, 70, 2, { r: 2, h: 72 }], ['beach.umbrella', [], -60, 4, 1, { r: 2, h: 72 }],
+    ['beach.beachBall', [], 86, 92, 0, { r: 9, h: 18 }], ['beach.beachBall', [], -182, -56, 0, { r: 9, h: 18 }], ['beach.bucket', ['#EE4B6A'], -40, -84, 0.5, { r: 11, h: 21 }], ['beach.bucket', ['#FFD04A'], 116, 4, 0, { r: 11, h: 21 }], ['beach.bucket', ['#37B7C3'], 50, -84, 2, { r: 11, h: 21 }],
+    ['beach.spade', [], -100, 84, 0.3, { w: 52, d: 12, h: 3.4 }], ['beach.flipFlop', ['#FF7A5C'], 0, 90, 0.4, { w: 32, d: 13, h: 5 }], ['beach.flipFlop', ['#FF7A5C'], -24, 98, 0.7, { w: 32, d: 13, h: 5 }],
+    ['beach.coolBox', [], 166, 92, 0.6, { w: 30, d: 20, h: 20 }], ['beach.iceCream', [], 156, -40, 0.8, { w: 22, d: 9, h: 9 }], ['beach.crab', [], -120, 70, 0.5, { w: 13, d: 8, h: 8 }], ['beach.crab', [], 160, 20, 3, { w: 13, d: 8, h: 8 }],
+    ['beach.surfboard', ['#37B7C3'], -150, 6, 0.1, { w: 66, d: 17, h: 2.2 }], ['beach.surfboard', ['#FF7A5C'], 60, 2, 0.5, { w: 66, d: 17, h: 2.2 }],
+  ],
+  loose: [
+    ['beach.smallBall', [], 2.5, 2.6, 0.6, [[-10, 66], [100, 70], [-90, -70], [230, 100]]], ['beach.starfish', ['#FF7A5C'], 3.4, 0.8, 0.8, [[30, 64, 0], [170, 40, 1], [-100, -96, 2], [-220, 20, 0]]],
+    ['beach.shell', [1], 2, 1.4, 0.8, [[-60, 78], [-66, 72], [110, 100], [236, 0], [26, -70], [-30, 12]]], ['beach.shell', [2], 2, 1.4, 0.8, [[70, 70], [130, -66], [-112, 14], [-240, 60], [-10, -4], [30, -8]]],
+  ],
+});

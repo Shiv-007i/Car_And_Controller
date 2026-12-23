@@ -42,7 +42,7 @@ export class ChaseCamera {
     let back = this.back;
     const up = 5.6 + this.lift + Math.max(0, 7 - (this.near ?? 11)) * 0.7; // squeezed in close: look down from higher
     for (let d = 3; d <= back; d += 0.8) { // come closer rather than look through a mug
-      if (this.solids.height(car.x - sx * d, car.z - cz * d, 1e3) > this.y + 1.6 + (up - 1.6) * (d / back)) { back = Math.max(3.4, d - 1); break; }
+      if (this.solids.filled(car.x - sx * d, this.y + 1.6 + (up - 1.6) * (d / back), car.z - cz * d)) { back = Math.max(3.4, d - 1); break; }
     }
     this.near = this.near === undefined || back < this.near ? back : this.near + (back - this.near) * ease(3, dt);
     this.shake *= 1 - ease(7, dt);

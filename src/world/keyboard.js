@@ -1,7 +1,7 @@
 // A giant keyboard to drive over. Keys sink and light up under the wheels.
 import * as THREE from 'three/webgpu';
 import { attribute, color, texture, uv } from 'three/tsl';
-import { KEYS as KEYBOARD } from './layout.js';
+import { KEYS as KEYBOARD } from '../maps/desk.js';
 import { box, mesh, paint } from '../shapes.js';
 
 const PITCH = 9;
@@ -85,12 +85,11 @@ export class Keyboard extends THREE.Group {
     k.glowBuffer.needsUpdate = true;
   }
 
-  update(car, dt, onKey) {
-    const x = car.x - this.position.x, z = car.z - this.position.z;
-    const over = car.grounded && Math.abs(x) < KEYBOARD.w / 2 + 3 && Math.abs(z) < KEYBOARD.d / 2 + 3;
+  update(cars, dt, onKey) {
+    const over = cars.map((c) => ({ x: c.x - this.position.x, z: c.z - this.position.z, on: c.grounded, mine: c === cars[0] })).filter((c) => c.on && Math.abs(c.x) < KEYBOARD.w / 2 + 3 && Math.abs(c.z) < KEYBOARD.d / 2 + 3);
     this.keys.forEach((k, i) => {
-      const pressed = over && Math.abs(x - k.x) < k.w / 2 + 0.9 && Math.abs(z - k.z) < PITCH / 2 + 0.9;
-      if (pressed && k.down < 0.3 && !k.held) onKey(k, i, x - k.x);
+      const by = over.find((c) => Math.abs(c.x - k.x) < k.w / 2 + 0.9 && Math.abs(c.z - k.z) < PITCH / 2 + 0.9), pressed = !!by;
+      if (by?.mine && k.down < 0.3 && !k.held) onKey(k, i);
       k.held = pressed;
       const down = k.down + ((pressed ? 1 : 0) - k.down) * (1 - Math.exp(-(pressed ? 40 : 12) * dt));
       const glow = pressed ? 1 : k.glow * Math.exp(-1.6 * dt);

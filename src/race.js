@@ -29,9 +29,10 @@ export class Race {
 
     // `mark` is how far round this lap the car is. It follows the car along the road and stands still off it.
     const { track } = this, edge = track.half + 3;
-    let { i, off } = track.near(car.x, car.z, this.mark);
+    const level = car.grounded ? car.y : undefined;
+    let { i, off } = track.near(car.x, car.z, this.mark, 12, 26, level);
     if (off > edge) { // not near where it was: has it come back to the road somewhere else?
-      const half = Math.floor(track.count / 2), any = track.near(car.x, car.z, this.mark, half, half);
+      const half = Math.floor(track.count / 2), any = track.near(car.x, car.z, this.mark, half, half, level);
       if (any.off <= track.half) ({ i, off } = any);
     }
     this.off = off;
@@ -43,6 +44,7 @@ export class Race {
     this.far = Math.max(this.far, Math.abs(i));
     const p = track.get(i), along = car.vx * p.tx + car.vz * p.tz;
     this.wrong = along < -6 ? this.wrong + dt : 0;
+    if (car.grounded && off < 4 && track.pads.some((pad) => Math.abs(((i % track.count) + track.count) % track.count - pad) < 3)) car.pushOn();
     const line = i >= track.count || (i >= 0 && this.was < 0);
     this.was = i;
     if (line && along > 0) this.#cross(i);

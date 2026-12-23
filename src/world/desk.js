@@ -5,8 +5,8 @@ import * as F from '../props/furniture.js';
 import * as S from '../props/stationery.js';
 import { Dominoes, Loose } from './loose.js';
 import { Keyboard } from './keyboard.js';
-import * as L from './layout.js';
-import { buildRails, buildRoad, startGate } from './road.js';
+import * as L from '../maps/desk.js';
+import { buildRails, buildRoad, startGate, wedge } from './road.js';
 import { buildRoom, steam } from './room.js';
 import { bake, box, cyl, mesh, paint } from '../shapes.js';
 
@@ -35,35 +35,18 @@ function ruler(length) {
   return mesh(box(length, 0.5, 16, 0.2), m, 0, 0.25, 0);
 }
 
-/** A hardback leaning on another book: a wedge you can drive up. Low end at local -z. */
-function rampBook(w, d, h, tint) {
-  const g = new THREE.Group(), slope = Math.atan2(h, d), len = Math.hypot(h, d);
-  const lean = new THREE.Group();
-  lean.add(mesh(box(w, 0.7, len, 0.25), paint(tint, { rough: 0.55 }), 0, -0.35, 0));
-  for (const s of [-1, 1]) lean.add(mesh(box(1.1, 0.12, len - 2, 0.04), paint('#F7E7C6'), s * (w / 2 - 1.8), 0.02, 0));
-  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { // chevrons point the way up
-    const c = mesh(box(7.4, 0.12, 1.5, 0.04), paint('#F7E7C6'), s * 2.5, 0.02, -7 + i * 7);
-    c.rotation.y = s * 0.7; lean.add(c);
-  }
-  lean.rotation.x = -slope;
-  lean.position.y = h / 2;
-  g.add(lean, mesh(box(w - 3, h * 0.56, d * 0.3, 0.4), paint('#3E7C82', { rough: 0.7 }), 0, h * 0.28, d * 0.34));
-  return bake(g);
-}
-
-export function buildDesk(scene, renderer, track) {
-  const solids = L.buildSolids(track);
+export function buildDesk(scene, renderer, track, solids) {
   buildRoom(scene, renderer);
   const put = (model, x, z, turn = 0, y = 0) => { model.position.set(x, y, z); model.rotation.y = turn; scene.add(model); return model; };
   const still = (model, ...at) => put(bake(model), ...at);
   const { KEYS, RAMP, BOOK, DOWN, RULER, NOTE, MUG, GATE, LAMP, PLANT, CUP, CUBE, NOTES, TAPE } = L;
 
-  scene.add(buildRoad(track, solids), startGate(), buildRails(solids.rails));
+  scene.add(buildRoad(track, solids), startGate(track), buildRails(solids.rails));
   still(F.headphones(), GATE.x, GATE.z);
-  put(rampBook(RAMP.w, RAMP.d, RAMP.h, '#C85B48'), RAMP.x, RAMP.z, Math.PI);
+  put(wedge(RAMP.w, RAMP.d, RAMP.h, '#C85B48'), RAMP.x, RAMP.z, Math.PI);
   still(F.bookClosed('#7759A8', BOOK.w, BOOK.h, BOOK.d), BOOK.x, BOOK.z);
   still(F.bookClosed('#3E7C82', L.STEP.w, L.STEP.h, L.STEP.d), L.STEP.x, L.STEP.z);
-  put(rampBook(DOWN.w, DOWN.d, DOWN.h, '#E69B3A'), DOWN.x, DOWN.z);
+  put(wedge(DOWN.w, DOWN.d, DOWN.h, '#E69B3A'), DOWN.x, DOWN.z);
   put(ruler(RULER.w), RULER.x, RULER.z);
   put(notebook(NOTE.w, NOTE.d), NOTE.x, NOTE.z);
   const keyboard = new Keyboard(KEYS.x, KEYS.z, track);
@@ -104,10 +87,10 @@ export function buildDesk(scene, renderer, track) {
 
   return {
     solids, dominoes: dominoes.items,
-    update(car, dt, now, hear, bump) {
-      keyboard.update(car, dt, (k, i) => { hear('key', 0.5, i); bump(); });
-      dominoes.update(car, dt, () => hear('click', 0.6));
-      loose.update(car, dt, (it, power) => hear('knock', power));
+    update(cars, dt, now, hear, bump) {
+      keyboard.update(cars, dt, (k, i) => { hear('key', 0.5, i); bump(); });
+      dominoes.update(cars, dt, () => hear('click', 0.6));
+      loose.update(cars, dt, (it, power) => hear('knock', power));
       const a = now * 0.22, path = (t) => new THREE.Vector3(Math.cos(t) * 105, 44 + Math.sin(t * 2.3) * 8, Math.sin(t) * 62 - 5);
       plane.position.copy(path(a));
       plane.lookAt(path(a + 0.05));
