@@ -1,0 +1,69 @@
+// Every sound is synthesised here: a small electric motor, tyres, knocks, piano-ish keys, nitro.
+export class Sound {
+  muted = false;
+  unlock() {
+    if (this.ctx) return this.ctx.resume();
+    const c = this.ctx = new AudioContext();
+    this.out = c.createDynamicsCompressor();
+    this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.5;
+    this.out.connect(this.master).connect(c.destination);
+    const noise = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+
+    const motor = this.motor = { gain: c.createGain(), tone: c.createBiquadFilter(), osc: [] };
+    motor.tone.type = 'lowpass'; motor.gain.gain.value = 0;
+    for (const [type, k, v] of [['sawtooth', 1, 0.35], ['square', 0.5, 0.25], ['triangle', 3.01, 0.22]]) {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = type; g.gain.value = v; o.connect(g).connect(motor.tone); o.start();
+      motor.osc.push([o, k]);
+    }
+    motor.tone.connect(motor.gain).connect(this.out);
+    this.tyres = this.#hiss('bandpass', 1700, 5);
+    this.wind = this.#hiss('lowpass', 700, 0.5);
+  }
+  #hiss(type, hz, q) {
+    const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+    s.buffer = this.noise; s.loop = true; f.type = type; f.frequency.value = hz; f.Q.value = q; g.gain.value = 0;
+    s.connect(f).connect(g).connect(this.out); s.start();
+    return { f, g };
+  }
+  toggle() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : 0.5; return this.muted; }
+
+  update(car, gas) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, set = (p, v, k = 0.05) => p.setTargetAtTime(v, t, k), s = Math.abs(car.speed);
+    const hz = 58 + s * 4.6 + (gas ? 16 : 0) + (car.boost > 0 ? 70 : 0) + (car.grounded ? 0 : 40);
+    for (const [o, k] of this.motor.osc) set(o.frequency, hz * k);
+    set(this.motor.tone.frequency, 420 + s * 32 + (gas ? 500 : 0));
+    set(this.motor.gain.gain, 0.045 + Math.min(1, s / 46) * 0.06 + (gas ? 0.03 : 0));
+    set(this.tyres.g.gain, car.grounded ? Math.min(0.16, Math.max(0, Math.abs(car.side) - 5) * 0.008) : 0);
+    set(this.tyres.f.frequency, 1300 + Math.abs(car.side) * 22);
+    set(this.wind.g.gain, Math.min(0.2, (s / 70) ** 2 * 0.2 + (car.boost > 0 ? 0.12 : 0)));
+  }
+
+  #blip(type, from, to, len, vol) {
+    const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g).connect(this.out); o.start(t); o.stop(t + len);
+  }
+  #puff(hz, to, len, vol) {
+    const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noise; f.type = 'bandpass'; f.frequency.setValueAtTime(hz, t); f.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    s.connect(f).connect(g).connect(this.out); s.start(t, Math.random()); s.stop(t + len);
+  }
+  play(name, power = 1, n = 0) {
+    if (this.ctx?.state !== 'running') return;
+    if (name === 'key') { // the keyboard plays a five-note scale, so driving over it is a tune
+      const note = 220 * 2 ** ([0, 2, 4, 7, 9][n % 5] / 12 + (Math.floor(n / 5) % 3));
+      this.#blip('triangle', note, note * 0.995, 0.35, 0.13); this.#puff(3000, 1500, 0.03, 0.2);
+    } else if (name === 'click') { this.#blip('square', 1500 + Math.random() * 500, 700, 0.04, 0.06); this.#puff(2600, 1200, 0.03, 0.18); }
+    else if (name === 'knock') { this.#blip('sine', 420, 120, 0.12, 0.2 * power + 0.08); this.#puff(1800, 600, 0.06, 0.2); }
+    else if (name === 'hit') { this.#blip('sine', 170, 45, 0.28, 0.55 * power + 0.12); this.#puff(900, 200, 0.16, 0.45 * power); }
+    else if (name === 'land') { this.#blip('sine', 130, 50, 0.2, 0.45 * power + 0.1); this.#puff(500, 160, 0.14, 0.25); }
+    else if (name === 'nitro') { this.#puff(400, 3800, 0.75, 0.55); this.#blip('sawtooth', 110, 700, 0.6, 0.12); }
+    else if (name === 'driftBoost') { this.#puff(900, 2800, 0.3, 0.3 * power); this.#blip('triangle', 440, 990, 0.2, 0.14); }
+    else if (name === 'join') [523, 659, 784].forEach((hz, i) => setTimeout(() => this.#blip('triangle', hz, hz, 0.3, 0.16), i * 90));
+  }
+}

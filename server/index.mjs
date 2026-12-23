@@ -10,12 +10,12 @@ import { ensureCert, lanAddresses } from './network.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
 const DEV = process.argv.includes('--dev');
-const PORT = Number(process.env.PORT) || 8080; // this laptop: plain http, localhost counts as secure
+const PORT = Number(process.env.PORT) || 3210; // this laptop: plain http, localhost counts as secure
 const PHONE_PORT = Number(process.env.PHONE_PORT) || 8443; // phones: https, or tilt stays silent
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json' };
 const PAGES = { '/': '/index.html', '/play': '/play.html', '/test': '/test.html' };
 
-const vite = DEV && await (await import('vite')).createServer({ root: ROOT, appType: 'mpa', server: { middlewareMode: true, hmr: false, allowedHosts: true } });
+const vite = DEV && await (await import('vite')).createServer({ root: ROOT, appType: 'mpa', server: { middlewareMode: true, hmr: false, allowedHosts: true, fs: { deny: ['.certs/**', '.env*', '.git/**', '.gemini-team/**'] } } });
 
 async function handle(req, res, isPhone) {
   const url = new URL(req.url, 'http://x');
@@ -27,10 +27,11 @@ async function handle(req, res, isPhone) {
     }));
     return res.writeHead(200, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store' }).end(JSON.stringify(links));
   }
-  const page = PAGES[url.pathname] ?? url.pathname;
-  if (vite) { req.url = page + url.search; return vite.middlewares(req, res); }
-  let file;
-  try { file = path.join(DIST, decodeURIComponent(page)); } catch { return res.writeHead(400).end(); }
+  let page;
+  try { page = PAGES[url.pathname] ?? decodeURIComponent(url.pathname); } catch { return res.writeHead(400).end(); }
+  if (/^\/+(\.|@fs)/.test(path.posix.normalize(page.replaceAll('\\', '/')))) return res.writeHead(403).end(); // private files, such as the certificate key
+  if (vite) { req.url = (PAGES[url.pathname] ?? url.pathname) + url.search; return vite.middlewares(req, res); }
+  const file = path.join(DIST, page);
   if (!file.startsWith(DIST + path.sep)) return res.writeHead(403).end();
   fs.readFile(file, (err, body) => {
     if (err) return res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');

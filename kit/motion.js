@@ -16,7 +16,7 @@ export function bankDegrees(beta, gamma, screenAngle) {
 }
 
 /** Degrees of bank to -1..1 steering: small dead zone, gentle centre, full lock at `lock`. */
-export function shapeSteer(deg, { dead = 2, lock = 30, curve = 1.35 } = {}) {
+export function shapeSteer(deg, { dead = 2, lock = 34, curve = 1.35 } = {}) {
   const a = Math.abs(deg);
   if (a <= dead) return 0;
   return Math.sign(deg) * Math.pow(Math.min(1, (a - dead) / (lock - dead)), curve);

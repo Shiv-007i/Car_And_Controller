@@ -1,0 +1,45 @@
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource/barlow-condensed/500.css';
+@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/barlow-condensed/700-italic.css';
+
+:root { --ink: #1f2440; --paper: #fff1d6; --blue: #1f6feb; --hot: #ff6b4a; --tape: 'Barlow Condensed', sans-serif; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #3b2f56; color: var(--paper); font: 500 18px/1.35 var(--tape); }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+kbd { font: 600 .9em var(--tape); padding: .05em .45em; border-radius: 4px; background: var(--paper); color: var(--ink); box-shadow: 0 2px 0 #c9a77a; }
+
+#lobby { position: fixed; left: clamp(24px, 5vw, 84px); top: 50%; translate: 0 -50%; width: min(400px, 88vw); transition: translate .6s cubic-bezier(.6,0,.2,1), opacity .4s; }
+body:not(.waiting) #lobby { translate: -60px -50%; opacity: 0; visibility: hidden; transition: translate .6s cubic-bezier(.6,0,.2,1), opacity .4s, visibility 0s .5s; }
+h1 { font: 800 clamp(64px, 8.6vw, 124px)/.8 'Bricolage Grotesque Variable', sans-serif; letter-spacing: -.055em; margin-left: -.04em; text-shadow: 0 4px 40px #2a1a4a88; white-space: nowrap; }
+h1 i { color: var(--hot); font-style: normal; letter-spacing: -.12em; margin-right: .06em; }
+.pitch { font-size: 25px; margin: 18px 0 22px; text-shadow: 0 1px 12px #2a1a4a; }
+.ticket { display: grid; grid-template-columns: 148px 1fr; gap: 18px; align-items: center; background: var(--paper); color: var(--ink); padding: 14px; border-radius: 10px; rotate: -1.2deg; box-shadow: 0 18px 50px #1d123599; }
+#qr svg { display: block; width: 148px; height: 148px; }
+.how ol { padding-left: 1.05em; font-size: 17px; line-height: 1.2; display: grid; gap: 5px; }
+#link { font-weight: 600; font-size: 15px; margin-top: 8px; overflow-wrap: anywhere; user-select: all; color: #1656bd; }
+button { font: 600 15px var(--tape); color: var(--ink); background: #f3d9a8; border: 0; border-radius: 5px; padding: 4px 9px; margin-top: 6px; cursor: pointer; }
+button:focus-visible, summary:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
+.keys { margin-top: 24px; text-shadow: 0 1px 10px #2a1a4a; }
+details { margin-top: 10px; font-size: 16px; text-shadow: 0 1px 10px #2a1a4a; }
+summary { cursor: pointer; } details p { margin-top: 6px; }
+
+#hud { transition: opacity .5s .3s; } .waiting #hud { opacity: 0; }
+.dash { position: fixed; right: 34px; bottom: 26px; text-align: right; }
+.speed b { font: italic 700 104px/.78 var(--tape); font-variant-numeric: tabular-nums; letter-spacing: -.03em; text-shadow: 0 3px 24px #2a1a4a99; }
+.speed span { font-size: 21px; margin-left: 6px; }
+#cells { display: flex; gap: 6px; justify-content: flex-end; margin-top: 14px; }
+#cells i { width: 58px; height: 13px; transform: skewX(-14deg); border-radius: 2px; background: linear-gradient(90deg, #7fe3ff var(--full, 0%), #1f244088 var(--full, 0%)); }
+#cells i.ready { box-shadow: 0 0 14px #7fe3ffaa; }
+.boosting #cells i { background: #ff4fa0; }
+#toast { position: fixed; left: 0; right: 0; top: 15%; text-align: center; font: italic 700 54px/1 var(--tape); opacity: 0; text-shadow: 0 3px 20px #2a1a4a; }
+#toast.on { animation: pop 1.3s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes pop { 0% { opacity: 0; scale: .6; } 14%, 65% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1; translate: 0 -14px; } }
+#debug { position: fixed; left: 22px; top: 18px; display: grid; grid-template-columns: auto auto; gap: 0 12px; font-size: 16px; background: #1f2440cc; padding: 9px 13px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+#debug dt { opacity: .7; } #debug dd { margin: 0; text-align: right; min-width: 74px; }
+.help { position: fixed; left: 22px; bottom: 22px; font-size: 16px; text-shadow: 0 1px 8px #2a1a4a; word-spacing: 1px; } .help kbd { margin-left: 9px; } .help kbd:first-child { margin-left: 0; }
+.quiet #debug, .quiet .help { display: none; }
+#status { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 40px; font-size: 26px; background: #3b2f56; transition: opacity .7s; }
+#status:empty { opacity: 0; pointer-events: none; }
+@media (max-height: 640px) { h1 { font-size: 64px; } .pitch { margin: 10px 0 12px; } .keys { margin-top: 14px; } }
+@media (prefers-reduced-motion: reduce) { #toast.on { animation-timing-function: linear; } #lobby { transition: none; } }

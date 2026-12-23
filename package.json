@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "gsap": "^3.15.1",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource/barlow-condensed": "^5.3.1",
     "qrcode": "^1.5.4",
     "selfsigned": "^5.5.0",
     "three": "^0.188.0",
@@ -11,5 +12,14 @@
   },
   "devDependencies": {
     "vite": "^8.4.5"
+  },
+  "description": "Drive a toy car on a giant desk, with your phone as the steering wheel.",
+  "scripts": {
+    "start": "vite build && node server/index.mjs",
+    "dev": "node server/index.mjs --dev",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

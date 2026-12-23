@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><title>Phone kit test</title><link rel="icon" href="data:,">
+  <style>body{margin:0;background:#1f2440;color:#fff1d6;font:18px/1.4 system-ui}main{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px;height:100vh;box-sizing:border-box;grid-template-rows:auto 1fr 1fr}h1{font-size:20px;margin:0;grid-column:1/-1}section{position:relative;border-radius:12px;background:#2d3560;padding:12px;overflow:hidden}section i{position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px;border-radius:50%;background:var(--c)}pre{margin:0;font:15px/1.5 ui-monospace,monospace}</style>
+</head>
+<body>
+  <main id="seats"><h1>Phone kit test: up to four phones as dots. Tilt moves, gas grows, brake shrinks, shake flashes.</h1></main>
+  <script type="module">
+    import { PhoneHost } from '/kit/host.js';
+    const host = new PhoneHost({ players: 4 }), dots = ['#5aa2ff', '#ff6b4a', '#f6c66d', '#7fd08a'].map((c, i) => {
+      const s = document.createElement('section'); s.style.setProperty('--c', c); s.innerHTML = '<pre></pre><i></i>';
+      document.getElementById('seats').append(s); return { text: s.firstChild, dot: s.lastChild, seat: i, flash: 0 };
+    });
+    host.addEventListener('shake', (e) => { dots[e.detail.seat].flash = 1; });
+    (function draw() {
+      for (const d of dots) {
+        const p = host.input(d.seat), s = host.stats(d.seat); d.flash *= 0.94;
+        d.text.textContent = p ? `Phone ${d.seat + 1}  ${p.live ? 'live' : 'silent'}\ndelay  ${s.rtt?.toFixed(1) ?? '–'} ms (worst ${s.worst?.toFixed(1) ?? '–'})\nrate   ${s.rate}/s\nsteer  ${p.x.toFixed(2)}` : `Phone ${d.seat + 1}  not connected`;
+        d.dot.style.transform = `translateX(${(p?.x ?? 0) * 20}vw) scale(${p ? 1 + (p.buttons & 1) * 0.6 - ((p.buttons & 2) >> 1) * 0.4 : 0.2})`;
+        d.dot.style.filter = `brightness(${1 + d.flash * 2})`;
+      }
+      requestAnimationFrame(draw);
+    })();
+  </script>
+</body>
+</html>

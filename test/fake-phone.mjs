@@ -1,0 +1,33 @@
+// A pretend phone, for checking the game without one: node test/fake-phone.mjs https://192.168.x.x:8443
+import WebSocket from 'ws';
+const base = new URL(process.argv[2] ?? 'https://localhost:8443');
+const phone = { secret: null, x: 0, b: 0, k: 0, n: 0, buzzes: 0 };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const connect = () => new Promise((ok, no) => {
+  // The certificate is home-made, exactly what a phone is asked to accept.
+  const ws = phone.ws = new WebSocket(`wss://${base.host}/ws`, { origin: base.origin, rejectUnauthorized: false });
+  ws.on('open', () => ws.send(JSON.stringify({ t: 'phone', secret: phone.secret })));
+  ws.on('error', no);
+  ws.on('message', (raw) => {
+    const m = JSON.parse(raw);
+    if (m.t === 'ping') ws.send(JSON.stringify({ t: 'pong', id: m.id }));
+    if (m.t === 'buzz') phone.buzzes++;
+    if (m.t === 'tell') phone.told = m.data;
+    if (m.t === 'full') no(new Error('no free seat'));
+    if (m.t === 'seat') { phone.secret = m.secret; phone.n = 0; ok(m.seat); }
+  });
+});
+const send = setInterval(() => { if (phone.ws?.readyState === 1 && !phone.quiet) phone.ws.send(JSON.stringify({ t: 'in', n: ++phone.n, x: phone.x, b: phone.b, k: phone.k })); }, 16);
+const say = (text) => console.log(`${(performance.now() / 1000).toFixed(1)}s  ${text}`);
+
+say(`seat ${await connect()}`);
+await wait(1500);
+phone.b = 1; say('gas'); await wait(900);
+phone.x = 0.7; say('steer right'); await wait(500);
+phone.b = 3; say('gas and brake: drift'); await wait(900);
+phone.b = 1; phone.x = 0; phone.k++; say('shake'); await wait(500);
+phone.quiet = true; say('gone quiet with the gas held'); await wait(1600);
+phone.ws.close(); await wait(400);
+say(`back in seat ${await connect()}`); phone.quiet = false; phone.b = 0; await wait(700);
+say(`felt ${phone.buzzes} buzzes, last news ${JSON.stringify(phone.told)}`);
+clearInterval(send); phone.ws.close();

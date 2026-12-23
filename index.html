@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TILT//RACE</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231F6FEB'/><path d='M8 22 14 8h5l-6 14zM17 22 23 8h4l-6 14z' fill='%23FFF1D6'/></svg>">
+  <link rel="stylesheet" href="/src/game.css">
+</head>
+<body class="waiting">
+  <canvas id="view" aria-label="A toy car on a giant desk"></canvas>
+  <main id="lobby">
+    <h1>Tilt<i>//</i>Race</h1>
+    <p class="pitch">Your phone is the steering wheel.</p>
+    <section class="ticket" aria-label="Join with your phone">
+      <div id="qr"></div>
+      <div class="how">
+        <ol><li>Same Wi-Fi as this laptop</li><li>Scan with an Android phone</li><li>Chrome will warn you: tap <b>Advanced</b>, then <b>Proceed</b></li></ol>
+        <p id="link"></p>
+        <button id="other" type="button" hidden>Try another address</button>
+      </div>
+    </section>
+    <p class="keys">No phone? Press <kbd>W</kbd> to drive with the keyboard.</p>
+    <details><summary>Phone page won't open?</summary><p>If Windows asked about the firewall, choose Allow. College and guest Wi-Fi often stop devices from seeing each other. If so, turn on the phone's hotspot, connect this laptop to it and reload this page.</p></details>
+  </main>
+  <div id="hud" aria-hidden="true">
+    <div class="dash"><div class="speed"><b id="speed">0</b><span>cm/s</span></div><div id="cells"><i></i><i></i><i></i></div></div>
+    <p id="toast"></p>
+    <dl id="debug"></dl>
+    <p class="help"><kbd>WASD</kbd> drive <kbd>Space</kbd> drift <kbd>Shift</kbd> nitro <kbd>R</kbd> reset <kbd>M</kbd> sound <kbd>H</kbd> hide this</p>
+  </div>
+  <p id="status" role="status">Setting the desk…</p>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

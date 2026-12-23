@@ -1,0 +1,36 @@
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/barlow-condensed/700-italic.css';
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; background: #1f6feb; color: #fff1d6; font: 600 18px/1.2 'Barlow Condensed', sans-serif; }
+[hidden] { display: none !important; }
+#pad { position: fixed; inset: 0; display: grid; grid-template-columns: 1fr minmax(210px, 30vw) 1fr; }
+.pedal { display: grid; place-items: center; touch-action: none; position: relative; }
+.pedal b { font: italic 700 clamp(48px, 9vw, 92px)/1 'Barlow Condensed', sans-serif; transition: scale .07s; pointer-events: none; }
+.pedal::before { content: ''; position: absolute; inset: 12px; border-radius: 26px; background: #14306b; box-shadow: inset 0 -9px 0 #0c2050; transition: inset .07s, box-shadow .07s; z-index: -1; }
+#pad { isolation: isolate; }
+#gas::before { background: #ff6b4a; box-shadow: inset 0 -9px 0 #cf4527; }
+.pedal.down::before { inset: 17px 15px 9px; box-shadow: inset 0 0 0 5px #fff1d6; }
+.pedal.down b { scale: .93; }
+#middle { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); touch-action: none; }
+#wheel { width: min(42vh, 25vw); will-change: transform; pointer-events: none; }
+#line { min-height: 22px; text-align: center; }
+#hint { font-size: 17px; }
+#cells { display: flex; gap: 6px; }
+#cells i { width: 40px; height: 12px; border-radius: 3px; transform: skewX(-14deg); background: linear-gradient(90deg, #9defff var(--full, 0%), #14306b var(--full, 0%)); }
+.boost #cells i { background: #ff9ecb; }
+button { font: inherit; border: 0; border-radius: 9px; color: #fff1d6; background: #14306b; padding: 12px 10px; }
+button:active { background: #0c2050; }
+.tools { display: flex; gap: 6px; } .tools button { font-size: 15px; white-space: nowrap; min-height: 44px; }
+#join { position: fixed; inset: 0; background: #1f6feb; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; text-align: center; font-size: 21px; }
+h1 { font: 800 clamp(56px, 17vmin, 96px)/.8 'Bricolage Grotesque Variable', sans-serif; letter-spacing: -.055em; }
+h1 i { color: #ffb29f; font-style: normal; letter-spacing: -.12em; margin-right: .06em; }
+#start { font: italic 700 34px 'Barlow Condensed', sans-serif; padding: 15px 38px; background: #ff6b4a; color: #14204a; box-shadow: 0 7px 0 #cf4527; margin-top: 6px; }
+#start:active { translate: 0 5px; box-shadow: 0 2px 0 #cf4527; }
+#turn { display: none; }
+@media (orientation: portrait) { .playing #turn { display: grid; place-items: center; position: fixed; inset: 0; background: #1f6feb; font-size: 32px; text-align: center; } }
+/* Touch steering: left side becomes a slider, right side holds both pedals. */
+.touch #pad { grid-template: 1fr 1fr / 1fr minmax(210px, 30vw) 1fr; }
+.touch #middle { grid-area: 1 / 2 / 3 / 3; }
+.touch #gas { grid-area: 2 / 3; } .touch #brake { grid-area: 1 / 3; }
+#slide { display: none; } .touch #slide { display: grid; place-items: center; grid-area: 1 / 1 / 3 / 2; touch-action: none; font-size: 22px; opacity: .9; }
