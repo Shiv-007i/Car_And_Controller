@@ -21,9 +21,11 @@ const send = setInterval(() => { if (phone.ws?.readyState === 1 && !phone.quiet)
 const say = (text) => console.log(`${(performance.now() / 1000).toFixed(1)}s  ${text}`);
 
 say(`seat ${await connect()}`);
-await wait(1500);
-phone.b = 1; say('gas'); await wait(900);
-phone.x = 0.7; say('steer right'); await wait(500);
+await wait(600);
+phone.b = 16; await wait(150); phone.b = 0; await wait(250); say(`one more lap: ${phone.told?.laps}`);
+phone.b = 1; say('start'); await wait(200); say(`phase ${phone.told?.phase}`);
+await wait(3000); say(`phase ${phone.told?.phase}, gas`); await wait(900);
+phone.x = -0.7; say('steer left'); await wait(300);
 phone.b = 3; say('gas and brake: drift'); await wait(900);
 phone.b = 1; phone.x = 0; phone.k++; say('shake'); await wait(500);
 phone.quiet = true; say('gone quiet with the gas held'); await wait(1600);

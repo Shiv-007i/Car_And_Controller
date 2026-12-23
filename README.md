@@ -1,6 +1,6 @@
 # TILT//RACE
 
-Drive a wind-up toy car around a giant desk at sunset. Your Android phone is the steering wheel.
+Race a wind-up toy car around a giant desk at sunset: over a book jump, across a keyboard and round a coffee mug. Your Android phone is the steering wheel.
 
 **Stage 1:** one car, one phone, one world. Four players and more worlds come later.
 
@@ -17,7 +17,7 @@ npm start
 2. If Windows asks about the firewall, choose **Allow**.
 3. Put the phone on the same Wi-Fi and scan the code.
 4. Chrome warns about the home-made certificate. Tap **Advanced**, then **Proceed**. Tilt only works over https.
-5. Hold the phone sideways and tap **Take the wheel**.
+5. Hold the phone sideways and tap **Take the wheel**. Pick your laps, then press **Start**.
 
 College and guest Wi-Fi often stop devices from seeing each other. If the page never opens, connect the laptop to the phone's hotspot and restart.
 
@@ -28,19 +28,24 @@ College and guest Wi-Fi often stop devices from seeing each other. If the page n
 | Steer | Tilt | A / D or arrows |
 | Gas | Right thumb | W |
 | Brake, then reverse | Left thumb | S |
-| Drift (refills nitro) | Gas and brake while turning | Space |
+| Drift | Gas and brake while turning | W, Space and turn |
 | Nitro | Shake | Shift |
-| Reset | Reset car | R |
+| Back to the road | Reset car | R |
+| Start | Gas | Enter or W |
 
-M turns sound off, H hides the numbers.
+M turns sound off, H hides the numbers, Esc quits the race.
+
+**Drifting:** turn, then tap the brake while holding the gas. Steer into the corner to tighten the slide and out to widen it. Straighten up to end it. The longer you hold it, the bigger the boost and the more nitro you get. Keep the brake held and flick the wheel the other way to swing straight into the next corner.
 
 ## Where things are
 
 - `kit/`: the phone controller. It knows nothing about cars, so other games can use it.
 - `/test` page: up to four phones as dots, with their delay. Shows whether a problem is the phone or the game.
 - `src/car.js`: how the car drives. All the numbers to tune are in `TUNE`.
-- `src/world/`: the desk. All models, shaders and sounds are made in code.
-- `npm run dev` for working on it, `npm test` for the tests.
+- `src/suspension.js`: the four springs.
+- `src/track.js`: the shape of the road. `src/race.js`: laps and times.
+- `src/world/`: the desk. `layout.js` says where solid things stand. All models, shaders and sounds are made in code.
+- `npm run dev` for working on it, `npm test` for the tests, which include a computer driver racing full laps.
 - `node test/fake-phone.mjs https://<laptop address>:8443` drives the game without a phone.
 
 Settings: `PORT`, `PHONE_PORT`, `PUBLIC_IP`.

@@ -1,6 +1,7 @@
 // A wind-up toy car. The brass key on its back spins with speed, and faster on nitro.
 import * as THREE from 'three/webgpu';
 import { color, float, mix, smoothstep, time, uniform, uv, vec3, sin, positionLocal } from 'three/tsl';
+import { Suspension } from './suspension.js';
 import { bake, box, cyl, lathe, mesh, paint, wire } from './world/shapes.js';
 
 function taper(g, topW, topD, shiftBack = 0) {
@@ -104,6 +105,17 @@ export function buildCar(tint = '#1F6FEB', number = 1) {
   }
   root.add(body);
 
+  // Coil springs on arms, out where everyone can see them work.
+  const coil = wire(Array.from({ length: 61 }, (_, i) => { const t = i / 60 * Math.PI * 9; return [Math.cos(t) * 0.15, i / 60, Math.sin(t) * 0.15]; }), 0.042, 90, 6);
+  const LOW = 0.38, HIGH = 1.12, coils = [];
+  for (const [x, z] of [[0.92, 2.24], [-0.92, 2.24], [0.92, -2.24], [-0.92, -2.24]]) { // same order as the suspension
+    const spring = mesh(coil, paint('#FF6B4A', { rough: 0.35 }), x, LOW, z), back = Math.sign(z);
+    root.add(spring, mesh(cyl(0.06, 0.06, 0.8, 10), brass, x, LOW + 0.36, z), mesh(box(0.13, 0.11, 1, 0.04), dark, x, LOW - 0.03, z - back * 0.45));
+    body.add(mesh(cyl(0.2, 0.2, 0.07, 16), brass, x, HIGH, z), mesh(box(0.16, 0.12, 0.42, 0.04), shell, x * 0.95, HIGH - 0.02, z - back * 0.2));
+    coils.push(spring);
+  }
+  for (const z of [-1.35, 1.35]) { const axle = mesh(cyl(0.09, 0.09, 1.9, 10), dark, 0, 0.56, z); axle.rotation.z = Math.PI / 2; root.add(axle); }
+
   const wheels = [];
   const tyre = wheel();
   for (const [x, z] of [[-0.98, 1.35], [0.98, 1.35], [-0.98, -1.35], [0.98, -1.35]]) {
@@ -112,31 +124,31 @@ export function buildCar(tint = '#1F6FEB', number = 1) {
     wheels.push({ hub, roll, front: z > 0 });
   }
 
-  const spring = { roll: 0, vRoll: 0, pitch: 0, vPitch: 0, hop: 0, vHop: 0, lastSpeed: 0, bend: 0, vBend: 0, y: null };
+  const LIFT = 0.2; // the body rides high so the springs have room to move
+  const springs = new Suspension(), sway = { x: 0, vx: 0, z: 0, vz: 0 };
+  let shownY = null;
   return {
-    root, wheels,
-    bump(power) { spring.vHop -= power * 5; },
+    root, springs,
     update(car, input, dt) {
       // Tiny edges, like keys, are smoothed for the eye while the physics stays exact.
-      spring.y = spring.y === null || Math.abs(car.y - spring.y) > 2 || !car.grounded ? car.y : spring.y + (car.y - spring.y) * (1 - Math.exp(-28 * dt));
-      root.position.set(car.x, spring.y, car.z);
+      shownY = shownY === null || Math.abs(car.y - shownY) > 2 || !car.grounded ? car.y : shownY + (car.y - shownY) * (1 - Math.exp(-28 * dt));
+      root.position.set(car.x, shownY, car.z);
       root.rotation.set(car.pitch, car.heading, car.roll, 'YXZ');
-      const accel = dt > 0 ? (car.speed - spring.lastSpeed) / dt : 0;
-      spring.lastSpeed = car.speed;
-      const pull = (name, target, k, c) => { const v = 'v' + name[0].toUpperCase() + name.slice(1); spring[v] += ((target - spring[name]) * k - spring[v] * c) * dt; spring[name] += spring[v] * dt; };
-      const grip = Math.min(1, Math.abs(car.speed) / 20);
-      // The body leans the moment steering changes, before the car itself has turned.
-      pull('roll', (-car.steer * 0.16 * grip + car.side * 0.004) * (car.grounded ? 1 : 0.3), 190, 16);
-      pull('pitch', Math.max(-0.11, Math.min(0.11, -accel * 0.0016)), 170, 15);
-      pull('hop', 0, 260, 13);
-      pull('bend', Math.max(-0.7, Math.min(0.7, -accel * 0.006)), 120, 5);
-      body.rotation.set(spring.pitch, 0, -spring.roll);
-      body.position.y = Math.max(-0.16, spring.hop);
-      aerial.rotation.set(spring.bend, 0, spring.roll * 1.6);
+      springs.step(car.lateral, car.forward, car.grounded, dt);
+      body.position.y = LIFT - springs.drop;
+      body.rotation.set(springs.pitch, 0, -springs.roll);
+      coils.forEach((coil, i) => { coil.scale.y = Math.max(0.3, HIGH + LIFT - springs.press[i] - LOW); });
+      const h = Math.min(dt, 0.03);
+      for (const [k, push] of [['x', -car.forward * 0.007], ['z', car.lateral * 0.007]]) {
+        sway['v' + k] += ((Math.max(-0.7, Math.min(0.7, push)) - sway[k]) * 120 - sway['v' + k] * 4) * h;
+        sway[k] += sway['v' + k] * h;
+      }
+      aerial.rotation.set(sway.x, 0, sway.z);
       for (const w of wheels) {
         w.roll.rotation.x += (car.speed / 0.56) * dt;
-        if (w.front) w.hub.rotation.y = -car.steer * 0.55;
-        w.hub.position.y = car.grounded ? 0.56 : 0.44;
+        // In a slide the front wheels keep pointing where the car is going: opposite lock.
+        if (w.front) w.hub.rotation.y = Math.max(-0.75, Math.min(0.75, car.sliding ? car.slip - car.steer * 0.25 : -car.steer * 0.55));
+        w.hub.position.y += ((car.grounded ? 0.56 : 0.42) - w.hub.position.y) * (1 - Math.exp(-20 * dt));
       }
       key.rotation.z += (1.2 + Math.abs(car.speed) * 0.22 + (car.boost > 0 ? 22 : 0)) * dt;
       tail.emissiveIntensity = input.brake ? 7 : 0.8;

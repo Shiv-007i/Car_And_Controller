@@ -1,6 +1,7 @@
 // A giant keyboard to drive over. Keys sink and light up under the wheels.
 import * as THREE from 'three/webgpu';
 import { attribute, color, texture, uv } from 'three/tsl';
+import { KEYS as KEYBOARD } from './layout.js';
 import { box, mesh, paint } from './shapes.js';
 
 const PITCH = 9;
@@ -9,10 +10,9 @@ const ROWS = [
   'caps a s d f g h j k l ; \' enter'.split(' '), 'shift z x c v b n m , . / shift'.split(' '), 'ctrl alt space alt ctrl'.split(' '),
 ];
 const WIDE = [{}, {}, { enter: 2 }, { 0: 2, 11: 2 }, { 0: 2, 1: 1.5, 2: 7, 3: 1.5, 4: 2 }];
-export const KEYBOARD = { w: 14 * PITCH + 5, d: 5 * PITCH + 5, base: 0.8, top: 1.25 };
 
 export class Keyboard extends THREE.Group {
-  constructor(x, z) {
+  constructor(x, z, track) {
     super();
     this.position.set(x, 0, z);
     this.add(mesh(box(KEYBOARD.w, 0.8, KEYBOARD.d, 0.35), paint('#2B3550', { rough: 0.5 }), 0, 0.4, 0));
@@ -34,13 +34,17 @@ export class Keyboard extends THREE.Group {
       g.computeVertexNormals();
       const glow = new THREE.InstancedBufferAttribute(new Float32Array(keys.length), 1).setUsage(THREE.DynamicDrawUsage);
       g.setAttribute('glow', glow);
-      const special = keys.some((k) => k.label.length > 1);
-      const m = new THREE.MeshStandardNodeMaterial({ color: special ? '#7C86B8' : '#EFE6D8', roughness: 0.55 });
-      m.emissiveNode = color('#FF8A3D').mul(attribute('glow', 'float')).mul(2.4);
+      const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.55 });
+      m.emissiveNode = color('#FF8A3D').mul(attribute('glow', 'float')).mul(0.9);
       const caps = new THREE.InstancedMesh(g, m, keys.length);
       caps.castShadow = caps.receiveShadow = true;
       caps.frustumCulled = false;
-      keys.forEach((k, i) => Object.assign(k, { caps, i, glowBuffer: glow }));
+      keys.forEach((k, i) => {
+        Object.assign(k, { caps, i, glowBuffer: glow });
+        // Amber keys mark the way across.
+        const way = track.at.some((p) => Math.abs(p.x - x - k.x) < w / 2 + 3 && Math.abs(p.z - z - k.z) < PITCH / 2 + 3);
+        caps.setColorAt(i, new THREE.Color(way ? '#FFAE4A' : k.label.length > 1 ? '#7C86B8' : '#EFE6D8'));
+      });
       this.add(caps);
     }
     this.#legends(n);
@@ -86,7 +90,7 @@ export class Keyboard extends THREE.Group {
     const over = car.grounded && Math.abs(x) < KEYBOARD.w / 2 + 3 && Math.abs(z) < KEYBOARD.d / 2 + 3;
     this.keys.forEach((k, i) => {
       const pressed = over && Math.abs(x - k.x) < k.w / 2 + 0.9 && Math.abs(z - k.z) < PITCH / 2 + 0.9;
-      if (pressed && k.down < 0.3 && !k.held) onKey(k, i);
+      if (pressed && k.down < 0.3 && !k.held) onKey(k, i, x - k.x);
       k.held = pressed;
       const down = k.down + ((pressed ? 1 : 0) - k.down) * (1 - Math.exp(-(pressed ? 40 : 12) * dt));
       const glow = pressed ? 1 : k.glow * Math.exp(-1.6 * dt);

@@ -29,13 +29,13 @@ export class Sound {
   }
   toggle() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : 0.5; return this.muted; }
 
-  update(car, gas) {
+  update(car, gas, silent) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, set = (p, v, k = 0.05) => p.setTargetAtTime(v, t, k), s = Math.abs(car.speed);
     const hz = 58 + s * 4.6 + (gas ? 16 : 0) + (car.boost > 0 ? 70 : 0) + (car.grounded ? 0 : 40);
     for (const [o, k] of this.motor.osc) set(o.frequency, hz * k);
     set(this.motor.tone.frequency, 420 + s * 32 + (gas ? 500 : 0));
-    set(this.motor.gain.gain, 0.045 + Math.min(1, s / 46) * 0.06 + (gas ? 0.03 : 0));
+    set(this.motor.gain.gain, silent ? 0 : 0.045 + Math.min(1, s / 46) * 0.06 + (gas ? 0.03 : 0));
     set(this.tyres.g.gain, car.grounded ? Math.min(0.16, Math.max(0, Math.abs(car.side) - 5) * 0.008) : 0);
     set(this.tyres.f.frequency, 1300 + Math.abs(car.side) * 22);
     set(this.wind.g.gain, Math.min(0.2, (s / 70) ** 2 * 0.2 + (car.boost > 0 ? 0.12 : 0)));
@@ -64,6 +64,10 @@ export class Sound {
     else if (name === 'land') { this.#blip('sine', 130, 50, 0.2, 0.45 * power + 0.1); this.#puff(500, 160, 0.14, 0.25); }
     else if (name === 'nitro') { this.#puff(400, 3800, 0.75, 0.55); this.#blip('sawtooth', 110, 700, 0.6, 0.12); }
     else if (name === 'driftBoost') { this.#puff(900, 2800, 0.3, 0.3 * power); this.#blip('triangle', 440, 990, 0.2, 0.14); }
+    else if (name === 'light') this.#blip('triangle', 392, 392, 0.28, 0.28);
+    else if (name === 'go') { this.#blip('triangle', 784, 784, 0.6, 0.3); this.#blip('square', 392, 392, 0.4, 0.06); }
+    else if (name === 'lap') [659, 988].forEach((hz, i) => setTimeout(() => this.#blip('triangle', hz, hz, 0.3, 0.2), i * 110));
+    else if (name === 'finish') [523, 659, 784, 1047].forEach((hz, i) => setTimeout(() => this.#blip('triangle', hz, hz, 0.5, 0.2), i * 130));
     else if (name === 'join') [523, 659, 784].forEach((hz, i) => setTimeout(() => this.#blip('triangle', hz, hz, 0.3, 0.16), i * 90));
   }
 }

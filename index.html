@@ -7,27 +7,44 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231F6FEB'/><path d='M8 22 14 8h5l-6 14zM17 22 23 8h4l-6 14z' fill='%23FFF1D6'/></svg>">
   <link rel="stylesheet" href="/src/game.css">
 </head>
-<body class="waiting">
-  <canvas id="view" aria-label="A toy car on a giant desk"></canvas>
-  <main id="lobby">
+<body data-phase="menu">
+  <canvas id="view" aria-label="A toy car racing on a giant desk"></canvas>
+  <main id="front">
     <h1>Tilt<i>//</i>Race</h1>
     <p class="pitch">Your phone is the steering wheel.</p>
+    <div class="go">
+      <div class="laps" role="group" aria-label="Number of laps">
+        <button id="fewer" type="button" aria-label="Fewer laps">−</button>
+        <output id="laps">3 laps</output>
+        <button id="more" type="button" aria-label="More laps">+</button>
+      </div>
+      <button id="start" type="button" disabled>Start race</button>
+    </div>
+    <p id="record"></p>
     <section class="ticket" aria-label="Join with your phone">
       <div id="qr"></div>
       <div class="how">
-        <ol><li>Same Wi-Fi as this laptop</li><li>Scan with an Android phone</li><li>Chrome will warn you: tap <b>Advanced</b>, then <b>Proceed</b></li></ol>
+        <p id="joined" hidden><b>Phone connected.</b> Press Gas on the phone to start.</p>
+        <ol id="steps"><li>Same Wi-Fi as this laptop</li><li>Scan with an Android phone</li><li>Chrome will warn you: tap <b>Advanced</b>, then <b>Proceed</b></li></ol>
         <p id="link"></p>
         <button id="other" type="button" hidden>Try another address</button>
       </div>
     </section>
-    <p class="keys">No phone? Press <kbd>W</kbd> to drive with the keyboard.</p>
     <details><summary>Phone page won't open?</summary><p>If Windows asked about the firewall, choose Allow. College and guest Wi-Fi often stop devices from seeing each other. If so, turn on the phone's hotspot, connect this laptop to it and reload this page.</p></details>
   </main>
+  <section id="results" aria-live="polite">
+    <h2 id="total"></h2>
+    <ol id="times"></ol>
+    <div class="go"><button id="again" type="button">Race again</button><button id="menu" type="button">Change laps</button></div>
+  </section>
   <div id="hud" aria-hidden="true">
+    <div class="lapbox"><b id="lap"></b><span id="clock">0:00.00</span><small id="last"></small></div>
+    <div id="lights"><i></i><i></i><i></i></div>
+    <div id="slide"><b></b><i></i></div>
     <div class="dash"><div class="speed"><b id="speed">0</b><span>cm/s</span></div><div id="cells"><i></i><i></i><i></i></div></div>
     <p id="toast"></p>
     <dl id="debug"></dl>
-    <p class="help"><kbd>WASD</kbd> drive <kbd>Space</kbd> drift <kbd>Shift</kbd> nitro <kbd>R</kbd> reset <kbd>M</kbd> sound <kbd>H</kbd> hide this</p>
+    <p class="help"><kbd>WASD</kbd> drive <kbd>Space</kbd> drift <kbd>Shift</kbd> nitro <kbd>R</kbd> back to road <kbd>Esc</kbd> quit <kbd>M</kbd> sound <kbd>H</kbd> hide this</p>
   </div>
   <p id="status" role="status">Setting the desk…</p>
   <script type="module" src="/src/main.js"></script>

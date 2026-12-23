@@ -1,5 +1,5 @@
 // The game's side of the phone kit. Games only hear: joined, left, and the current input of a seat.
-export const BUTTON = { A: 1, B: 2, C: 4 }; // right thumb, left thumb, small button
+export const BUTTON = { A: 1, B: 2, C: 4, D: 8, E: 16 }; // right thumb, left thumb, then small ones
 
 const SILENT_MS = 250; // no news for this long means let go of everything
 

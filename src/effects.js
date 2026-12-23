@@ -67,7 +67,7 @@ export class Skids {
     if (d < 0.5) return;
     if (d < 4 && Math.abs(y - a.y) < 0.6) {
       const i = this.next++ % MARKS;
-      this.mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3((x + a.x) / 2, Math.max(y, a.y) + 0.05, (z + a.z) / 2), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dx, dz)), new THREE.Vector3(1, 1, d + 0.02)));
+      this.mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3((x + a.x) / 2, Math.max(y, a.y) + 0.1, (z + a.z) / 2), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dx, dz)), new THREE.Vector3(1, 1, d + 0.02)));
       this.born.array[i] = this.now.value;
       this.mesh.instanceMatrix.needsUpdate = this.born.needsUpdate = true;
     }

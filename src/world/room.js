@@ -1,9 +1,9 @@
 // The room around the desk: window, sunset, walls, light. All surfaces are shaders written here.
 import * as THREE from 'three/webgpu';
 import { Fn, abs, color, cos, float, floor, fract, hash, instanceIndex, length, max, min, mix, mx_fractal_noise_float, mx_noise_float, positionLocal, positionWorld, pow, sin, smoothstep, step, time, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { DESK } from './layout.js';
 import { bake, box, cyl, mesh, paint } from './shapes.js';
 
-export const DESK = { hw: 170, hd: 100 };
 export const SUN = new THREE.Vector3(-120, 82, -200).normalize();
 
 function deskWood() {
@@ -206,5 +206,4 @@ export function buildRoom(scene, renderer) {
   glow('#FFB877', 7, 9, 4, -1, 3, -6); glow('#FFE0B0', 3, 1.2, 7, 4, 2, -5); glow('#8E86D8', 1.6, 12, 12, 0, 9, 2); glow('#B5673C', 0.9, 14, 14, 0, -5, 0);
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, 0.03).texture;
   scene.environmentIntensity = 0.55;
-  return { sun };
 }

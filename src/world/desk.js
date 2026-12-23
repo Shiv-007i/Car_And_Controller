@@ -1,31 +1,25 @@
 // Where everything stands on the desk, and what the car can do with it.
 import * as THREE from 'three/webgpu';
-import { Fn, abs, color, float, floor, fract, max, mix, positionLocal, smoothstep, step, uv, vec2 } from 'three/tsl';
+import { abs, color, float, fract, max, mix, positionLocal, smoothstep, step } from 'three/tsl';
 import * as F from './furniture.js';
 import * as S from './stationery.js';
 import { Dominoes, Loose } from './loose.js';
-import { KEYBOARD, Keyboard } from './keyboard.js';
-import { DESK, buildRoom, steam } from './room.js';
-import { Solids } from './solids.js';
-import { bake, box, cyl, mesh, paint, slab, wire } from './shapes.js';
+import { Keyboard } from './keyboard.js';
+import * as L from './layout.js';
+import { buildRoad, startGate } from './road.js';
+import { buildRoom, steam } from './room.js';
+import { bake, box, cyl, mesh, paint } from './shapes.js';
 
-export const SPAWN = { x: 0, z: 74, heading: Math.PI };
-
-function notebook() {
+function notebook(w, d) {
   const g = new THREE.Group();
   const page = new THREE.MeshStandardNodeMaterial({ roughness: 0.92 });
   const p = positionLocal.xz, line = (v) => smoothstep(0.1, 0.03, abs(fract(v.div(4)).sub(0.5)).mul(4));
-  let c = mix(color('#FBF1DC'), color('#A9B7D6'), max(line(p.x), line(p.y)).mul(0.6));
-  // A start line drawn in felt tip.
-  const q = floor(vec2(p.x, p.y.sub(2)).div(2));
-  const check = fract(q.x.add(q.y).mul(0.5)).mul(2);
-  const band = step(abs(p.y.sub(4)), float(2)).mul(step(abs(p.x), float(16)));
-  c = mix(c, mix(color('#FBF1DC'), color('#263A40'), check), band);
+  const c = mix(color('#FBF1DC'), color('#A9B7D6'), max(line(p.x), line(p.y)).mul(0.6));
   page.colorNode = c;
-  g.add(mesh(box(92, 0.3, 58, 0.14), paint('#C85B48', { rough: 0.7 }), 0, 0.15, 0));
-  const sheet = mesh(new THREE.BoxGeometry(89, 0.3, 55), page, 0, 0.42, 0);
+  g.add(mesh(box(w, 0.3, d, 0.14), paint('#C85B48', { rough: 0.7 }), 0, 0.15, 0));
+  const sheet = mesh(new THREE.BoxGeometry(w - 3, 0.3, d - 3), page, 0, 0.42, 0);
   const rings = new THREE.Group();
-  for (let x = -42; x <= 42; x += 4) rings.add(mesh(new THREE.TorusGeometry(1, 0.16, 6, 14), paint('#C9973F', { rough: 0.35, metal: 0.9 }), x, 0.5, 28)).children.at(-1).rotation.y = Math.PI / 2;
+  for (let x = 4 - w / 2; x < w / 2 - 3; x += 4) rings.add(mesh(new THREE.TorusGeometry(1, 0.16, 6, 14), paint('#C9973F', { rough: 0.35, metal: 0.9 }), x, 0.5, d / 2 - 1)).children.at(-1).rotation.y = Math.PI / 2;
   const out = new THREE.Group();
   out.add(bake(g), sheet, bake(rings));
   return out;
@@ -57,82 +51,46 @@ function rampBook(w, d, h, tint) {
   return bake(g);
 }
 
-export function buildDesk(scene, renderer) {
-  const solids = new Solids(DESK.hw, DESK.hd);
-  const room = buildRoom(scene, renderer);
+export function buildDesk(scene, renderer, track) {
+  const solids = L.buildSolids();
+  buildRoom(scene, renderer);
   const put = (model, x, z, turn = 0, y = 0) => { model.position.set(x, y, z); model.rotation.y = turn; scene.add(model); return model; };
   const still = (model, ...at) => put(bake(model), ...at);
+  const { KEYS, RAMP, BOOK, DOWN, RULER, NOTE, MUG, GATE, LAMP, PLANT, CUP, CUBE, NOTES, TAPE } = L;
 
-  // Start: an open notebook in the middle of the front edge.
-  put(notebook(), 0, 66);
-  solids.box(0, 66, 92, 58, 0.55);
-
-  // Right side: headphones to pass under, then the big book jump.
-  still(F.headphones(), 66, 62, 0.12);
-  for (const s of [-1, 1]) solids.post(66 + s * Math.sin(0.12) * 19, 62 + s * Math.cos(0.12) * 19, 8.5, 18);
-  put(rampBook(28, 34, 8, '#C85B48'), 124, 34, Math.PI);
-  solids.box(124, 34, 28, 34, 0, { rot: Math.PI, h2: 8 });
-  still(F.bookClosed('#7759A8', 36, 5, 50), 124, -24, 0);
-  solids.box(124, -24, 36, 50, 5);
-  put(rampBook(28, 17, 5, '#E69B3A'), 124, -57.4, 0);
-  solids.box(124, -57.4, 28, 17, 0, { h2: 5 });
-  still(F.lamp(), 157, -26, 0);
-  solids.post(157, -26, 12.2, 90);
-
-  // Back: a ruler straight that runs into the keyboard.
-  put(ruler(186), 62, -82);
-  solids.box(62, -82, 186, 16, 0.5);
-  const keyboard = new Keyboard(-99, -64);
+  scene.add(buildRoad(track, solids), startGate());
+  still(F.headphones(), GATE.x, GATE.z);
+  put(rampBook(RAMP.w, RAMP.d, RAMP.h, '#C85B48'), RAMP.x, RAMP.z, Math.PI);
+  still(F.bookClosed('#7759A8', BOOK.w, BOOK.h, BOOK.d), BOOK.x, BOOK.z);
+  put(rampBook(DOWN.w, DOWN.d, DOWN.h, '#E69B3A'), DOWN.x, DOWN.z);
+  put(ruler(RULER.w), RULER.x, RULER.z);
+  put(notebook(NOTE.w, NOTE.d), NOTE.x, NOTE.z);
+  const keyboard = new Keyboard(KEYS.x, KEYS.z, track);
   scene.add(keyboard);
-  solids.box(-99, -64, KEYBOARD.w, KEYBOARD.d, KEYBOARD.base);
-  solids.box(-99, -64, KEYBOARD.w - 5, KEYBOARD.d - 5, KEYBOARD.top);
 
-  // Left: cotton reels for a slalom.
-  const thread = ['#C85B48', '#F6C66D', '#3E7C82', '#7759A8', '#E69B3A', '#7FA07A'];
-  thread.forEach((c, i) => {
-    const x = -128 + (i % 2 ? 5 : -5), z = -20 + i * 17;
-    still(S.spool(c), x, z, i); solids.post(x, z, 3, 6);
-  });
+  put(mesh(cyl(20, 20.4, 0.5, 48), paint('#7FA07A', { rough: 0.95 })), MUG.x, MUG.z, 0, 0.25);
+  still(F.mug(), MUG.x, MUG.z, MUG.turn, 0.5);
+  scene.add(steam(MUG.x, 21, MUG.z));
 
-  // Middle left: the mug, for drifting round and round.
-  const mugAt = [-64, 26];
-  put(mesh(cyl(20, 20.4, 0.5, 48), paint('#7FA07A', { rough: 0.95 }), 0, 0.25, 0), ...mugAt, 0, 0.25);
-  solids.post(...mugAt, 20, 0.5);
-  still(F.mug(), ...mugAt, -0.7, 0.5);
-  solids.post(...mugAt, 13, 24);
-  solids.box(mugAt[0] + Math.cos(0.7) * 17, mugAt[1] + Math.sin(0.7) * 17, 12, 4, 20, { rot: -0.7 });
-  scene.add(steam(mugAt[0], 21, mugAt[1]));
-  const runs = [];
-  for (let i = 0; i < 30; i++) { const a = -2.5 + i * 0.075; runs.push([mugAt[0] + Math.cos(a) * 41, mugAt[1] + Math.sin(a) * 41, -a]); }
-  const dominoes = new Dominoes(scene, S.domino('#F7E7C6'), runs);
-
-  // Middle right: pencils laid out as a tight S.
-  [['#E69B3A', 64, -56, 74, 0.02], ['#3E7C82', 50, -38, 62, -0.03], ['#C85B48', 68, -20, 62, 0.03]].forEach(([c, x, z, len, turn]) => {
-    still(S.pencil(c, len), x, z, turn); solids.box(x, z, len, 3.6, 3.6, { rot: turn });
-  });
-
-  // Edges and corners: tall things stay out of the way of the view.
-  still(F.plant(), -152, 82, 0.4); solids.post(-152, 82, 12.4, 70);
-  still(F.pencilCup(), 156, 84, 0.3); solids.post(156, 84, 9, 40);
-  still(F.puzzleCube(), 86, 12, 0.5); solids.box(86, 12, 15, 15, 15, { rot: 0.5 });
-  still(S.stickyNotes(), 98, 86, 0.2); solids.box(98, 86, 18, 18, 2.4, { rot: 0.2 });
-  still(S.tapeRoll(), -92, 74, 0.35); // drive straight through it
-  for (const s of [-1, 1]) solids.box(-92 + s * Math.cos(0.35) * 11, 74 - s * Math.sin(0.35) * 11, 3.4, 14, 18, { rot: 0.35 });
-  [['#C85B48', -34, 97.2, 0.02], ['#F6C66D', -62, 97, -0.03], ['#7FA07A', 60, 97.2, 0.03]].forEach(([c, x, z, turn]) => { still(S.crayon(c), x, z, turn); solids.box(x, z, 26, 4, 4, { rot: turn }); });
+  const thread = ['#C85B48', '#F6C66D', '#3E7C82', '#7759A8', '#E69B3A', '#7FA07A', '#C85B48'];
+  L.SPOOLS.forEach(([x, z], i) => still(S.spool(thread[i]), x, z, i));
+  for (const [c, x, z, len, turn] of L.PENCILS) still(S.pencil(c, len), x, z, turn);
+  for (const [c, x, z, turn] of L.CRAYONS) still(S.crayon(c), x, z, turn);
+  still(F.lamp(), LAMP.x, LAMP.z); still(F.plant(), PLANT.x, PLANT.z, 0.4); still(F.pencilCup(), CUP.x, CUP.z, 0.3);
+  still(F.puzzleCube(), CUBE.x, CUBE.z, CUBE.turn); still(S.stickyNotes(), NOTES.x, NOTES.z, NOTES.turn); still(S.tapeRoll(), TAPE.x, TAPE.z, TAPE.turn);
+  const dominoes = new Dominoes(scene, S.domino('#F7E7C6'), L.DOMINOES);
 
   // The window sill, out of reach.
   still(F.globe(), -36, -119, 0.5, 12); still(F.cactus(), 40, -119, 0, 12); still(F.cactus(), 56, -121, 2, 12);
   [[-100, 0], [92, 1], [122, 2]].forEach(([x, seed]) => still(F.polaroid(seed), x, -120, seed * 0.15 - 0.1, 12));
 
   const loose = new Loose(scene, solids);
-  loose.add(S.pushpin('#C85B48'), [[-8, 14], [-8, 4], [8, 14], [8, 4], [36, 66, 1], [36, 50, 2]], 1.3, 1.2, 0.8);
-  loose.add(S.pushpin('#F6C66D'), [[20, -52], [104, -66], [104, -48], [-20, -34], [-108, 4], [-108, 40]], 1.3, 1.2, 0.8);
-  loose.add(S.sugarCube(), [[-34, 6, 0.3], [-31, 8, 1], [-33, 10, 0.7], [-30, 5, 0.2], [-36, 9, 1.3], [22, 26, 0.5], [25, 25, 1.1], [23, 29, 0.1]], 1.4, 1.3, 0.7);
-  loose.add(S.die('#C85B48'), [[-12, -20, 0.4], [44, 24, 0.9]], 1.9, 1.7);
-  loose.add(S.die('#F7E7C6'), [[-6, -23, 1.2], [-100, 52, 0.4]], 1.9, 1.7);
-  loose.add(S.eraser(), [[0, -54, 0.4], [92, 40, 1.4], [-44, 70, 0.7]], 2.6, 1.5, 1.5);
-  loose.add(S.paperclip('#7759A8'), [[14, -6, 0.6], [-86, -14, 2], [40, 4, 1.2]], 2, 0.25, 0.4);
-  loose.add(S.paperclip('#C9973F'), [[-20, 34, 1.6], [84, -2, 2.6]], 2, 0.25, 0.4);
+  const at = L.LOOSE;
+  loose.add(S.pushpin('#C85B48'), at.pinRed, 1.3, 1.2, 0.8); loose.add(S.pushpin('#F6C66D'), at.pinGold, 1.3, 1.2, 0.8);
+  loose.add(S.sugarCube(), at.sugar, 1.4, 1.3, 0.7);
+  loose.add(S.die('#C85B48'), at.dieRed, 1.9, 1.7); loose.add(S.die('#F7E7C6'), at.dieCream, 1.9, 1.7);
+  loose.add(S.eraser(), at.eraser, 2.6, 1.5, 1.5);
+  loose.add(S.paperclip('#7759A8'), at.clipViolet, 2, 0.25, 0.4); loose.add(S.paperclip('#C9973F'), at.clipBrass, 2, 0.25, 0.4);
 
   // A paper plane that never lands.
   const plane = new THREE.Group();
@@ -144,14 +102,14 @@ export function buildDesk(scene, renderer) {
   scene.add(plane);
 
   return {
-    solids, sun: room.sun,
-    update(car, dt, now, hear) {
-      keyboard.update(car, dt, (k, i) => hear('key', 0.5, i));
+    solids,
+    update(car, dt, now, hear, bump) {
+      keyboard.update(car, dt, (k, i) => { hear('key', 0.5, i); bump(); });
       dominoes.update(car, dt, () => hear('click', 0.6));
       loose.update(car, dt, (it, power) => hear('knock', power));
-      const a = now * 0.22, at = (t) => new THREE.Vector3(Math.cos(t) * 105, 44 + Math.sin(t * 2.3) * 8, Math.sin(t) * 62 - 5);
-      plane.position.copy(at(a));
-      plane.lookAt(at(a + 0.05));
+      const a = now * 0.22, path = (t) => new THREE.Vector3(Math.cos(t) * 105, 44 + Math.sin(t * 2.3) * 8, Math.sin(t) * 62 - 5);
+      plane.position.copy(path(a));
+      plane.lookAt(path(a + 0.05));
       plane.rotateZ(0.42);
     },
   };

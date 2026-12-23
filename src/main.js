@@ -6,11 +6,14 @@ import { ChaseCamera } from './chase-camera.js';
 import { Particles, Skids, buildLens } from './effects.js';
 import { KeyboardInput } from './keyboard-input.js';
 import { Sound } from './sound.js';
-import { SPAWN, buildDesk } from './world/desk.js';
+import { Race, clockText } from './race.js';
+import { deskTrack } from './track.js';
+import { buildDesk } from './world/desk.js';
 
 const $ = (id) => document.getElementById(id);
 const STEP = 1 / 120;
 const SEAT = 0;
+const RECORD = 'tilt-race-best-lap';
 
 async function start() {
   await Promise.all([document.fonts.load('600 40px "Barlow Condensed"'), document.fonts.load('700 italic 40px "Barlow Condensed"')]);
@@ -22,8 +25,8 @@ async function start() {
   renderer.toneMappingExposure = 0.82;
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(56, 1, 0.5, 1200);
-  const desk = buildDesk(scene, renderer);
-  const car = new Car(SPAWN), model = buildCar('#1F6FEB', 1);
+  const track = deskTrack(), race = new Race(track), desk = buildDesk(scene, renderer, track);
+  const car = new Car(race.spot()), model = buildCar('#1F6FEB', 1);
   scene.add(model.root);
   const particles = new Particles(scene), skids = new Skids(scene), chase = new ChaseCamera(camera, desk.solids);
   const lens = buildLens(renderer, scene, camera);
@@ -39,35 +42,67 @@ async function start() {
   addEventListener('resize', fit);
   fit();
 
-  let waiting = true, phoneLost = false, toastTimer;
+  let phoneLost = false, toastTimer, record = Infinity, before = Infinity;
+  try { record = Number(localStorage.getItem(RECORD)) || Infinity; } catch { /* private window: nothing is remembered */ }
   const toast = (text) => { const t = $('toast'); t.textContent = text; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1300); };
-  const go = () => { if (!waiting) return; waiting = false; document.body.classList.remove('waiting'); car.reset(); };
 
-  const nitro = () => { if (!waiting && !car.fireNitro() && car.boost <= 0.3) toast('Drift to refill nitro'); };
+  function show() {
+    document.body.dataset.phase = race.phase === 'lights' ? 'racing' : race.phase;
+    $('laps').textContent = `${race.laps} ${race.laps === 1 ? 'lap' : 'laps'}`;
+    $('record').textContent = record < Infinity ? `Best lap ${clockText(record)}` : 'No best lap yet. Set the first one.';
+  }
+  const place = () => { car.reset(race.spot()); skids.lift(); chase.angle = null; };
+  function startRace() {
+    before = record;
+    race.start(); car.nitro = NITRO_CELLS; place(); show();
+    $('lights').className = 'on';
+    for (const l of $('lights').children) l.className = '';
+    document.activeElement?.blur();
+  }
+  const quit = () => { race.toMenu(); place(); show(); $('lights').className = ''; };
+  const changeLaps = (by) => { race.setLaps(race.laps + by); show(); };
+  $('fewer').onclick = () => changeLaps(-1);
+  $('more').onclick = () => changeLaps(1);
+  $('start').onclick = $('again').onclick = startRace;
+  $('menu').onclick = quit;
+
+  const nitro = () => { if (race.phase === 'racing' && !car.fireNitro() && car.boost <= 0.3) toast('Drift to refill nitro'); };
   keys.onPress = (code, action) => {
     sound.unlock();
+    const resting = race.phase === 'menu' || (race.phase === 'done' && doneFor > 1);
     if (code === 'KeyH') document.body.classList.toggle('quiet');
     else if (code === 'KeyM') toast(sound.toggle() ? 'Sound off' : 'Sound on');
-    else if (code === 'KeyR' && !waiting) car.reset();
+    else if (code === 'Escape' && race.phase !== 'menu') quit();
+    else if (code === 'KeyR' && race.phase === 'racing') place();
     else if (code.startsWith('Shift')) nitro();
-    else if (action) { go(); phoneLost = false; }
+    else if (resting && (code === 'Enter' || action === 'gas')) startRace();
+    else if (race.phase === 'menu' && (action === 'left' || action === 'right')) changeLaps(action === 'left' ? -1 : 1);
+    else if (action) phoneLost = false;
   };
   addEventListener('pointerdown', () => sound.unlock());
-  phones.addEventListener('join', (e) => { phoneLost = false; go(); sound.play('join'); toast(e.detail.back ? 'Welcome back' : 'Phone connected'); phones.buzz(SEAT, [30, 40, 60]); });
-  phones.addEventListener('leave', () => { phoneLost = true; toast('Phone lost. Car stopping'); });
+  const joined = (on) => { $('joined').hidden = !on; $('steps').hidden = $('link').hidden = on; };
+  phones.addEventListener('join', (e) => { phoneLost = false; joined(true); sound.play('join'); toast(e.detail.back ? 'Welcome back' : 'Phone connected'); phones.buzz(SEAT, [30, 40, 60]); });
+  phones.addEventListener('leave', () => { phoneLost = race.phase === 'racing'; joined(false); toast('Phone lost. Car stopping'); });
   phones.addEventListener('shake', nitro);
   phones.addEventListener('replaced', () => { $('status').textContent = 'The game is open in another tab. Close that one, then reload this page.'; });
 
-  let resetHeld = false;
+  let held = 0;
   function readInput(dt) {
-    const k = keys.read(dt), p = phones.input(SEAT);
-    const on = (bit) => !!p && (p.buttons & bit) > 0;
-    if (on(BUTTON.C) && !resetHeld) car.reset();
-    resetHeld = on(BUTTON.C);
-    const input = { steer: k.steer || p?.x || 0, gas: k.gas || on(BUTTON.A), brake: k.brake || on(BUTTON.B), drift: k.drift };
-    // A car whose phone went quiet brakes to a stop instead of rolling off the desk.
-    if (!k.active && (phoneLost || (p && !p.live)) && car.speed > 2) input.brake = true;
-    return waiting ? { steer: Math.sin(clock * 1.3) * 0.5, gas: false, brake: false, drift: false } : input;
+    const k = keys.read(dt), p = phones.input(SEAT), now = p?.buttons ?? 0, pressed = now & ~held;
+    held = now;
+    if (race.phase === 'menu' || (race.phase === 'done' && doneFor > 1)) {
+      if (pressed & BUTTON.A) startRace();
+      if (pressed & BUTTON.D) changeLaps(-1);
+      if (pressed & BUTTON.E) changeLaps(1);
+    } else if (pressed & BUTTON.C && race.phase === 'racing') place();
+    const input = { steer: k.steer || p?.x || 0, gas: k.gas || (now & BUTTON.A) > 0, brake: k.brake || (now & BUTTON.B) > 0, drift: k.drift };
+    if (race.phase === 'racing') {
+      // A car whose phone went quiet brakes to a stop instead of rolling off the desk.
+      if (!k.active && (phoneLost || (p && !p.live)) && car.speed > 2) input.brake = true;
+      return input;
+    }
+    // On the grid the wheels turn but the pedals do nothing. After the finish the car rolls to a stop.
+    return { steer: input.steer, gas: false, brake: race.phase === 'done' && car.speed > 2, drift: false };
   }
 
   const BUZZ = { hit: (p) => 30 + p * 90, land: (p) => 20 + p * 60, nitro: () => [25, 25, 60], knock: () => 18, driftBoost: () => [15, 20, 35], drift: () => 12 };
@@ -78,21 +113,45 @@ async function start() {
   }
   function react({ type, power }) {
     hear(type, power);
-    if (type === 'hit') { chase.kick(0.25 + power * 0.6); model.bump(power); burst(10, 5, [1, 0.8, 0.5], 0.7); }
-    if (type === 'land') { chase.kick(power * 0.45); model.bump(power * 1.4); burst(16, 7, [0.86, 0.66, 0.5], 0.35); }
+    if (type === 'hit') { chase.kick(0.25 + power * 0.6); model.springs.kick(power * 4); burst(10, 5, [1, 0.8, 0.5], 0.7); }
+    if (type === 'land') { chase.kick(power * 0.45); model.springs.kick(1.5 + power * 4); burst(16, 7, [0.86, 0.66, 0.5], 0.35); }
     if (type === 'nitro') chase.kick(0.3);
     if (type === 'driftBoost') toast(power > 0.8 ? 'Perfect drift' : 'Drift boost');
-    if (type === 'respawn') { skids.lift(); chase.angle = null; }
+    if (type === 'fell') place();
+  }
+  function report(e) {
+    if (e.type === 'light') { $('lights').children[e.n - 1].className = 'red'; sound.play('light'); phones.buzz(SEAT, 45); return; }
+    if (e.type === 'go') { for (const l of $('lights').children) l.className = 'green'; $('lights').className = ''; sound.play('go'); toast('Go!'); phones.buzz(SEAT, 220); return; }
+    // A finished lap, maybe the last.
+    const isRecord = e.time < record;
+    if (isRecord) { record = e.time; try { localStorage.setItem(RECORD, record); } catch { /* not remembered */ } }
+    $('last').textContent = `Last ${clockText(e.time)}`;
+    phones.buzz(SEAT, [40, 40, 40]);
+    sound.play(e.type);
+    if (e.type === 'lap') { toast(isRecord ? `Best lap! ${clockText(e.time)}` : e.left === 1 ? 'Last lap' : `${e.left} laps to go`); return; }
+    doneFor = 0;
+    const best = Math.min(...race.times);
+    $('total').textContent = clockText(race.times.reduce((a, b) => a + b));
+    $('times').replaceChildren(...race.times.map((t, i) => {
+      const li = document.createElement('li');
+      li.className = t === best ? 'best' : '';
+      li.innerHTML = `<span>Lap ${i + 1}</span><span>${t === best && best < before ? 'New record ' : ''}${clockText(t)}</span>`;
+      return li;
+    }));
+    show();
   }
   function burst(n, speed, tint, alpha) {
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = speed * (0.4 + Math.random()); particles.spawn(car.x, car.y + 0.3, car.z, { v: [Math.sin(a) * s, 1 + Math.random() * 3, Math.cos(a) * s], tint, alpha, life: 0.45 + Math.random() * 0.3, size: 0.7 }); }
   }
 
+  // Each key under the wheels knocks one of the springs.
+  const rattle = () => model.springs.kick((Math.random() - 0.3) * 1.7, Math.floor(Math.random() * 4));
+
   let trail = 0;
   function leaveTraces(input, dt) {
     const s = Math.sin(car.heading), c = Math.cos(car.heading);
     const at = (r, f, up) => [car.x - c * r + s * f, car.y + up, car.z + s * r + c * f];
-    const sliding = car.grounded && (Math.abs(car.side) > 7 || (input.brake && !input.gas && car.speed > 12));
+    const sliding = car.grounded && (car.sliding || Math.abs(car.side) > 7 || (input.brake && !input.gas && car.speed > 12));
     if (sliding) { skids.lay(0, ...at(-0.98, -1.35, 0)); skids.lay(1, ...at(0.98, -1.35, 0)); } else skids.lift();
     trail += dt;
     if (trail < 0.016) return;
@@ -107,15 +166,26 @@ async function start() {
   const cells = [...$('cells').children];
   let frames = 0, slow = 0, fps = 0, told = 0, tally = performance.now();
   function screens(input, now) {
+    if (race.phase !== 'menu') {
+      $('lap').textContent = `Lap ${race.lap}/${race.laps}`;
+      $('clock').textContent = race.phase === 'lights' ? '0:00.00' : clockText(race.clock);
+      if (race.phase === 'lights') $('last').textContent = record < Infinity ? `Best ${clockText(record)}` : '';
+    }
+    $('slide').classList.toggle('on', car.drift !== 0);
+    if (car.drift) {
+      $('slide').firstChild.textContent = `Drift ${car.driftTime.toFixed(1)}s`;
+      $('slide').style.setProperty('--full', `${car.charge * 100}%`);
+      $('slide').style.setProperty('--heat', car.charge > 0.8 ? '#ff4fa0' : '#7fe3ff');
+    }
     $('speed').textContent = Math.round(Math.hypot(car.vx, car.vz) * 2);
     cells.forEach((el, i) => { const f = Math.min(1, Math.max(0, car.nitro - i)); el.style.setProperty('--full', `${f * 100}%`); el.classList.toggle('ready', f === 1); });
     document.body.classList.toggle('boosting', car.boost > 0);
     if (now - told > 100) {
       told = now;
-      phones.tell(SEAT, { nitro: +car.nitro.toFixed(2), boost: car.boost > 0, drift: car.drift !== 0, waiting });
+      phones.tell(SEAT, { nitro: +car.nitro.toFixed(2), boost: car.boost > 0, phase: race.phase, laps: race.laps, lap: race.lap, lit: race.lit, best: race.phase === 'done' ? clockText(Math.min(...race.times)) : '' });
       if (!document.body.classList.contains('quiet')) {
         const s = phones.stats(SEAT), ms = (v) => (v == null ? '–' : `${v.toFixed(0)} ms`);
-        const rows = [['Phone', s ? (phones.input(SEAT).live ? 'live' : 'silent') : 'none'], ['There and back', ms(s?.rtt)], ['Worst', ms(s?.worst)], ['Updates', s ? `${s.rate}/s` : '–'], ['Steering', input.steer.toFixed(2)], ['Gas / brake', `${+input.gas} / ${+input.brake}`], ['Game', `${fps} fps`], ['Drawing', renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL']];
+        const rows = [['Phone', s ? (phones.input(SEAT).live ? 'live' : 'silent') : 'none'], ['There and back', ms(s?.rtt)], ['Worst', ms(s?.worst)], ['Updates', s ? `${s.rate}/s` : '–'], ['Steering', input.steer.toFixed(2)], ['Gas / brake', `${+input.gas} / ${+input.brake}`], ['Game', `${fps} fps`], ['Slip angle', `${(Math.abs(car.slip) * 57.3).toFixed(0)}°`], ['Drawing', renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL']];
         $('debug').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
       }
     }
@@ -129,16 +199,18 @@ async function start() {
     }
   }
 
-  let last = performance.now(), owed = 0, clock = 0, hitAt = -1;
+  let last = performance.now(), owed = 0, clock = 0, hitAt = -1, doneFor = 0, nagged = 0;
   const was = { x: 0, y: 0, z: 0, heading: 0 }, shown = Object.create(car);
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000);
-    last = now; clock += dt; owed += dt;
+    last = now; clock += dt; owed += dt; doneFor += dt;
     const input = readInput(dt);
     while (owed >= STEP) {
       for (const k in was) was[k] = car[k];
       car.step(input, desk.solids, STEP);
-      desk.update(car, STEP, clock, hear);
+      race.step(car, STEP);
+      car.onRoad = race.phase !== 'racing' || race.off < track.half + 1.5;
+      desk.update(car, STEP, clock, hear, rattle);
       owed -= STEP;
     }
     for (const e of car.events.splice(0)) {
@@ -146,6 +218,8 @@ async function start() {
       if (e.type === 'hit') hitAt = clock;
       react(e);
     }
+    race.events.splice(0).forEach(report);
+    if (clock - nagged > 2.5 && (race.wrong > 0.8 || race.lost > 1.8)) { nagged = clock; toast(race.wrong > 0.8 ? 'Wrong way' : phones.input(SEAT) ? 'Off the road: tap Reset car' : 'Off the road: press R'); }
     // Draw between the last two physics steps, so motion is smooth at any refresh rate.
     const mixIn = owed / STEP, jumped = Math.hypot(car.x - was.x, car.z - was.z) > 3 || Math.abs(car.y - was.y) > 3;
     for (const k in was) shown[k] = jumped ? car[k] : was[k] + (car[k] - was[k]) * mixIn;
@@ -153,16 +227,18 @@ async function start() {
     leaveTraces(input, dt);
     particles.update(dt);
     skids.now.value = clock;
-    lens.focus.value = chase.update(shown, dt, waiting) + 1.5;
+    lens.focus.value = race.phase === 'menu' ? chase.tour(track, clock) : chase.update(shown, dt) + 1.5;
     lens.rush.value += ((car.boost > 0 ? 1 : Math.max(0, Math.hypot(car.vx, car.vz) / 46 - 0.75) * 0.6) - lens.rush.value) * (1 - Math.exp(-6 * dt));
-    sound.update(car, input.gas && !waiting);
+    sound.update(car, input.gas, race.phase === 'menu');
     screens(input, now);
     lens.pipeline.render();
   }
+  show();
   frame(last);
   renderer.setAnimationLoop(frame);
   $('status').textContent = '';
-  if (import.meta.env.DEV) window.game = { car, desk, phones, renderer, scene, camera, chase, THREE, go, frame };
+  $('start').disabled = false;
+  if (import.meta.env.DEV) window.game = { car, desk, race, track, phones, renderer, scene, camera, chase, model, startRace };
 }
 
 async function showLink() {

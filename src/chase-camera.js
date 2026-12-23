@@ -1,14 +1,25 @@
-import * as THREE from 'three/webgpu';
-
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 
 export class ChaseCamera {
   constructor(camera, solids) {
-    Object.assign(this, { camera, solids, angle: null, y: 0, back: 11.5, shake: 0, fov: 56, look: new THREE.Vector3(), orbit: 0 });
+    Object.assign(this, { camera, solids, angle: null, y: 0, back: 11.5, shake: 0, fov: 56 });
   }
   kick(power) { this.shake = Math.min(1, this.shake + power); }
 
-  update(car, dt, waiting) {
+  /** For the front page: glide around the circuit. Returns the distance to focus on. */
+  tour(track, t) {
+    // Averaging a stretch of road rounds off the corners.
+    const mid = (s, k) => { let sum = 0; for (let i = -6; i <= 6; i++) sum += track.get((s + i * 5) / track.gap)[k]; return sum / 13; };
+    const s = t * 17;
+    this.camera.position.set(mid(s, 'x'), 21, mid(s, 'z'));
+    this.camera.lookAt(mid(s + 62, 'x'), 1, mid(s + 62, 'z'));
+    this.camera.fov = this.fov = 52;
+    this.camera.updateProjectionMatrix();
+    this.angle = null;
+    return 58;
+  }
+
+  update(car, dt) {
     // Follow where the car is going more than where it points, so drifts show the car's side.
     const moving = Math.hypot(car.vx, car.vz);
     let want = car.heading;
@@ -17,14 +28,13 @@ export class ChaseCamera {
       want += Math.atan2(Math.sin(travel - want), Math.cos(travel - want)) * 0.55;
     }
     this.angle ??= want;
-    this.angle += Math.atan2(Math.sin(want - this.angle), Math.cos(want - this.angle)) * ease(waiting ? 2 : 5.5, dt);
-    this.orbit = waiting ? this.orbit + dt * 0.16 : this.orbit * (1 - ease(3.5, dt));
+    this.angle += Math.atan2(Math.sin(want - this.angle), Math.cos(want - this.angle)) * ease(5.5, dt);
     this.y += (Math.max(car.y, 0) - this.y) * ease(car.grounded ? 9 : 4, dt);
     const speed = Math.min(1.5, moving / 46), boost = car.boost > 0 ? 1 : 0;
     this.back += (11 + speed * 1.6 + boost * 1.6 - this.back) * ease(3, dt);
     this.fov += (54 + speed * 14 + boost * 9 - this.fov) * ease(4, dt);
 
-    const a = this.angle + Math.sin(this.orbit) * 0.9, sx = Math.sin(a), cz = Math.cos(a);
+    const a = this.angle, sx = Math.sin(a), cz = Math.cos(a);
     const up = 5.1;
     let back = this.back;
     for (let d = 3; d <= back; d += 0.8) { // come closer rather than look through a mug
