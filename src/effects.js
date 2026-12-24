@@ -102,7 +102,7 @@ export class Blobs {
 
 /** How the picture is finished. The low level only smooths edges and darkens the corners. */
 export function buildLens(renderer, scene, camera) {
-  const focus = uniform(12), rush = uniform(0);
+  const focus = uniform(12), rush = uniform(0), depth = uniform(85); // depth: how far behind the focus things are fully soft
   const vignette = smoothstep(1.05, 0.35, length(uv().sub(0.5).mul(vec2(1.05, 0.95)))).mul(0.38).add(0.62);
   const main = pass(scene, camera);
   main.options.samples = Q.samples;
@@ -126,10 +126,11 @@ export function buildLens(renderer, scene, camera) {
       return vec4(sum.div(n), 1);
     })();
   }
-  if (Q.dof) picture = dof(convertToTexture(picture), main.getViewZNode(), focus, 85, 1.5);
+  if (Q.dof) picture = dof(convertToTexture(picture), main.getViewZNode(), focus, depth, 1.5);
   let lit = picture.rgb;
-  if (Q.bloom) { const glow = bloom(sharp, 0.32, 0.55, 1.15); if (!Q.dof) glow.setResolutionScale(0.25); lit = lit.add(glow.rgb); }
+  let glow = null;
+  if (Q.bloom) { glow = bloom(sharp, 0.32, 0.55, 1.15); if (!Q.dof) glow.setResolutionScale(0.25); lit = lit.add(glow.rgb); }
   const pipeline = new THREE.RenderPipeline(renderer, vec4(lit.mul(vignette), 1));
   if (!Q.samples) { pipeline.outputColorTransform = false; pipeline.outputNode = fxaa(renderOutput(vec4(lit.mul(vignette), 1))); }
-  return { pipeline, focus, rush };
+  return { pipeline, focus, rush, depth, glow };
 }

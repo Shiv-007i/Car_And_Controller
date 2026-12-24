@@ -3,7 +3,7 @@ export const LEVELS = [
   // pixels: most pixels drawn, in millions. live: redraw shadows every frame, cars included. samples: edge smoothing.
   { name: 'Low', pixels: 0.75, shadow: 1024, live: false, samples: 0, bloom: false, ao: false, dof: false, bits: 0.35 },
   { name: 'Medium', pixels: 1.35, shadow: 2048, live: false, samples: 4, bloom: true, ao: false, dof: false, bits: 0.7 },
-  { name: 'High', pixels: 2.6, shadow: 4096, live: true, samples: 4, bloom: true, ao: true, dof: true, bits: 1 },
+  { name: 'High', pixels: 3.7, shadow: 4096, live: true, samples: 4, bloom: true, ao: true, dof: true, bits: 1 },
 ];
 const KEY = 'tilt-graphics';
 export const Q = { level: 1, auto: true, ...LEVELS[1] };

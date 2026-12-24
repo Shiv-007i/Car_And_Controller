@@ -16,13 +16,28 @@ const DEV = process.argv.includes('--dev');
 const PUBLIC = process.env.PUBLIC === '1';
 const PORT = Number(process.env.PORT) || 3210; // this laptop: plain http, localhost counts as secure
 const PHONE_PORT = Number(process.env.PHONE_PORT) || 8443; // phones: https, or tilt stays silent
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.webm': 'video/webm', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.webm': 'video/webm', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json' };
 const PAGES = { '/': '/index.html', ...Object.fromEntries(['tracks', 'multiplayer', 'records', 'garage', 'how-to-play', 'race', 'play', 'test'].map((p) => [`/${p}`, `/${p}.html`])) };
 
 const vite = DEV && await (await import('vite')).createServer({ root: ROOT, appType: 'mpa', server: { middlewareMode: true, hmr: false, ws: false, allowedHosts: true, fs: { deny: ['.certs/**', '.env*', '.git/**', '.gemini-team/**'] } } });
 
 const small = new Map(); // squeezed copies of our own files, made once
 function squeeze(file, body) { if (!small.has(file)) small.set(file, gzipSync(body)); return small.get(file); }
+
+/** Films are big, so they are never held in memory: they flow from the disk, or just the piece a browser asks for. */
+function film(req, res, file, page) {
+  fs.stat(file, (err, info) => {
+    if (err || !info.isFile()) return res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
+    const asked = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? ''), from = asked ? Number(asked[1]) : 0, to = asked?.[2] ? Math.min(Number(asked[2]), info.size - 1) : info.size - 1;
+    if (from > to) return res.writeHead(416, { 'Content-Range': `bytes */${info.size}` }).end();
+    res.writeHead(asked ? 206 : 200, { 'Content-Type': TYPES[path.extname(file)], 'Content-Length': to - from + 1, 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': page.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache', ...(asked && { 'Content-Range': `bytes ${from}-${to}/${info.size}` }) });
+    if (req.method === 'HEAD') return res.end();
+    const flow = fs.createReadStream(file, { start: from, end: to });
+    flow.on('error', () => res.destroy());
+    res.on('close', () => flow.destroy()); // the visitor left halfway
+    flow.pipe(res);
+  });
+}
 
 async function handle(req, res, isPhone) {
   if (!URL.canParse(req.url, 'http://x')) return res.writeHead(400).end();
@@ -43,6 +58,7 @@ async function handle(req, res, isPhone) {
   if (vite) { req.url = (PAGES[url.pathname] ?? url.pathname) + url.search; return vite.middlewares(req, res); }
   const file = path.join(DIST, page);
   if (!file.startsWith(DIST + path.sep)) return res.writeHead(403).end();
+  if (/^\.(webm|mp4)$/.test(path.extname(file))) return film(req, res, file, page);
   fs.readFile(file, (err, body) => {
     // Link previews need the picture's full address, which only the host knows.
     if (!err && page === '/index.html' && process.env.RENDER_EXTERNAL_URL) body = Buffer.from(body.toString().replace('content="/share.jpg"', `content="${process.env.RENDER_EXTERNAL_URL}/share.jpg"`));

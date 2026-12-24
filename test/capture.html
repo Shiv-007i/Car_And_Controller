@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><title>Pictures</title><style>body{margin:0;background:#333;color:#fff}canvas{width:960px;height:600px;display:block}</style><canvas id="c"></canvas>
 <script type="module">
 // Dev only: takes the pictures the pages use. Run `node test/save-pictures.mjs` beside `npm run dev`, then call
-// cars(), photo('desk', 0.2) or film() here.
+// cars() or photo('desk', 0.2) here. The film has its own camera: test/film.html.
 import * as THREE from 'three/webgpu'; import { buildCar } from '/src/car-model.js'; import { CARS } from '/src/cars/index.js'; import { Engine } from '/src/engine.js'; import { Field } from '/src/field.js'; import { Q, setLevel } from '/src/quality.js'; import { light } from '/src/world/stage.js';
 const save = (name, blob) => fetch(`http://localhost:3299/${name}`, { method: 'POST', body: blob }).then((r) => r.text()), canvas = document.getElementById('c');
 const blobOf = (c, type, q) => new Promise((r) => c.toBlob(r, type, q));
@@ -38,12 +38,6 @@ const beside = (side, ahead, up, fov = 38) => { let p = null, look = null; retur
   e.camera.position.copy(p); e.camera.fov = fov; e.camera.updateProjectionMatrix(); e.camera.lookAt(look); e.lens.focus.value = p.distanceTo(look); e.lens.rush.value = 0; }; };
 const behind = () => (f, t, dt) => { e.lens.focus.value = e.chase.update(f.me.seen, dt) + 3; e.lens.rush.value = 0.25; };
 window.photo = async (map, share, how = 'behind', ...args) => { await race(map, share, how === 'behind' ? behind() : beside(...args), 2.5, how === 'behind' ? 4 : 7); return save(`public/maps/${map}.jpg`, await blobOf(canvas, 'image/jpeg', 0.84)); };
-window.film = async (shots) => {
-  await ready(); const rec = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm;codecs=vp9', videoBitsPerSecond: 2_600_000 }), parts = []; rec.ondataavailable = (x) => parts.push(x.data);
-  let first = true;
-  for (const [map, share, seconds, ...args] of shots) { const cam = args.length ? beside(...args) : behind(); let on = false; await race(map, share, (f, t, dt, w) => { cam(f, t, dt, w); if (!on && t > 1.6) { on = true; if (first) { rec.start(); first = false; } else rec.resume(); } }, seconds + 1.6); rec.pause(); }
-  await new Promise((r) => { rec.onstop = r; rec.stop(); }); return save('src/film.webm', new Blob(parts, { type: 'video/webm' }));
-};
 window.still = (name) => blobOf(canvas, 'image/jpeg', 0.84).then((b) => save(name, b));
 window.ready = true;
 </script>

@@ -313,10 +313,11 @@ function frame(now) {
 
   if (racing() && me.race.phase === 'racing') { const won = score.step(me.body, dt); if (won) toast(`${won.name} +${won.points.toLocaleString('en')}`, 1500); }
   if (racing()) { leaveTraces(dt); lens.focus.value = chase.update(me.seen, dt) + 1.5; clearView(); tags.draw(field.racers, me, engine.camera); showSpeed(me.body); showDrift(score, me.body); } else lens.focus.value = chase.show(me.seen, clock);
+  lens.depth.value = racing() ? 600 : 110; // a race is sharp to the horizon; the car on show stands out from what is behind it
   engine.particles.update(dt);
   engine.skids.now.value = clock;
   const fast = Math.hypot(me.body.vx, me.body.vz);
-  lens.rush.value += ((racing() ? (me.body.boost > 0 ? 1 : Math.max(0, fast / TUNE.topSpeed - 0.75) * 0.6) : 0) - lens.rush.value) * (1 - Math.exp(-6 * dt));
+  lens.rush.value += ((racing() ? (me.body.boost > 0 ? 1 : Math.max(0, fast / TUNE.topSpeed - 0.75) * 0.35) : 0) - lens.rush.value) * (1 - Math.exp(-6 * dt));
   sound.update(me.body, me.input.gas, !racing());
   const cars = field.racers.filter((r) => r.kind !== 'ghost' && r.seen.x !== undefined && r.model.root.visible).map((r) => r.seen);
   if (engine.draw(now, me.seen.x + Math.sin(me.seen.heading) * 55, me.seen.z + Math.cos(me.seen.heading) * 55, cars)) weaker = true;

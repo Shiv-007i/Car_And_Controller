@@ -23,6 +23,9 @@ test('as a public website: right links, small files, nothing private, and nonsen
   const script = (await get('/race')).body.match(/\/assets\/race-[^"]+\.js/)[0], whole = await get(script), small = await get(script, { 'accept-encoding': 'gzip' });
   assert.match(whole.headers['cache-control'], /immutable/);
   assert.ok(small.headers['content-encoding'] === 'gzip' && small.size < whole.size / 2);
+  const film = fs.readdirSync('dist/assets').find((f) => f.endsWith('.webm')), piece = await get(`/assets/${film}`, { range: 'bytes=100-299' });
+  assert.deepEqual([piece.code, piece.size, piece.headers['content-range']], [206, 200, `bytes 100-299/${fs.statSync(`dist/assets/${film}`).size}`]);
+  assert.equal((await get(`/assets/${film}`, { range: 'bytes=999999999999-' })).code, 416); assert.equal((await get('/assets/none.webm')).code, 404);
   for (const path of ['/.certs/cert.json', '/..%2f..%2fpackage.json', '/..%5c..%5cpackage.json', '/server/index.mjs', '/kit/hub.mjs', '/.git/config', '/%zz']) assert.ok((await get(path)).code >= 400, path);
   for (const raw of ['GET // HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n', 'GET /ws HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n', 'nonsense\r\n\r\n', 'GET // HTTP/1.1\r\nHost: x\r\n\r\n']) {
     await new Promise((done) => { const s = net.connect(PORT, '127.0.0.1', () => { s.write(raw); setTimeout(() => s.destroy(), 150); }); s.on('close', done); s.on('error', done); });

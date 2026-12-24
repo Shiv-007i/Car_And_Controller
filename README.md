@@ -80,7 +80,7 @@ Every page is its own HTML file: `index.html`, `tracks.html`, `multiplayer.html`
 - `src/field.js`: everyone on the track. `src/driver.js`: the computer drivers. `src/ghost.js`: your best lap.
 - `net/race-hub.mjs`: rooms, start and results. `src/net/`: the laptop's side. Each laptop drives its own car, so steering never waits for the network.
 - `node test/track-sheet.mjs tracks.svg` draws all tracks from above, with their length and corners. `node test/drivers.mjs` sends three kinds of simulated players round them.
-- `test/capture.html` and `test/save-pictures.mjs` take the photos and the film on the pages.
+- `test/capture.html` and `test/save-pictures.mjs` take the photos on the pages. `node test/make-film.mjs` films the home page's background in 4K, one picture at a time.
 - `npm run dev` for working on it, `npm test` for the tests, which include a computer driver racing full laps.
 - `node test/fake-phone.mjs https://<laptop address>:8443 <code>` drives the game without a phone. `node test/fake-racer.mjs http://localhost:3210 <room number> 3 85` adds three pretend friends on a slow line.
 
