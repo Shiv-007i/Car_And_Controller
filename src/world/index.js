@@ -40,7 +40,7 @@ export async function loadWorld(id) {
     scene.add(w);
   }
   const loose = new Loose(scene, solids);
-  for (const [name, args, radius, half, weight, spots] of map.loose) loose.add(model(name, args), spots, radius, half, weight);
+  for (const [name, args, radius, half, weight, spots] of map.loose(track)) loose.add(model(name, args), spots, radius, half, weight);
   return { scene, map, track, solids, sun, screens: [], update(cars, dt, now, hear) { loose.update(cars, dt, (it, power) => hear('knock', power)); tick?.(cars, dt, now); } };
 }
 

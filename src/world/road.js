@@ -125,7 +125,7 @@ export function wedge(w, d, h, tint, under = '#3E7C82') {
 }
 
 export function startGate(track, look = ROAD) {
-  const g = new THREE.Group(), r = track.half + 3, brass = paint(look.post, { rough: 0.35, metal: look.post === ROAD.post ? 0.9 : 0 });
+  const g = new THREE.Group(), r = track.half + 4.5, brass = paint(look.post, { rough: 0.35, metal: look.post === ROAD.post ? 0.9 : 0 });
   for (const s of [-1, 1]) {
     g.add(mesh(cyl(1.5, 1.8, 1.6, 20), brass, 0, 0.8, s * r));
     for (let i = 0; i < 6; i++) g.add(mesh(cyl(0.72, 0.72, 2.7, 16), paint(look.rails[i % 2], { rough: 0.4 }), 0, 2.9 + i * 2.7, s * r));

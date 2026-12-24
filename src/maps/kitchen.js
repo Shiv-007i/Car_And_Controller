@@ -4,16 +4,15 @@ import { makeMap } from './build.js';
 const jar = (x, z, seed) => ['kitchen.spiceJar', [seed], x, z, seed, { r: 4.5, h: 13 }];
 
 export const kitchen = makeMap({
-  id: 'kitchen', world: 'kitchen', mood: 'night', scale: 1.45, name: 'Midnight Kitchen', about: 'Two endless straights along the counter, then a tangle by the stove.', laps: 2, exposure: 1.35,
-  size: [280, 100], half: 7.5, bank: 0.12, pads: [0.06, 0.32, 0.42],
+  id: 'kitchen', world: 'kitchen', mood: 'night', scale: 1.75, name: 'Midnight Kitchen', about: 'One endless straight, the bends round the stove, then a tangle between the jars.', laps: 2, exposure: 1.35,
+  size: [280, 100], half: 8.5, bank: 0.12, pads: [0.02, 0.312, 0.95],
   points: [
-    [-90, 76], [0, 76], [100, 76], [180, 76], ...arc(212, 30, 46, 90, 0), ...arc(212, -32, 46, 0, -90), // front edge, round the stove
-    [140, -78], [40, -78], [-60, -78], [-150, -78], ...arc(-206, -32, 46, -90, -180), // the long wall
-    ...arc(-222, -18, 30, 180, 90), [-170, 8], [-120, 2], [-70, -14], [-10, 6], [50, -14], [96, -2], // slalom between the jars
-    ...arc(130, 20, 20, -90, 90, 6), [80, 42], [20, 32], [-50, 42], [-110, 38],
-    ...arc(-156, 57, 19, 270, 90, 6),
+    [-90, 80], [-10, 80], [70, 80], [140, 80], [196, 82], [240, 72], [262, 36], [250, 0], [262, -38], [238, -74], [192, -84], // front edge, round the stove
+    [150, -66], [112, -64], [76, -82], [20, -84], [-50, -84], [-110, -84], [-156, -76], [-186, -54], [-226, -62], [-260, -36], [-254, 0], // the long wall
+    [-216, 12], [-180, -12], [-142, -32], [-110, -6], [-76, 14], [-42, -6], [-10, -34], [28, -36], [56, -8], [90, 0], [122, -20], [152, -4], [148, 32], // slalom between the jars
+    [110, 46], [70, 30], [30, 40], [-10, 48], [-50, 36], [-86, 52], [-124, 44], [-158, 26], [-198, 40], [-236, 40], [-262, 57], [-250, 82], [-212, 88], [-150, 82],
   ],
-  kickers: [[0.395, 0, 9, 14, 3]],
+  kickers: [[0.352, 0, 9, 14, 3]],
   scatter: [['kitchen.spiceJar', [[11], [12], [13], [14], [15]], 12, { r: 4.5, h: 13 }, 5], ['kitchen.shaker', [['#7FA07A'], ['#4B3A66']], 6, { r: 4, h: 19 }, 5], ['kitchen.lemonHalf', [[]], 8, { r: 5, h: 4.5 }, 6], ['kitchen.plateStack', [[]], 3, { r: 17, h: 9 }, 18]],
   props: [
     ['kitchen.stove', [], 200, 0, 0, { w: 60, d: 60, h: 4.4 }], ['kitchen.pot', [], 200, 0, 0.4, { r: 18, h: 24 }, 5],

@@ -1,15 +1,17 @@
 // What the car can drive on and bump into: turned boxes, posts, and raised pieces of road.
 const FLOOR = -160;
 const CELL = 14, THICK = 1.2; // THICK: how deep a raised road is
+const BLOCK = 32, ROOM = 5; // things are looked up by square of the floor. ROOM: the biggest circle that may ask for walls
 
 export class Solids {
   list = [];
-  #cells = null; #road = null;
+  #cells = null; #road = null; #blocks = null; #known = -1;
   constructor(halfWidth, halfDepth) { Object.assign(this, { halfWidth, halfDepth }); }
 
-  /** Box w by d, turned by `rot`. The top runs from h at local -z to `h2` at local +z. `under`: open below this height. */
-  box(x, z, w, d, h, { rot = 0, h2 = h, under = -1, tag } = {}) {
-    const s = { x, z, hw: w / 2, hd: d / 2, h, h2, under, tag, sin: Math.sin(rot), cos: Math.cos(rot), reach: Math.hypot(w, d) / 2 };
+  /** road: for guardrails, which side of the box the road is on, 1 or -1 along local x. They push cars that way only, and let a car outside come back in.
+   *  Box w by d, turned by `rot`. The top runs from h at local -z to `h2` at local +z. `under`: open below this height. */
+  box(x, z, w, d, h, { rot = 0, h2 = h, under = -1, tag, road = 0 } = {}) {
+    const s = { x, z, road, hw: w / 2, hd: d / 2, h, h2, under, tag, sin: Math.sin(rot), cos: Math.cos(rot), reach: Math.hypot(w, d) / 2 };
     this.list.push(s);
     return s;
   }
@@ -34,6 +36,18 @@ export class Solids {
       }
     }
   }
+  /** Everything standing near a point. A long track has over a thousand rails, so never walk through all of them. */
+  #near(x, z) {
+    if (this.#known !== this.list.length) {
+      this.#blocks = new Map();
+      this.#known = this.list.length;
+      for (const s of this.list) for (let cx = Math.floor((s.x - s.reach - ROOM) / BLOCK); cx <= Math.floor((s.x + s.reach + ROOM) / BLOCK); cx++) for (let cz = Math.floor((s.z - s.reach - ROOM) / BLOCK); cz <= Math.floor((s.z + s.reach + ROOM) / BLOCK); cz++) {
+        const key = cx * 4096 + cz;
+        if (this.#blocks.has(key)) this.#blocks.get(key).push(s); else this.#blocks.set(key, [s]);
+      }
+    }
+    return this.#blocks.get(Math.floor(x / BLOCK) * 4096 + Math.floor(z / BLOCK)) ?? [];
+  }
   #pieces(x, z) { return this.#cells?.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)) ?? []; }
 
   /** Same turn as a three.js rotation.y of `rot`. */
@@ -52,7 +66,7 @@ export class Solids {
       const top = this.#road.surface(p, r) + p.grade * along;
       if (top <= reach && top > best) best = top;
     }
-    for (const s of this.list) {
+    for (const s of this.#near(x, z)) {
       if (s.tag === 'rail' || Math.abs(x - s.x) > s.reach || Math.abs(z - s.z) > s.reach) continue;
       let top;
       if (s.r) { if (Math.hypot(x - s.x, z - s.z) > s.r) continue; top = s.h; }
@@ -74,7 +88,7 @@ export class Solids {
       const top = this.#road.surface(p, r);
       if (y < top && y > top - THICK) return true;
     }
-    for (const s of this.list) {
+    for (const s of this.#near(x, z)) {
       if (s.tag === 'rail' || Math.abs(x - s.x) > s.reach || Math.abs(z - s.z) > s.reach || y > Math.max(s.h, s.h2 ?? 0) || y < s.under) continue;
       if (s.r) { if (Math.hypot(x - s.x, z - s.z) <= s.r) return true; continue; }
       const [lx, lz] = this.#local(s, x, z);
@@ -96,7 +110,7 @@ export class Solids {
       side = { nx: p.tz * way, nz: -p.tx * way, depth, solid: { tag: 'road' } };
     }
     if (side) yield side;
-    for (const s of this.list) {
+    for (const s of this.#near(x, z)) {
       if (Math.abs(x - s.x) > s.reach + radius || Math.abs(z - s.z) > s.reach + radius || s.under > roof) continue;
       if (s.r) {
         const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz) || 1e-6;
@@ -104,6 +118,11 @@ export class Solids {
         continue;
       }
       const [lx, lz] = this.#local(s, x, z);
+      if (s.road) {
+        const inside = lx * s.road, depth = s.hw + radius - inside;
+        if (s.h > reach && Math.abs(lz) <= s.hd && inside > -s.hw && depth > 0) yield { nx: s.road * s.cos, nz: -s.road * s.sin, depth, solid: s };
+        continue;
+      }
       const cx = Math.min(s.hw, Math.max(-s.hw, lx)), cz = Math.min(s.hd, Math.max(-s.hd, lz));
       if (this.#top(s, cz) <= reach) continue;
       let nx = lx - cx, nz = lz - cz, depth;

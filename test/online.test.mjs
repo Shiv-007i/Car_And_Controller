@@ -20,7 +20,7 @@ function racer(place, seed) {
     this.input = bot.think(car, race);
     if (this.input.nitro) car.fireNitro();
     car.pull = slipstream(car, others) * bot.speed;
-    car.step({ ...this.input, steer: help(this.input.steer, car, race) }, solids, 1 / 120);
+    car.step({ ...this.input, steer: help(this.input.steer, car, race), wheel: this.input.steer }, solids, 1 / 120);
     bump(car, others);
     race.step(car, 1 / 120);
     car.onRoad = race.off < track.half + 1.5;

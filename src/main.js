@@ -1,4 +1,5 @@
 import { BUTTON, PhoneHost } from '../kit/host.js';
+import { TUNE } from './car.js';
 import { CARS } from './cars/index.js';
 import { Engine } from './engine.js';
 import { Field } from './field.js';
@@ -351,7 +352,7 @@ function frame(now) {
   engine.particles.update(dt);
   engine.skids.now.value = clock;
   const fast = Math.hypot(me.body.vx, me.body.vz);
-  lens.rush.value += ((racing() ? (me.body.boost > 0 ? 1 : Math.max(0, fast / 46 - 0.75) * 0.6) : 0) - lens.rush.value) * (1 - Math.exp(-6 * dt));
+  lens.rush.value += ((racing() ? (me.body.boost > 0 ? 1 : Math.max(0, fast / TUNE.topSpeed - 0.75) * 0.6) : 0) - lens.rush.value) * (1 - Math.exp(-6 * dt));
   sound.update(me.body, me.input.gas, !racing());
   const cars = field.racers.filter((r) => r.kind !== 'ghost' && r.seen.x !== undefined && r.model.root.visible).map((r) => r.seen);
   if (engine.draw(now, me.seen.x + Math.sin(me.seen.heading) * 55, me.seen.z + Math.cos(me.seen.heading) * 55, cars)) weaker = true;

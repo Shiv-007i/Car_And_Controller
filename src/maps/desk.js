@@ -1,35 +1,42 @@
 // Where solid things stand. Kept apart from the models so the whole circuit can be driven in tests.
 import { Track, arc } from '../track.js';
 import { Solids } from '../world/solids.js';
+import { aside, wide } from './build.js';
 import { guardRails } from './rails.js';
 
 const deskTrack = () => new Track([
-  [20, 74], [44, 74], [72, 74], ...arc(102, 52, 22, 90, 0),           // start straight, under the headphones
-  [124, 38], [124, 18], [124, -2], [124, -28], [124, -52], ...arc(106, -66, 18, 0, -90), // up the book, jump, down again
-  [84, -84], [50, -84], [10, -84], [-30, -84],                        // flat out along the ruler
-  [-62, -80], [-92, -72], [-116, -54], [-126, -30], [-126, 0],        // across the keys
-  ...arc(-84, 30, 42, 180, 0, 6),                                     // the long drift around the mug
-  ...arc(-22, 6, 20, 180, 270), [-2, -14], [20, -21], [44, -10],      // flick right, left, right
-  ...arc(70, 8, 24, -90, 90, 6), [50, 32], [26, 30],                  // hairpin around the puzzle cube
-  ...arc(0, 52, 22, 270, 90, 6),                                      // and back round to the line
-], 7.5);
+  [20, 140], [70, 140], [130, 140], [176, 140], ...arc(208, 96, 44, 90, 0),            // start straight, under the headphones
+  [252, 66], [252, 36], [252, 6], [252, -30], [252, -70], [250, -104], ...arc(208, -108, 42, 0, -90), // up the book, jump, down again
+  [168, -150], [100, -150], [40, -149], [6, -140], [-22, -122], [-22, -94], [10, -77], [58, -74], [104, -88], [150, -96], [190, -74], [200, -30], // flat out along the ruler, into the esses
+  [170, 0], [126, 0], [88, -24], [46, -30], [12, -8], [16, 30], [52, 46], [96, 40], [142, 36], [176, 60], [168, 96], [128, 106], [82, 98], [36, 94], // round the puzzle cube
+  [-4, 78], [-30, 44], [-34, 0], [-46, -44], [-72, -82], [-110, -102], [-160, -110], [-212, -114], [-254, -92], [-268, -46], [-248, -4], [-204, 10], // across the keys
+  [-156, -4], [-116, -11], [-84, 6], [-82, 36], [-114, 54], [-160, 52], [-214, 52], [-252, 78], [-256, 120], [-226, 152], [-180, 154], [-144, 134], [-104, 124], [-64, 142], [-22, 144], // round the mug and home
+], 8.5);
 
-export const DESK = { hw: 170, hd: 100 };
-export const KEYS = { x: -99, z: -64, w: 131, d: 50, base: 0.8, top: 1.25 };
-export const RAMP = { x: 124, z: 28, w: 28, d: 34, h: 8 };
-export const BOOK = { x: 124, z: -26, w: 36, d: 50, h: 5 };
-export const DOWN = { x: 124, z: -59.5, w: 28, d: 17, h: 5 };
-export const STEP = { x: 124, z: 5, w: 26, d: 13, h: 4.2 }; // fills the gap, so a slow car rolls across instead of falling in
-export const RULER = { x: 34, z: -84, w: 136, d: 16, h: 0.5 };
-export const NOTE = { x: 38, z: -51, w: 84, d: 38, h: 0.55 };
-export const MUG = { x: -84, z: 30, turn: -0.7 };
-export const GATE = { x: 66, z: 74 };
-export const LAMP = { x: 157, z: -26 }, PLANT = { x: -153, z: 83 }, CUP = { x: 157, z: 86 }, CUBE = { x: 70, z: 8, turn: 0.5 };
-export const NOTES = { x: 99, z: 51, turn: 0.2 }, TAPE = { x: -152, z: -20, turn: 0.35 };
-export const PENCILS = [['#E69B3A', -2, -97, 70, 0.01], ['#3E7C82', 72, -97, 66, -0.01], ['#C85B48', -78, -95.5, 74, 0.01], ['#7FA07A', 16, 52, 40, 0.02]];
-export const CRAYONS = [['#C85B48', -34, 96, 0.02], ['#F6C66D', -4, 95.5, -0.03], ['#7FA07A', 26, 96, 0.03], ['#7759A8', -66, 96, 0.02]];
-export const SPOOLS = [[-144, -4], [-146, 14], [-147, 32], [-144, 50], [-135, 66], [-121, 80], [-103, 88]];
-export const POSTS = { x: 20, z: 74, reach: 10.5 }; // the start gate straddles the road
+export const DESK = { hw: 300, hd: 176 };
+const BOX = [DESK.hw, DESK.hd], SHIFT = 32; // SHIFT: the ramp, the book and the way down stand this much nearer the first corner than on the first, small desk
+export const KEYS = { x: -186, z: -108, w: 131, d: 50, base: 0.8, top: 1.25 };
+export const RAMP = { x: 252, z: 28 + SHIFT, w: 28, d: 34, h: 8 };
+export const BOOK = { x: 252, z: -26 + SHIFT, w: 36, d: 50, h: 5 };
+export const DOWN = { x: 252, z: -59.5 + SHIFT, w: 28, d: 17, h: 5 };
+export const STEP = { x: 252, z: 5 + SHIFT, w: 26, d: 13, h: 4.2 }; // fills the gap, so a slow car rolls across instead of falling in
+export const RULER = { x: 104, z: -150, w: 136, d: 20, h: 0.5 };
+export const MUG = { x: -200, z: 103, turn: -0.7 };
+export const GATE = { x: 112, z: 140 };
+export const POSTS = { x: 20, z: 140, reach: 13 }; // the start gate straddles the road
+
+const track = deskTrack(), taken = [[MUG.x, MUG.z, 26], [KEYS.x, KEYS.z, 74], [GATE.x, GATE.z, 30], [RULER.x, RULER.z, 20], [BOOK.x, BOOK.z, 34], [RAMP.x, RAMP.z, 26], [POSTS.x, POSTS.z, 16]];
+/** Finds each thing the free spot nearest to where it was wanted. */
+function put(x, z, turn, shape) { const at = aside(track, BOX, taken, x, z, turn, shape); if (at) taken.push([...at, wide(shape)]); return at; }
+const stand = (x, z, turn, shape) => { const at = put(x, z, turn, shape); if (!at) throw new Error(`no room on the desk near ${x}, ${z}`); return { x: at[0], z: at[1], turn }; };
+const row = (list, shape) => list.map(([a, x, z, len, turn]) => { const at = put(x, z, turn, shape(len)); return at && [a, ...at, len, turn]; }).filter(Boolean);
+
+export const NOTE = stand(-172, -46, 0, { w: 84, d: 38, h: 0.55 });
+export const LAMP = stand(284, -140, 0, { r: 12.2, h: 90 }), PLANT = stand(-284, 158, 0, { r: 12.4, h: 70 }), CUP = stand(284, 150, 0, { r: 9, h: 40 }), CUBE = stand(140, 70, 0.5, { w: 15, d: 15, h: 15 });
+export const NOTES = stand(214, 104, 0.2, { w: 18, d: 18, h: 2.4 }), TAPE = stand(-20, 20, 0.35, { w: 26, d: 14, h: 24 });
+export const PENCILS = row([['#E69B3A', 150, -168, 70, 0.01], ['#3E7C82', 60, -168, 66, -0.01], ['#C85B48', -40, -165, 74, 0.01], ['#7FA07A', 40, 118, 40, 0.02], ['#7759A8', 60, 10, 50, 0.1], ['#E69B3A', -130, 90, 50, 1.2], ['#3E7C82', 120, -50, 60, 0.2], ['#C85B48', -60, 60, 44, 1.4]], (len) => ({ w: len, d: 3.6, h: 3.6 }));
+export const CRAYONS = row([['#C85B48', -34, 166, 26, 0.02], ['#F6C66D', -4, 165, 26, -0.03], ['#7FA07A', 60, 166, 26, 0.03], ['#7759A8', -90, 166, 26, 0.02], ['#E69B3A', -60, 100, 26, 0.7], ['#3E7C82', 100, 70, 26, -0.3], ['#C85B48', 220, -40, 26, 1.2], ['#F6C66D', 160, -40, 26, 0.5], ['#7FA07A', -130, 30, 26, 0.4], ['#7759A8', 0, -40, 26, 1.1]], (len) => ({ w: len, d: 4, h: 4 }));
+export const SPOOLS = [[-284, -20], [-286, 6], [-286, 34], [-284, 62], [-284, 90], [-276, 116], [-120, 166], [-60, -120], [-40, -130], [60, -120], [220, -60], [226, 40], [-60, -10], [40, 6], [0, 110]].map(([x, z]) => put(x, z, 0, { r: 3, h: 6 })).filter(Boolean);
 
 function buildSolids(track) {
   const s = new Solids(DESK.hw, DESK.hd);
@@ -40,7 +47,7 @@ function buildSolids(track) {
   s.box(STEP.x, STEP.z, STEP.w, STEP.d, STEP.h, { tag: 'book' });
   s.box(DOWN.x, DOWN.z, DOWN.w, DOWN.d, 0, { h2: DOWN.h, tag: 'book' });
   s.box(RULER.x, RULER.z, RULER.w, RULER.d, RULER.h, { tag: 'ruler' });
-  s.box(NOTE.x, NOTE.z, NOTE.w, NOTE.d, NOTE.h);
+  s.box(NOTE.x, NOTE.z, 84, 38, 0.55);
   s.post(MUG.x, MUG.z, 20, 0.5);
   s.post(MUG.x, MUG.z, 13, 24);
   s.box(MUG.x + Math.cos(MUG.turn) * 17, MUG.z - Math.sin(MUG.turn) * 17, 12, 4, 20, { rot: MUG.turn });
@@ -50,22 +57,24 @@ function buildSolids(track) {
   s.box(NOTES.x, NOTES.z, 18, 18, 2.4, { rot: NOTES.turn });
   s.box(TAPE.x, TAPE.z, 26, 14, 24, { rot: TAPE.turn });
   for (const [, x, z, len, rot] of PENCILS) s.box(x, z, len, 3.6, 3.6, { rot });
-  for (const [, x, z, rot] of CRAYONS) s.box(x, z, 26, 4, 4, { rot });
+  for (const [, x, z, len, rot] of CRAYONS) s.box(x, z, len, 4, 4, { rot });
   for (const [x, z] of SPOOLS) s.post(x, z, 3, 6);
   for (const d of [-1, 1]) s.post(POSTS.x, POSTS.z + d * POSTS.reach, 1.9, 30);
   s.rails = guardRails(track, s);
   return s;
 }
 
+export const DOMINOES = Array.from({ length: 23 }, (_, i) => [60 + i * 2.7, 119 + Math.sin(i * 0.3) * 1.2, Math.PI / 2 - Math.cos(i * 0.3) * 0.13]);
+for (const [x, z] of DOMINOES) taken.push([x, z, 3]);
 /** Things to knock over: [x, z, turn]. Beside the road, where a wide drift catches them. */
+const beside = (spots, r) => spots.map(([share, side, turn = share * 40]) => { const p = track.get(share * track.count), d = side * (track.edge + r + 5), at = put(p.x + p.tz * d, p.z - p.tx * d, 0, { r: r + 1 }); return at && [...at, turn]; }).filter(Boolean);
 export const LOOSE = {
-  pinRed: [[111, 91], [121, 87], [130, 79], [135, 69], [-34, -26], [-24, -27], [4, -30], [100, -12], [107, 3], [108, 18]],
-  pinGold: [[-26, 24], [-62, -12], [-108, -10], [-138, -34], [-32, 88], [92, 40], [58, 6], [12, 2]],
-  sugar: [[-62, 6, 0.3], [-59, 8, 1], [-61, 10, 0.7], [20, 4, 0.5], [23, 3, 1.1], [21, 7, 0.1], [24, 6, 0.4]],
-  dieRed: [[0, 44, 0.4], [40, 12, 0.9]], dieCream: [[6, 48, 1.2], [96, -30, 0.4]],
-  eraser: [[-8, 56, 0.4], [108, -96, 1.4], [30, -8 + 22, 0.7]],
-  clipViolet: [[8, 12, 0.6], [46, 10, 1.2], [100, 28, 2]], clipBrass: [[-106, 92, 1.6], [44, 18, 2.6]],
+  pinRed: beside([[0.1, 1], [0.105, 1], [0.11, 1], [0.27, -1], [0.33, 1], [0.335, 1], [0.44, -1], [0.5, 1], [0.66, 1], [0.665, 1], [0.8, -1], [0.93, 1]], 1.4),
+  pinGold: beside([[0.115, 1], [0.24, 1], [0.3, 1], [0.47, 1], [0.56, -1], [0.62, 1], [0.83, 1], [0.95, -1]], 1.4),
+  sugar: beside([[0.86, -1], [0.863, -1], [0.866, -1], [0.41, 1], [0.413, 1], [0.416, 1], [0.6, -1], [0.603, -1]], 1.5),
+  dieRed: beside([[0.36, -1], [0.7, -1], [0.98, 1]], 2), dieCream: beside([[0.38, -1], [0.53, -1], [0.76, -1]], 2),
+  eraser: beside([[0.35, 1], [0.58, 1], [0.9, 1]], 2.7),
+  clipViolet: beside([[0.31, -1], [0.49, -1], [0.78, 1]], 2.1), clipBrass: beside([[0.45, 1], [0.64, -1], [0.97, -1]], 2.1),
 };
-export const DOMINOES = Array.from({ length: 23 }, (_, i) => [22 + i * 2.7, 47 + Math.sin(i * 0.3) * 1.2, Math.PI / 2 - Math.cos(i * 0.3) * 0.13]);
 
-export const desk = { id: 'desk', name: 'Sunset Desk', about: 'Tight and technical. Watch the keyboard.', laps: 3, track: deskTrack, solids: buildSolids };
+export const desk = { id: 'desk', size: BOX, name: 'Sunset Desk', about: 'Over the book, along the ruler, across the keyboard and round the mug.', laps: 3, track: deskTrack, solids: buildSolids };

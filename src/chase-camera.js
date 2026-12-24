@@ -1,3 +1,5 @@
+import { TUNE } from './car.js';
+
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 
 export class ChaseCamera {
@@ -32,7 +34,7 @@ export class ChaseCamera {
     this.angle ??= want;
     this.angle += Math.atan2(Math.sin(want - this.angle), Math.cos(want - this.angle)) * ease(5.5, dt);
     this.y += (Math.max(car.y, 0) - this.y) * ease(car.grounded ? 9 : 4, dt);
-    const speed = Math.min(1.5, moving / 46), boost = car.boost > 0 ? 1 : 0;
+    const speed = Math.min(1.5, moving / TUNE.topSpeed), boost = car.boost > 0 ? 1 : 0;
     this.back += (11 + speed * 1.6 + boost * 1.6 - this.back) * ease(3, dt);
     this.fov += (54 + speed * 14 + boost * 9 - this.fov) * ease(4, dt);
 

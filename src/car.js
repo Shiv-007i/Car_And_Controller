@@ -4,16 +4,22 @@
 // Two ways of moving. Gripping: the car goes where it points. Sliding: the nose points further into the
 // turn than the car travels. That difference is the slip angle; steering and pedals steer it, and it
 // swings on a spring, so the tail steps out, overshoots a touch and settles like a real one.
+//
+// There is no drift button. As in the Forza Horizon games the tail lets go when the car is upset in a turn:
+// a tap on the brake with the gas down (weight moves off the rear), or full lock at speed (too much power).
+// Gas and steering hold the slide, straightening or lifting ends it, and flicking the wheel hard the other
+// way swings the car straight into the next one.
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const mix = (a, b, t) => a + (b - a) * t;
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt); // frame-rate independent smoothing
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export const TUNE = {
-  topSpeed: 46, accel: 38, nitroSpeed: 70, nitroAccel: 95, nitroTime: 1.5,
-  reverseSpeed: 16, brake: 78, coast: 9, offRoad: 0.78,
-  turn: 2.7, turnAtTop: 1.55, grip: 9.5, // turn: radians per second at full lock, slow and fast
-  slideFrom: 15, slipOut: 0.1, slipMid: 0.42, slipIn: 0.72, slipHeld: 0.1, // slip angles in radians: steering out, neutral, in; plus holding the pedal
+  topSpeed: 64, accel: 54, nitroSpeed: 92, nitroAccel: 130, nitroTime: 1.5,
+  reverseSpeed: 16, brake: 112, coast: 12, offRoad: 0.78,
+  turn: 2.7, turnAtTop: 1.45, grip: 9.5, // turn: radians per second at full lock, slow and fast
+  slideFrom: 20, overAt: 0.9, overFor: 0.3, overFrom: 0.6, // over: how much lock, for how long, and from what share of top speed the power breaks the tail loose
+  slipOut: 0.1, slipMid: 0.42, slipIn: 0.72, slipHeld: 0.1, // slip angles in radians: steering out, neutral, in; plus holding the pedal
   curveOut: 0.15, curveMid: 0.95, curveIn: 1.72, // how fast the path bends, for the same three
   swing: 46, settle: 10, scrub: 0.3, // swing and settle: the tail's spring and damper
   gravity: 62, launch: 1.8, // launch: ramps throw a little harder than real ones
@@ -32,25 +38,26 @@ export class Car {
       x: spawn.x, y: (spawn.y ?? 0) + drop, z: spawn.z, heading: spawn.heading,
       vx: 0, vy: 0, vz: 0, yaw: 0, steer: 0, pitch: 0, roll: 0, speed: 0, side: 0, lateral: 0, forward: 0,
       grounded: false, climb: 0, airTime: 0, boost: 0, fallen: 0, onRoad: true, events: [],
-      drift: 0, slip: 0, slipRate: 0, curve: 0, sliding: false, charge: 0, driftTime: 0, loose: 0, idle: 0,
+      drift: 0, full: 0, slip: 0, slipRate: 0, curve: 0, sliding: false, charge: 0, driftTime: 0, loose: 0, idle: 0,
     });
   }
 
-  /** input: { steer -1..1, gas, brake, drift }. Nitro is a one-off call to fireNitro(). */
+  /** input: { steer -1..1, gas, brake, drift, wheel }. drift: a handbrake, for keyboards. wheel: the player's own steering, before any help. Nitro is a one-off call to fireNitro(). */
   step(input, world, dt) {
     const T = TUNE;
     this.steer += (input.steer - this.steer) * ease(26, dt);
     if (input.brake && !input.gas) this.boost = 0; // braking always wins, also when a phone drops out mid-nitro
     const before = { vx: this.vx, vz: this.vz };
     if (this.grounded) {
-      const pulled = input.drift || (input.gas && input.brake);
-      if (!this.drift && pulled && Math.abs(this.steer) > 0.2 && this.speed > T.slideFrom) {
+      const pulled = input.drift || (input.gas && input.brake), wheel = input.wheel ?? input.steer;
+      this.full = input.gas && Math.abs(wheel) > T.overAt && this.speed > T.topSpeed * T.overFrom ? this.full + dt : 0;
+      if (!this.drift && (pulled || this.full > T.overFor) && Math.abs(this.steer) > 0.2 && this.speed > T.slideFrom) {
         this.drift = Math.sign(this.steer);
         if (!this.sliding) { this.slip = this.#slipNow(); this.slipRate = this.drift * 1.6; this.curve = -this.yaw; } // the rear lets go
         Object.assign(this, { sliding: true, charge: 0, driftTime: 0, loose: 0 });
         this.emit('drift');
       }
-      if (this.sliding) this.#slide(input, pulled, dt); else this.#grip(input, dt);
+      if (this.sliding) this.#slide(input, pulled, wheel, dt); else this.#grip(input, dt);
     } else {
       this.yaw += (-this.steer * 1.1 - this.yaw) * ease(3, dt); // a little say in the air
       this.heading += this.yaw * dt;
@@ -97,7 +104,7 @@ export class Car {
   /** Nose angle minus travel angle, + = nose turned to the right of the way the car is going. */
   #slipNow() { return wrap(Math.atan2(this.vx, this.vz) - this.heading); }
 
-  #slide(input, pulled, dt) {
+  #slide(input, pulled, wheel, dt) {
     const T = TUNE;
     let course = Math.atan2(this.vx, this.vz), v = Math.hypot(this.vx, this.vz);
     this.slip = this.#slipNow(); // walls may have changed it
@@ -106,15 +113,13 @@ export class Car {
     if (this.drift) {
       const pick = (out, mid, inn) => (into > 0 ? mix(mid, inn, into) : mix(mid, out, -into));
       want = this.drift * (pick(T.slipOut, T.slipMid, T.slipIn) + (pulled ? T.slipHeld : 0));
-      curve = this.drift * pick(T.curveOut, T.curveMid, T.curveIn) * Math.sqrt(38 / Math.max(20, v));
+      curve = this.drift * pick(T.curveOut, T.curveMid, T.curveIn) * Math.sqrt(T.topSpeed * 0.83 / Math.max(20, v));
       this.driftTime += dt;
       this.charge = Math.min(1, this.charge + dt * (into > 0.5 ? 0.55 : 0.32) * clamp(Math.abs(this.slip) / 0.35, 0, 1));
-      // Pedal held: flick the wheel hard the other way and the tail swings across into a new drift.
-      // Pedal released: the slide lasts while you steer into it, and straightening up ends it.
-      this.loose = into < (pulled ? -0.6 : 0.12) ? this.loose + dt : 0;
-      if (this.loose > (pulled ? 0.13 : 0.2)) {
-        if (pulled) { this.drift = -this.drift; this.loose = 0; this.emit('flick'); } else this.#endDrift();
-      }
+      // The wheel thrown hard the other way swings the tail across into a new drift. Just straightening up ends it.
+      const flick = wheel * this.drift < (pulled ? -0.6 : -0.8);
+      this.loose = flick || (!pulled && into < 0.12) ? this.loose + dt : 0;
+      if (flick && this.loose > 0.13) { this.drift = -this.drift; this.loose = 0; this.emit('flick'); } else if (this.loose > 0.24) this.#endDrift();
       if (!input.gas && !input.drift) { this.idle += dt; if (this.idle > 0.25) this.#endDrift(); } else this.idle = 0;
       if (v < T.slideFrom * 0.55) this.#endDrift();
     } else {
@@ -160,7 +165,7 @@ export class Car {
     if (!this.drift) return;
     if (this.charge > 0.35) {
       this.nitro = Math.min(NITRO_CELLS, this.nitro + this.charge);
-      this.boost = Math.max(this.boost, this.charge * 0.55);
+      this.boost = Math.max(this.boost, this.charge ** 1.5 * 0.9); // patience pays: a full charge pushes four times as long as a third of one
       this.emit('driftBoost', this.charge);
     }
     Object.assign(this, { drift: 0, charge: 0, loose: 0, idle: 0 });
@@ -179,7 +184,7 @@ export class Car {
         const bounce = into < -8 && !rail ? 1.35 : 1; // glance off when hit hard, slide along when touched
         this.vx -= hit.nx * into * bounce;
         this.vz -= hit.nz * into * bounce;
-        this.heading += (hit.nx * Math.cos(this.heading) - hit.nz * Math.sin(this.heading)) * Math.sign(end) * Math.min(0.12, -into * 0.004);
+        this.heading += (hit.nx * Math.cos(this.heading) - hit.nz * Math.sin(this.heading)) * Math.sign(end) * Math.min(0.12, Math.max(0.01, -into * 0.004)); // at least a little, so nobody stays stuck nose first
         if (into < -6) this.emit('hit', Math.min(1, -into / 40));
         if (into < -14 && !rail) { this.#endDrift(); this.sliding = false; this.slip = this.slipRate = 0; }
       }

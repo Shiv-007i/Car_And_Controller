@@ -32,13 +32,13 @@ export class Sound {
   update(car, gas, silent) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, set = (p, v, k = 0.05) => p.setTargetAtTime(v, t, k), s = Math.abs(car.speed);
-    const hz = 58 + s * 4.6 + (gas ? 16 : 0) + (car.boost > 0 ? 70 : 0) + (car.grounded ? 0 : 40);
+    const hz = 58 + s * 3.6 + (gas ? 16 : 0) + (car.boost > 0 ? 70 : 0) + (car.grounded ? 0 : 40);
     for (const [o, k] of this.motor.osc) set(o.frequency, hz * k);
-    set(this.motor.tone.frequency, 420 + s * 32 + (gas ? 500 : 0));
-    set(this.motor.gain.gain, silent ? 0 : 0.045 + Math.min(1, s / 46) * 0.06 + (gas ? 0.03 : 0));
+    set(this.motor.tone.frequency, 420 + s * 26 + (gas ? 500 : 0));
+    set(this.motor.gain.gain, silent ? 0 : 0.045 + Math.min(1, s / 64) * 0.06 + (gas ? 0.03 : 0));
     set(this.tyres.g.gain, car.grounded ? Math.min(0.16, Math.max(0, Math.abs(car.side) - 5) * 0.008) : 0);
     set(this.tyres.f.frequency, 1300 + Math.abs(car.side) * 22);
-    set(this.wind.g.gain, Math.min(0.2, (s / 70) ** 2 * 0.2 + (car.boost > 0 ? 0.12 : 0)));
+    set(this.wind.g.gain, Math.min(0.2, (s / 92) ** 2 * 0.2 + (car.boost > 0 ? 0.12 : 0)));
   }
 
   #blip(type, from, to, len, vol) {

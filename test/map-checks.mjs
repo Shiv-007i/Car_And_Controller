@@ -1,33 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { help } from '../src/assist.js';
-import { Car } from '../src/car.js';
 import { MAPS } from '../src/maps/index.js';
-import { Race } from '../src/race.js';
-import { Person } from '../src/driver.js';
+import { lap } from './lap.mjs';
 
 const PEOPLE = { beginner: { reaction: 280, hand: 160, tremor: 2.5, drifts: false, pace: 0.8 }, average: {}, good: { reaction: 120, hand: 350, tremor: 0.8 } };
-function lap(map, traits, seed = 1, laps = 1) {
-  let r = seed * 7919; const random = () => ((r = (r * 16807) % 2147483647) / 2147483647);
-  const track = map.track(), solids = map.solids(track), race = new Race(track, laps), car = new Car(race.grid(), map), person = new Person({ ...traits, random });
-  race.phase = 'racing';
-  const seen = { fell: 0, hits: [], missed: 0, stuck: [], air: 0, off: 0 };
-  let slow = 0;
-  for (let i = 0; i < laps * 130 * 120 && race.phase !== 'done'; i++) {
-    const input = person.step(car, track, race.mark);
-    car.step({ ...input, steer: help(input.steer, car, race) }, solids, 1 / 120);
-    race.step(car, 1 / 120);
-    car.onRoad = race.off < track.half + 1.5;
-    if (race.off > track.half + 3) seen.off += 1 / 120;
-    slow = race.clock > 2 && Math.hypot(car.vx, car.vz) < 2 ? slow + 1 : 0;
-    if (slow === 240) seen.stuck.push(`${car.x.toFixed(0)},${car.z.toFixed(0)}`);
-    seen.air = Math.max(seen.air, car.airTime);
-    for (const e of car.events.splice(0)) { if (e.type === 'hit') seen.hits.push(`${car.x.toFixed(0)},${car.z.toFixed(0)}`); if (e.type === 'fell') { seen.fell++; race.restartLap(); car.reset(race.grid()); } }
-    for (const e of race.events.splice(0)) if (e.type === 'missed') seen.missed++;
-  }
-  return { race, seen, track };
-}
-
 /** Split over a few files, so they run at the same time. */
 export const checkMaps = (part, parts) => Object.values(MAPS).filter((_, i) => i % parts === part).forEach((map) => {
   const track = map.track(), solids = map.solids(track);
@@ -51,7 +27,7 @@ export const checkMaps = (part, parts) => Object.values(MAPS).filter((_, i) => i
   });
   if (map.loose) test(`${map.id}: loose things stand beside the road, clear of everything`, () => {
     const wrong = [];
-    for (const [model, , radius, , , spots] of map.loose) for (const [x, z] of spots) {
+    for (const [model, , radius, , , spots] of map.loose(track)) for (const [x, z] of spots) {
       if (track.at.some((p) => p.y < 4 && Math.hypot(p.x - x, p.z - z) < track.edge + radius)) wrong.push(`${model} ${x},${z} on the road`);
       if ([...solids.walls(x, z, radius, 0.4, 3)].length) wrong.push(`${model} ${x},${z} inside something`);
     }

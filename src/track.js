@@ -3,6 +3,18 @@
 
 /** Points along part of a circle. Angles in degrees, 0 = +x, 90 = +z. */
 export const arc = (cx, cz, r, from, to, steps = 4, y0 = 0, y1 = y0) => Array.from({ length: steps + 1 }, (_, i) => { const t = i / steps, a = (from + (to - from) * t) * Math.PI / 180; return [cx + Math.cos(a) * r, cz + Math.sin(a) * r, y0 + (y1 - y0) * t]; });
+/** A route along streets: straight pieces whose corners are rounded with radius r. route: [x, z, height] at every corner, a closed loop starting on a straight. */
+export function streets(route, r) {
+  const out = [], n = route.length, unit = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
+  route.forEach((b, i) => {
+    const a = route[(i + n - 1) % n], c = route[(i + 1) % n], h = b[2] ?? 0, [ux, uz] = unit(a, b), [vx, vz] = unit(b, c);
+    if (Math.abs(ux * vz - uz * vx) < 0.05) out.push([b[0], b[1], h]); // straight on
+    else for (let k = 0; k <= 4; k++) { const t = k / 8 * Math.PI, s = Math.sin(t), q = 1 - Math.cos(t); out.push([b[0] - ux * r * (1 - s) + vx * r * q, b[1] - uz * r * (1 - s) + vz * r * q, h]); }
+    const far = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    for (let d = 45; d < far - r - 25; d += 45) if (d > r + 20) out.push([b[0] + vx * d, b[1] + vz * d, h + ((c[2] ?? 0) - h) * d / far]);
+  });
+  return out;
+}
 export const CURB = 1.2;
 
 export class Track {

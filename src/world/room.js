@@ -138,11 +138,15 @@ export function buildRoom(scene) {
   top.receiveShadow = top.castShadow = true;
   const legs = new THREE.Group();
   legs.add(mesh(box(DESK.hw * 2 - 10, 14, DESK.hd * 2 - 10, 1), paint('#6B3A22', { rough: 0.8 }), 0, -14, 0));
-  for (const x of [-1, 1]) for (const z of [-1, 1]) legs.add(mesh(cyl(6, 4, 145, 10), paint('#6B3A22', { rough: 0.8 }), x * 150, -92, z * 82));
+  for (const x of [-1, 1]) for (const z of [-1, 1]) legs.add(mesh(cyl(6, 4, 145, 10), paint('#6B3A22', { rough: 0.8 }), x * (DESK.hw - 20), -92, z * (DESK.hd - 18)));
   const sky = new THREE.Mesh(new THREE.PlaneGeometry(1500, 620), sunsetSky());
   sky.position.set(0, 170, -430);
-  scene.add(top, bake(legs), sky, windowWall(), curtain(-190, 0.12), curtain(190, -0.12), backOfRoom(), beams([[-120, 20, 60], [-60, 50, 44], [10, 10, 70], [60, 40, 44], [130, 0, 60]], SUN), drift(420, { area: [300, 46, 190], sway: 5 }));
-  hills(scene);
+  // The room was built around a smaller desk, so it grows with it.
+  const room = new THREE.Group();
+  room.scale.setScalar(DESK.hw / 170);
+  room.add(sky, windowWall(), curtain(-190, 0.12), curtain(190, -0.12), backOfRoom());
+  hills(room);
+  scene.add(top, bake(legs), room, beams([[-210, 35, 80], [-105, 90, 60], [20, 20, 90], [105, 70, 60], [230, 0, 80]], SUN), drift(420, { area: [540, 46, 330], sway: 5 }));
 
   return sun;
 }

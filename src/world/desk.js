@@ -46,8 +46,8 @@ export function buildDesk(scene, track, solids) {
   still(F.bookClosed('#7759A8', BOOK.w, BOOK.h, BOOK.d), BOOK.x, BOOK.z);
   still(F.bookClosed('#3E7C82', L.STEP.w, L.STEP.h, L.STEP.d), L.STEP.x, L.STEP.z);
   put(wedge(DOWN.w, DOWN.d, DOWN.h, '#E69B3A'), DOWN.x, DOWN.z);
-  put(ruler(RULER.w), RULER.x, RULER.z);
-  put(notebook(NOTE.w, NOTE.d), NOTE.x, NOTE.z);
+  put(ruler(RULER.w), RULER.x, RULER.z).scale.z = RULER.d / 16;
+  put(notebook(84, 38), NOTE.x, NOTE.z);
   const keyboard = new Keyboard(KEYS.x, KEYS.z, track);
   scene.add(keyboard);
 
@@ -56,16 +56,16 @@ export function buildDesk(scene, track, solids) {
   scene.add(steam(MUG.x, 21, MUG.z));
 
   const thread = ['#C85B48', '#F6C66D', '#3E7C82', '#7759A8', '#E69B3A', '#7FA07A', '#C85B48'];
-  L.SPOOLS.forEach(([x, z], i) => still(S.spool(thread[i]), x, z, i));
+  L.SPOOLS.forEach(([x, z], i) => still(S.spool(thread[i % 7]), x, z, i));
   for (const [c, x, z, len, turn] of L.PENCILS) still(S.pencil(c, len), x, z, turn);
-  for (const [c, x, z, turn] of L.CRAYONS) still(S.crayon(c), x, z, turn);
+  for (const [c, x, z, , turn] of L.CRAYONS) still(S.crayon(c), x, z, turn);
   still(F.lamp(), LAMP.x, LAMP.z); still(F.plant(), PLANT.x, PLANT.z, 0.4); still(F.pencilCup(), CUP.x, CUP.z, 0.3);
   still(F.puzzleCube(), CUBE.x, CUBE.z, CUBE.turn); still(S.stickyNotes(), NOTES.x, NOTES.z, NOTES.turn); still(S.tapeRoll(), TAPE.x, TAPE.z, TAPE.turn);
   const dominoes = new Dominoes(scene, S.domino('#F7E7C6'), L.DOMINOES);
 
   // The window sill, out of reach.
-  still(F.globe(), -36, -119, 0.5, 12); still(F.cactus(), 40, -119, 0, 12); still(F.cactus(), 56, -121, 2, 12);
-  [[-100, 0], [92, 1], [122, 2]].forEach(([x, seed]) => still(F.polaroid(seed), x, -120, seed * 0.15 - 0.1, 12));
+  still(F.globe(), -36, -207, 0.5, 21); still(F.cactus(), 40, -207, 0, 21); still(F.cactus(), 56, -210, 2, 21);
+  [[-100, 0], [92, 1], [122, 2]].forEach(([x, seed]) => still(F.polaroid(seed), x, -209, seed * 0.15 - 0.1, 21));
 
   const loose = new Loose(scene, solids);
   const at = L.LOOSE;
@@ -90,7 +90,7 @@ export function buildDesk(scene, track, solids) {
       keyboard.update(cars, dt, (k, i) => { hear('key', 0.5, i); bump(); });
       dominoes.update(cars, dt, () => hear('click', 0.6));
       loose.update(cars, dt, (it, power) => hear('knock', power));
-      const a = now * 0.22, path = (t) => new THREE.Vector3(Math.cos(t) * 105, 44 + Math.sin(t * 2.3) * 8, Math.sin(t) * 62 - 5);
+      const a = now * 0.22, path = (t) => new THREE.Vector3(Math.cos(t) * 190, 44 + Math.sin(t * 2.3) * 8, Math.sin(t) * 105 - 5);
       plane.position.copy(path(a));
       plane.lookAt(path(a + 0.05));
       plane.rotateZ(0.42);

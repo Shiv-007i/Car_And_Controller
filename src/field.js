@@ -8,6 +8,7 @@ import { Q } from './quality.js';
 import { Race } from './race.js';
 
 export const STEP = 1 / 120;
+const PERFECT = 0.4; // pressing the gas this many seconds before green gives a flying start
 const POSE = ['x', 'y', 'z', 'heading'], pose = (c) => Object.fromEntries(POSE.map((k) => [k, c[k]]));
 
 export class Field {
@@ -71,12 +72,16 @@ export class Field {
         if (!mine && r.input.nitro && race.phase === 'racing') body.fireNitro();
         body.pull = slipstream(body, others) * (mine ? 1 : r.bot.speed);
         const pedals = racing ? r.input : { steer: r.input.steer ?? 0 };
-        body.step({ ...pedals, steer: help(pedals.steer ?? 0, body, race) }, solids, STEP);
+        body.step({ ...pedals, steer: help(pedals.steer ?? 0, body, race), wheel: pedals.steer ?? 0 }, solids, STEP);
+        r.gasFor = r.input.gas ? (r.gasFor ?? 0) + STEP : 0;
         bump(body, others);
         race.step(body, STEP);
         body.onRoad = race.phase !== 'racing' || race.off < track.half + 1.5;
         for (const e of body.events.splice(0)) { if (e.type === 'fell' && r !== this.me) { race.restartLap(); body.reset(race.grid()); } onCar?.(r, e); }
-        for (const e of race.events.splice(0)) onRace?.(r, e);
+        for (const e of race.events.splice(0)) {
+          if (e.type === 'go' && mine && r.gasFor > 0 && r.gasFor < PERFECT) { body.boost = 0.9; body.emit('start'); }
+          onRace?.(r, e);
+        }
       }
       onStep?.(all);
     }

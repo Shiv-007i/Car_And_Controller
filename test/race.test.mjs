@@ -12,7 +12,7 @@ test('the road is clear, stays on the desk and never touches itself', () => {
   track.at.forEach((p, i) => {
     for (const side of [-1, 0, 1]) {
       const x = p.x + p.tz * side * track.half, z = p.z - p.tx * side * track.half;
-      assert.ok(Math.abs(x) < 168 && Math.abs(z) < 98, `off the desk at ${x}, ${z}`);
+      assert.ok(Math.abs(x) < 298 && Math.abs(z) < 174, `off the desk at ${x}, ${z}`);
       const here = solids.height(p.x, p.z, 9);
       for (const w of solids.walls(x, z, 0.1, here + 1.4, here + 3)) if (w.solid.tag !== 'book') assert.fail(`blocked at ${x.toFixed(0)}, ${z.toFixed(0)} by ${JSON.stringify(w.solid)}`);
     }
@@ -81,11 +81,11 @@ test('restarting a lap keeps the lap number and the race clock, and starts the l
   follow(race, -6, track.count + 3);
   assert.deepEqual(names(race), ['lap']); assert.ok(race.times[1] < race.clock - clock + 0.01);
 });
-test('guardrails line the corners only, and stop a car that does not turn', () => {
+test('guardrails line the corners and the way out of them, and stop a car that does not turn', () => {
   assert.ok(solids.rails.length > 60);
   const straight = track.at.filter((p, i) => [-12, -6, 0, 6, 12].every((k) => Math.abs(track.get(i + k).bend) < 0.01)), railed = straight.filter((p) => solids.rails.some((r) => Math.hypot(r.x - p.x, r.z - p.z) < track.half + 3));
-  assert.ok(straight.length > 50 && railed.length < straight.length * 0.1, `${railed.length} of ${straight.length} straight samples have a rail`);
-  for (const start of [50, 520, 660]) for (const v of [30, 46]) {
+  assert.ok(straight.length > 50 && railed.length < straight.length * 0.4, `${railed.length} of ${straight.length} straight samples have a rail`);
+  for (const start of [100, 470, 1370]) for (const v of [30, 64]) {
     const p = track.get(start), car = new Car({ x: p.x, z: p.z, heading: p.heading });
     Object.assign(car, { y: 0, grounded: true, vx: p.tx * v, vz: p.tz * v });
     let met = false;
@@ -111,14 +111,14 @@ for (const [name, traits] of Object.entries(PEOPLE)) test(`a ${name} person with
     const race = new Race(track, 3), car = new Car(race.grid()), person = new Person({ ...traits, random });
     race.phase = 'racing';
     let fell = 0;
-    for (let i = 0; i < 160 * 120 && race.phase !== 'done'; i++) {
+    for (let i = 0; i < 260 * 120 && race.phase !== 'done'; i++) {
       const input = person.step(car, track, race.mark);
-      car.step({ ...input, steer: help(input.steer, car, race) }, solids, 1 / 120);
+      car.step({ ...input, steer: help(input.steer, car, race), wheel: input.steer }, solids, 1 / 120);
       race.step(car, 1 / 120);
       car.onRoad = race.off < track.half + 1.5;
       if (car.events.splice(0).some((e) => e.type === 'fell')) { fell++; race.restartLap(); car.reset(race.grid()); }
     }
-    assert.ok(race.phase === 'done' && fell === 0 && race.times.every((s) => s < 50), JSON.stringify({ seed, times: race.times, fell }));
+    assert.ok(race.phase === 'done' && fell === 0 && race.times.every((s) => s < 90), JSON.stringify({ seed, times: race.times, fell }));
   }
 });
 test('steering help never fights a player who steers hard, and is off outside the race', () => {

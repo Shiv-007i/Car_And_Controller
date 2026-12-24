@@ -1,18 +1,16 @@
-import { arc } from '../track.js';
 import { makeMap } from './build.js';
 
 const jar = (x, z, seed) => ['kitchen.spiceJar', [seed], x, z, seed, { r: 4.5, h: 13 }];
 
 export const breakfast = makeMap({
-  id: 'breakfast', world: 'kitchen', mood: 'day', name: 'Breakfast Rush', about: 'Weave along the counter edge, then fly over the whole kitchen.', laps: 2, exposure: 0.78, scale: 1.5,
-  size: [285, 106], half: 7.5, bank: 0.16, pads: [0.03, 0.12, 0.8],
+  id: 'breakfast', world: 'kitchen', mood: 'day', name: 'Breakfast Rush', about: 'Weave along the counter edge, then fly over the whole kitchen.', laps: 2, exposure: 0.78, scale: 1.75,
+  size: [285, 106], half: 8.5, bank: 0.16, pads: [0.02, 0.752, 0.91],
   points: [
-    [-60, -84], [-120, -84], [-180, -84], ...arc(-212, -44, 40, -90, -180), [-252, -10], ...arc(-212, 26, 40, 180, 90), // round the toaster
-    [-150, 80], [-90, 60], [-30, 82], [30, 60], [90, 80], [150, 72], ...arc(206, 36, 40, 90, 0), // the wave
-    [246, 14], ...arc(206, 4, 40, 0, -90), [150, -30], [90, -42], [40, -36], ...arc(14, -14, 22, -90, -270, 6), // back through the jars
-    [60, 14, 2], [110, 6, 7], ...arc(150, -14, 28, 90, 0, 3, 11, 13), ...arc(150, -56, 28, 0, -90, 3, 13, 12), [90, -84, 8], [30, -84, 3], [-10, -84, 0.5], // over the top
+    [-60, -86], [-120, -86], [-180, -84], [-232, -74], [-258, -36], [-242, 4], [-258, 44], [-236, 80], [-194, 82], [-164, 58], [-124, 50], [-92, 76], [-50, 86], [-16, 58], [24, 50], [56, 76], [96, 86], [130, 62], // round the toaster and down the wave
+    [168, 58], [204, 80], [248, 74], [266, 38], [254, 0], [236, -34], [198, -44], [160, -32], [122, -18], [84, -38], [48, -20], [10, -40], [-28, -28], [-66, -28], [-88, 6], [-60, 30], // back through the jars
+    [-14, 24, 1], [38, 14, 4], [84, 10, 8], [128, 12, 11], [154, -8, 13], [158, -46, 13], [138, -78, 12], [90, -86, 8], [40, -86, 4], [-10, -86, 1], // over the top
   ],
-  kickers: [[0.42, 0, 9, 14, 3]],
+  kickers: [[0.768, 0, 9, 14, 3]],
   props: [
     ['kitchen.toaster', [], -206, -20, 0.3, { w: 34, d: 18, h: 24 }], ['kitchen.kettle', [], -196, 34, 0.6, { r: 15, h: 34 }], ['kitchen.stove', [], 212, 20, 0, { w: 60, d: 60, h: 4.4 }], ['kitchen.pot', [], 212, 20, 0.4, { r: 18, h: 24 }, 5],
     ['kitchen.cuttingBoard', [], -100, 6, 0.2, { w: 50, d: 34, h: 2.4 }], ['kitchen.cheeseWedge', [], -60, -30, 0.4, { w: 26, d: 16, h: 11 }], ['kitchen.plateStack', [], -140, 30, 0, { r: 17, h: 9 }], ['kitchen.bananas', [], -20, 24, 0.4, { w: 24, d: 10, h: 8 }],

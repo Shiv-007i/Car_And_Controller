@@ -12,7 +12,7 @@ const radius = (car) => { const a = Math.atan2(car.vx, car.vz); return (world, i
 
 test('gas goes forward, brake stops, then reverses', () => {
   const { world, car } = setup(3);
-  assert.ok(car.z > 60 && car.speed > 35 && car.speed < 46.1, `speed ${car.speed}`);
+  assert.ok(car.z > 60 && car.speed > 50 && car.speed < TUNE.topSpeed + 0.1, `speed ${car.speed}`);
   drive(car, world, { brake: true }, 0.7);
   assert.ok(Math.abs(car.speed) < 6, `after braking ${car.speed}`);
   drive(car, world, { brake: true }, 1.5);
@@ -41,7 +41,7 @@ test('a drift points the nose into the turn, keeps its speed and refills nitro',
 test('steering in tightens a drift, steering out opens it', () => {
   const at = (steer) => { const { world, car } = setup(2.5); drive(car, world, { gas: true, drift: true, steer: 1 }, 0.5); drive(car, world, { gas: true, drift: true, steer }, 0.8); return radius(car)(world, { gas: true, drift: true, steer }); };
   const [tight, middle, wide] = [at(1), at(0.05), at(-0.5)];
-  assert.ok(tight < 26 && tight < middle * 0.75 && middle < wide * 0.75, `${tight} ${middle} ${wide}`);
+  assert.ok(tight < 30 && tight < middle * 0.75 && middle < wide * 0.75, `${tight} ${middle} ${wide}`);
 });
 test('the drift carries on without the pedal while steering in, and straightening up ends it smoothly', () => {
   const { world, car } = setup(2.5);
@@ -64,10 +64,10 @@ test('nitro is faster than flat out, uses a charge, fades, and braking cuts it',
   const { world, car } = setup(3);
   assert.ok(car.fireNitro());
   drive(car, world, { gas: true }, 1.2);
-  assert.ok(car.speed > 58, `nitro ${car.speed}`);
+  assert.ok(car.speed > TUNE.topSpeed + 14, `nitro ${car.speed}`);
   assert.equal(car.nitro, 2);
   drive(car, world, { gas: true }, 5);
-  assert.ok(car.speed < 48);
+  assert.ok(car.speed < TUNE.topSpeed + 3);
   car.fireNitro(); drive(car, world, { gas: true }, 0.4); drive(car, world, { brake: true }, 1);
   assert.ok(car.speed < 5 && car.boost === 0);
 });
@@ -89,7 +89,7 @@ test('a ramp launches the car and it lands', () => {
   assert.ok(car.grounded && car.y === 0);
 });
 test('the keyboard can be driven onto from every open side, fast or slow, and drifted on', () => {
-  for (const [x, z, heading] of [[KEYS.x, -20, Math.PI], [-15, KEYS.z, -Math.PI / 2], [-15, -84, -Math.PI / 2], [-40, -25, -2.4], [-126, -20, Math.PI]]) for (const run of [0, 20]) {
+  for (const [x, z, heading] of [[KEYS.x + 40, KEYS.z + 40, Math.PI], [KEYS.x + 90, KEYS.z, -Math.PI / 2], [KEYS.x + 90, KEYS.z - 18, -Math.PI / 2], [KEYS.x + 82, KEYS.z + 34, -2.1]]) for (const run of [0, 20]) {
     const world = desk.solids(desk.track()), car = new Car({ x, z, heading });
     drive(car, world, {}, 1);
     car.vx = Math.sin(heading) * run; car.vz = Math.cos(heading) * run;
