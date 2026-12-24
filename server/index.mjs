@@ -16,8 +16,8 @@ const DEV = process.argv.includes('--dev');
 const PUBLIC = process.env.PUBLIC === '1';
 const PORT = Number(process.env.PORT) || 3210; // this laptop: plain http, localhost counts as secure
 const PHONE_PORT = Number(process.env.PHONE_PORT) || 8443; // phones: https, or tilt stays silent
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json' };
-const PAGES = { '/': '/index.html', '/play': '/play.html', '/test': '/test.html' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.webm': 'video/webm', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json' };
+const PAGES = { '/': '/index.html', ...Object.fromEntries(['tracks', 'multiplayer', 'records', 'garage', 'how-to-play', 'race', 'play', 'test'].map((p) => [`/${p}`, `/${p}.html`])) };
 
 const vite = DEV && await (await import('vite')).createServer({ root: ROOT, appType: 'mpa', server: { middlewareMode: true, hmr: false, ws: false, allowedHosts: true, fs: { deny: ['.certs/**', '.env*', '.git/**', '.gemini-team/**'] } } });
 

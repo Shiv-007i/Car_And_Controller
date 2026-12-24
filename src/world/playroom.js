@@ -54,7 +54,7 @@ function windowPane([hw, hd], night) {
   return w;
 }
 
-export function dress({ scene, map, night }) {
+export function dress({ scene, map, track, night }) {
   const from = night ? [0.35, 0.75, -0.6] : [0.45, 0.8, -0.5], [hw, hd] = map.size;
   const sun = light(scene, night
     ? { tint: '#D9D6FF', power: 4.6, from, sky: '#A79BE6', ground: '#A0606A', soft: 2.5, air: '#5A4A86', near: 260, far: 1100, mirror: { sky: '#6E7BE0', ground: '#5A3550', glow: '#FFB46A' } }
@@ -63,7 +63,7 @@ export function dress({ scene, map, night }) {
 
   const lamps = [];
   const glow = (x, y, z, tint, power, reach) => { lamps.push({ x, y, z, color: tint, power, reach }); if (night) scene.add(pool(x, z, reach * 0.9, tint, power * 0.16)); };
-  for (const [name, , x, z, turn = 0] of map.props) {
+  for (const [name, , x, z, turn = 0] of map.placed(track)) {
     if (name.endsWith('rocketLamp')) glow(x, 34, z, '#FFB46A', night ? 2.6 : 0.4, 100);
     if (name.endsWith('streetLamp')) glow(x + Math.cos(turn) * 6, 20, z - Math.sin(turn) * 6, '#FFD08A', night ? 1.8 : 0, 46);
   }

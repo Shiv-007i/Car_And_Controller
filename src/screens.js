@@ -2,6 +2,7 @@
 import { CARS } from './cars/index.js';
 import { MAPS } from './maps/index.js';
 import { clockText } from './race.js';
+import { KMH } from './track-facts.js';
 
 export const $ = (id) => document.getElementById(id);
 const all = (q) => [...document.querySelectorAll(q)];
@@ -19,16 +20,8 @@ export function toast(text, ms = 1300) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), ms);
 }
 
-/** The track cards. pick(id) is called on a click. */
-export function buildTracks(pick) {
-  $('tracks').replaceChildren(...Object.values(MAPS).map((m) => {
-    const b = make('button', { type: 'button', className: 'track', title: m.about, onclick: () => pick(m.id) }, make('img', { src: `/maps/${m.id}.jpg`, alt: '', loading: 'lazy' }), make('span', { textContent: m.name }), make('small'));
-    b.dataset.id = m.id; b.setAttribute('role', 'radio');
-    return b;
-  }));
-}
-export function showSetup({ map, car, laps, rivals, bests }) {
-  for (const b of $('tracks').children) { b.setAttribute('aria-checked', b.dataset.id === map); const best = bests?.(b.dataset.id); b.lastChild.textContent = best ? clockText(best) : ''; b.lastChild.hidden = !best; }
+/** What the host picked, in the room. */
+export function showSetup({ map, car, laps, rivals }) {
   for (const e of all('.car-name')) { e.textContent = CARS[car].name; tint(e, car); }
   for (const e of all('output.laps')) e.textContent = laps;
   for (const e of all('output.rivals')) e.textContent = rivals;
@@ -87,13 +80,17 @@ export function showHud({ race, car, laps, order, me, best, gap, finished }) {
   const key = order.map((r) => r.id).join() + finished.length;
   if ($('order').dataset.key !== key) { $('order').dataset.key = key; $('order').replaceChildren(...order.map((r) => tint(make('li', { className: r === me ? 'me' : '' }, make('i'), make('span', { textContent: `${finished.includes(r.id) ? '⚑ ' : ''}${r.name}` })), r.car))); }
 }
-export function showSpeed(car) {
-  $('speed').textContent = Math.round(Math.hypot(car.vx, car.vz) * 2);
-  $('drift').classList.toggle('on', car.drift !== 0);
-  if (!car.drift) return;
-  $('drift').firstChild.textContent = `Drift ${car.driftTime.toFixed(1)}s`;
-  $('drift').style.setProperty('--full', `${car.charge * 100}%`);
-  $('drift').style.setProperty('--heat', car.charge > 0.8 ? '#ff4fa0' : '#7fe3ff');
+export function showSpeed(car) { $('speed').textContent = Math.round(Math.hypot(car.vx, car.vz) * KMH); }
+/** The drift counter: shown while sliding, and until the chain is banked or lost. */
+export function showDrift(score, car) {
+  const on = score.points > 60;
+  $('drift').classList.toggle('on', on);
+  if (!on) return;
+  $('drift-name').textContent = score.name;
+  $('drift-points').textContent = (Math.round(score.points / 10) * 10).toLocaleString('en');
+  $('drift-times').textContent = `× ${score.times}`;
+  $('drift').style.setProperty('--full', `${car.drift ? car.charge * 100 : 0}%`);
+  $('drift').style.setProperty('--heat', car.charge > 0.95 ? '#ff4fa0' : car.charge > 0.65 ? '#ffc53d' : '#7fe3ff');
 }
 
 /** The little map: the road is drawn once, the cars again and again. */

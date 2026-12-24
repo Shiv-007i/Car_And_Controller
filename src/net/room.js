@@ -2,7 +2,8 @@
 import { Rival } from './rival.js';
 import { pack, unpack } from './wire.js';
 
-const KEY = 'tilt-race-room';
+const KEY = 'tilt-race-room'; // this tab's seat, so a reload gets it back
+const seat = { get() { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { if (v) sessionStorage.setItem(KEY, JSON.stringify(v)); else sessionStorage.removeItem(KEY); } catch { /* not remembered */ } } };
 
 export class Room extends EventTarget {
   state = null; rivals = new Map(); offset = 0; delay = null;
@@ -11,7 +12,8 @@ export class Room extends EventTarget {
   /** where: a room number, 'quick' or 'new'. */
   constructor({ name, car, where }) {
     super();
-    this.#asked = { t: 'enter', name, car, room: where };
+    const saved = seat.get();
+    this.#asked = { t: 'enter', name, car, room: where, key: saved?.room === where ? saved.key : undefined };
     this.#open();
     this.clock = setInterval(() => this.#sync(), 2500);
   }
@@ -43,6 +45,7 @@ export class Room extends EventTarget {
     else if (m.t === 'no') this.#end(m.why);
     else if (m.t === 'room') {
       this.#asked.room = m.code;
+      seat.set({ room: m.code, key: this.#asked.key });
       const was = this.state;
       this.state = m;
       for (const s of m.seats) { const r = this.rivals.get(s.id); if (!r || r.car !== s.car) this.rivals.set(s.id, new Rival(s)); else r.name = s.name; }
@@ -64,6 +67,7 @@ export class Room extends EventTarget {
   leave() {
     if (this.#closed) return;
     this.say({ t: 'leave' });
+    seat.set(null);
     this.#closed = true;
     clearInterval(this.clock);
     this.ws.close();

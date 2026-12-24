@@ -20,7 +20,7 @@ const { MAPS } = await import('../src/maps/index.js');
 const { CARS } = await import('../src/cars/index.js');
 for (const map of Object.values(MAPS)) if (map.world) test(`${map.id}: every prop can be built, stands on the ground and fits what the car bumps into`, async () => {
   const mod = await import(`../src/props/${map.world}.js`), wrong = [], seen = new Map();
-  const models = [...map.placed(map.track()).map(([m, a, , , , s]) => [m, a, s]), ...map.loose.map(([m, a]) => [m, a, null])];
+  const models = [...map.placed(map.track()).map(([m, a, , , , s]) => [m, a, s]), ...map.loose(map.track()).map(([m, a]) => [m, a, null])];
   for (const [name, args, shape] of models) {
     const key = name + JSON.stringify(args);
     if (seen.has(key)) continue;
@@ -49,7 +49,7 @@ for (const level of [0, 1, 2]) test(`no broken shapes at graphics level ${level}
   for (const id in CARS) look(id, buildCar(id).root);
   for (const map of Object.values(MAPS)) if (map.world) {
     const mod = await import(`../src/props/${map.world}.js`), seen = new Set();
-    for (const [name, args] of [...map.placed(map.track()), ...map.loose]) { const key = name + JSON.stringify(args); if (!seen.has(key)) { seen.add(key); look(key, mod[name.split('.')[1]](...args)); } }
+    for (const [name, args] of [...map.placed(map.track()), ...map.loose(map.track())]) { const key = name + JSON.stringify(args); if (!seen.has(key)) { seen.add(key); look(key, mod[name.split('.')[1]](...args)); } }
   }
   setLevel(1);
   assert.deepEqual([...new Set(wrong)], []);

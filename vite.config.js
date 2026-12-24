@@ -1,5 +1,14 @@
+import fs from 'node:fs';
 import { defineConfig } from 'vite';
 
+const PAGES = ['index', 'tracks', 'multiplayer', 'records', 'garage', 'how-to-play', 'race', 'play', 'test'];
+/** Every page is its own HTML file. What they share is written once in src/pages/parts and put in the place of <!-- part: name -->. */
+const parts = {
+  name: 'parts',
+  transformIndexHtml: { order: 'pre', handler: (html, { path }) => html.replace(/ *<!-- part: (\w+) -->\n/g, (_, name) => fs.readFileSync(new URL(`src/pages/parts/${name}.html`, import.meta.url), 'utf8').replace(`href="${path.replace('.html', '')}"`, '$& aria-current="page"')) },
+};
+
 export default defineConfig({
-  build: { target: 'esnext', chunkSizeWarningLimit: 2000, rollupOptions: { input: ['index.html', 'play.html', 'test.html'] } },
+  plugins: [parts],
+  build: { target: 'esnext', chunkSizeWarningLimit: 2000, rollupOptions: { input: PAGES.map((p) => `${p}.html`) } },
 });

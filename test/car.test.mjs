@@ -115,3 +115,27 @@ test('the body leans out of the turn, dives under braking, and bounces before it
   assert.ok(Math.abs(after.s.roll) < 0.01, 'and then rest');
   for (const dt of [1 / 144, 1 / 60, 1 / 12]) { const s = new Suspension(); for (let i = 0; i < 4 / dt; i++) s.step(Math.sin(i) * 400, 0, i % 9 > 2, dt); assert.ok(s.press.every((p) => Math.abs(p) <= 0.35)); }
 });
+test('no drift button: a brake tap with the gas down, or full lock at speed, lets the tail go; plain braking does not', () => {
+  const after = (run) => { const { world, car } = setup(2.5); run((input, s) => drive(car, world, input, s)); return car; };
+  const tap = after((go) => { go({ gas: true, steer: 0.6 }, 0.2); go({ gas: true, brake: true, steer: 0.6 }, 0.12); go({ gas: true, steer: 0.6 }, 0.6); });
+  assert.equal(tap.drift, 1);
+  assert.equal(after((go) => go({ gas: true, steer: 1 }, 0.7)).drift, 1);
+  assert.equal(after((go) => go({ gas: true, steer: 0.7 }, 1.5)).drift, 0);
+  assert.equal(after((go) => go({ brake: true, steer: 0.7 }, 0.5)).drift, 0);
+  // Steering help may turn the wheels fully, but only the player's own hands start a slide.
+  assert.equal(after((go) => go({ gas: true, steer: 1, wheel: 0.5 }, 1)).drift, 0);
+});
+test('lifting off the gas ends a slide, and a hard flick swings into the next one', () => {
+  const { world, car } = setup(2.5);
+  drive(car, world, { gas: true, brake: true, steer: 1 }, 0.2); drive(car, world, { gas: true, steer: 0.9 }, 0.6);
+  assert.equal(car.drift, 1);
+  drive(car, world, { gas: true, steer: -1 }, 0.5);
+  assert.equal(car.drift, -1);
+  drive(car, world, { steer: -0.6 }, 0.6);
+  assert.equal(car.drift, 0);
+});
+test('a guardrail lets a car outside come back to the road, and keeps one on the road there', () => {
+  const run = (from) => { const { world } = setup(); world.box(0, 0, 0.8, 400, 3.6, { tag: 'rail', road: 1 }); const car = new Car({ x: from, z: -100, heading: from > 0 ? -0.3 : 0.3 }); drive(car, world, { gas: true }, 3); return car.x; };
+  assert.ok(run(-8) > 5, `from outside: ${run(-8)}`);
+  assert.ok(run(8) > 1, `from the road: ${run(8)}`);
+});

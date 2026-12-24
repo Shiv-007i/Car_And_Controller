@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- part: head -->
+  <title>Tracks, TILT//RACE</title>
+  <meta name="description" content="Ten long toy car tracks, from a sunset desk to a frozen dinner table.">
+  <link rel="stylesheet" href="/src/pages/pages.css">
+</head>
+<body>
+  <!-- part: nav -->
+  <main>
+    <h1>Pick a track</h1>
+    <div id="tracks" role="radiogroup" aria-label="Track"></div>
+  </main>
+  <form id="setup" class="bar">
+    <div class="picked"><b id="picked"></b><a href="/garage" id="your-car"></a></div>
+    <div class="field"><span>Laps</span><div class="step"><button type="button" data-laps="-1" aria-label="Fewer laps">−</button><output id="laps"></output><button type="button" data-laps="1" aria-label="More laps">+</button></div></div>
+    <div class="field"><span>Computer rivals</span><div class="step"><button type="button" data-rivals="-1" aria-label="Fewer rivals">−</button><output id="rivals"></output><button type="button" data-rivals="1" aria-label="More rivals">+</button></div></div>
+    <button class="big" type="submit" data-main="Start race">Start race</button>
+  </form>
+  <!-- part: phone -->
+  <script type="module" src="/src/pages/tracks.js"></script>
+</body>
+</html>

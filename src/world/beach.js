@@ -258,7 +258,7 @@ export function dress({ scene, map, track, night }) {
 
   // Baked lamp light entries for any glowing props on the map
   const lamps = [];
-  for (const [model, , x, z, , , y = 0] of (track ? map.placed(track) : map.props)) {
+  for (const [model, , x, z, , , y = 0] of map.placed(track)) {
     if (model.endsWith('lighthouse')) lamps.push({ x, y: y + 108, z, color: '#FFE7B0', power: night ? 3.2 : 0.4, reach: 160 });
   }
 

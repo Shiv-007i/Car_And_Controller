@@ -1,0 +1,49 @@
+<!doctype html><meta charset="utf-8"><title>Pictures</title><style>body{margin:0;background:#333;color:#fff}canvas{width:960px;height:600px;display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// Dev only: takes the pictures the pages use. Run `node test/save-pictures.mjs` beside `npm run dev`, then call
+// cars(), photo('desk', 0.2) or film() here.
+import * as THREE from 'three/webgpu'; import { buildCar } from '/src/car-model.js'; import { CARS } from '/src/cars/index.js'; import { Engine } from '/src/engine.js'; import { Field } from '/src/field.js'; import { Q, setLevel } from '/src/quality.js'; import { light } from '/src/world/stage.js';
+const save = (name, blob) => fetch(`http://localhost:3299/${name}`, { method: 'POST', body: blob }).then((r) => r.text()), canvas = document.getElementById('c');
+const blobOf = (c, type, q) => new Promise((r) => c.toBlob(r, type, q));
+window.cars = async () => {
+  const c = document.createElement('canvas'), r = new THREE.WebGPURenderer({ canvas: c, antialias: true, alpha: true }); await r.init(); r.setSize(360, 240, false); r.setClearColor(0, 0); r.toneMapping = THREE.ACESFilmicToneMapping;
+  for (const id in CARS) {
+    const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(22, 1.5, 0.1, 100), m = buildCar(id); light(s, { tint: '#FFE0BC', power: 4.5, from: [-0.4, 0.8, 0.6], sky: '#D9D4FF', ground: '#9A5A3A', soft: 2.2 }); s.fog = s.background = null;
+    m.update({ x: 0, y: 0, z: 0, heading: 0.75, pitch: 0, roll: 0, speed: 0, side: 0, steer: 0.4, slip: 0, lateral: 0, forward: 0, boost: 0, grounded: true }, {}, 0.001); m.root.traverse((o) => { if (o.material?.blending === THREE.AdditiveBlending) o.visible = false; });
+    s.add(m.root); cam.position.set(0, 4.2, 13); cam.lookAt(0, 0.85, 0); r.render(s, cam); await r.renderAsync?.(s, cam);
+    await save(`public/cars/${id}.webp`, await blobOf(c, 'image/webp', 0.9));
+  }
+  return 'cars done';
+};
+let e = null;
+async function ready() { if (e) return; e = new Engine(); await e.init(canvas); setLevel(2); Q.auto = false; e.fit = () => {}; e.renderer.setPixelRatio(1); e.renderer.setSize(960, 600, false); e.camera.aspect = 1.6; e.camera.updateProjectionMatrix(); }
+/** Lets seven computer cars race until the leader is at share, then hands every picture to shot(field, seconds, dt). */
+async function race(map, share, shot, seconds, cars = 7) {
+  await ready(); const world = await e.load(map), f = new Field(world, 9); e.camera.clearViewOffset();
+  Object.keys(CARS).slice(0, cars).forEach((car, i) => f.add({ id: i, name: car, car, kind: i === cars - 1 ? 'me' : 'bot', place: i })); f.start(); for (const r of f.racers) r.race.phase = 'racing';
+  f.me.race.phase = 'done'; const news = { onStep: (all) => world.update(all, 1 / 120, 0, () => {}, () => {}), onCar: (r, x) => { if (x.type === 'fell') { r.race.restartLap(); r.body.reset(r.race.grid()); } } };
+  const run = (dt) => f.step(dt, { steer: 0, gas: true }, news), at = () => Math.max(...f.racers.map((r) => r.race.mark)) / world.track.count;
+  for (let i = 0; i < 9000 && at() < share; i++) run(1 / 60);
+  let last = performance.now(), start = last;
+  await new Promise((done) => e.renderer.setAnimationLoop((now) => {
+    const dt = Math.min(0.05, (now - last) / 1000), t = (now - start) / 1000; last = now; run(dt); e.particles.update(dt); shot(f, t, dt, world);
+    const lead = f.racers.map((r) => r.seen); e.draw(now, e.camera.position.x, e.camera.position.z, lead); if (t > seconds) { e.renderer.setAnimationLoop(null); done(); }
+  }));
+  const out = f; return out;
+}
+/** A camera beside the road, a little ahead of the leader, looking back at the pack. side, ahead and up in units. */
+const beside = (side, ahead, up, fov = 38) => { let p = null, look = null; return (f, t, dt, w) => {
+  const order = [...f.racers].sort((a, b) => b.race.progress - a.race.progress), c = order[0].seen, m = order[0].race.mark, q = w.track.get(m + ahead / w.track.gap), want = new THREE.Vector3(q.x + q.tz * side, w.track.surface(q, 0) + up, q.z - q.tx * side), eye = new THREE.Vector3(c.x, c.y + 1.2, c.z);
+  p = p ? p.lerp(want, 1 - Math.exp(-3 * dt)) : want.clone(); look = look ? look.lerp(eye, 1 - Math.exp(-9 * dt)) : eye.clone();
+  e.camera.position.copy(p); e.camera.fov = fov; e.camera.updateProjectionMatrix(); e.camera.lookAt(look); e.lens.focus.value = p.distanceTo(look); e.lens.rush.value = 0; }; };
+const behind = () => (f, t, dt) => { e.lens.focus.value = e.chase.update(f.me.seen, dt) + 3; e.lens.rush.value = 0.25; };
+window.photo = async (map, share, how = 'behind', ...args) => { await race(map, share, how === 'behind' ? behind() : beside(...args), 2.5, how === 'behind' ? 4 : 7); return save(`public/maps/${map}.jpg`, await blobOf(canvas, 'image/jpeg', 0.84)); };
+window.film = async (shots) => {
+  await ready(); const rec = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm;codecs=vp9', videoBitsPerSecond: 2_600_000 }), parts = []; rec.ondataavailable = (x) => parts.push(x.data);
+  let first = true;
+  for (const [map, share, seconds, ...args] of shots) { const cam = args.length ? beside(...args) : behind(); let on = false; await race(map, share, (f, t, dt, w) => { cam(f, t, dt, w); if (!on && t > 1.6) { on = true; if (first) { rec.start(); first = false; } else rec.resume(); } }, seconds + 1.6); rec.pause(); }
+  await new Promise((r) => { rec.onstop = r; rec.stop(); }); return save('src/film.webm', new Blob(parts, { type: 'video/webm' }));
+};
+window.still = (name) => blobOf(canvas, 'image/jpeg', 0.84).then((b) => save(name, b));
+window.ready = true;
+</script>

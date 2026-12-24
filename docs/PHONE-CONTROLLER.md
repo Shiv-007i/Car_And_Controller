@@ -31,7 +31,7 @@ You are probably here because someone wants their phone to control a game, and t
 
 **One good find came from checking something dull.** While confirming that the phone page loaded, I also asked the server for its private key, and in developer mode it handed it over. Always ask your server for something it should refuse.
 
-**Then the owner disliked my nitro, and was right.** I had put it on a shake. In a car game people whip the phone over in a fast corner, and to a sensor that looks just like a shake. No threshold separates the two reliably. Nitro is now a zone above Gas that the same thumb slides up to, and the car game switches shaking off with `pad.useShake = false`. Never give one movement two meanings.
+**Then the owner disliked my nitro, and was right.** I had put it on a shake. In a car game people whip the phone over in a fast corner, and to a sensor that looks just like a shake. No threshold separates the two reliably. Nitro is now a pad of its own under the left thumb, and the car game switches shaking off with `pad.useShake = false`. Never give one movement two meanings.
 
 **More players needed a second network, not a bigger first one.** The phone link stays between one phone and one laptop. Races between laptops use their own room server (`net/race-hub.mjs`), where every laptop decides where its own car is. Mixing the two would have put the distance to the server into the steering.
 
@@ -61,7 +61,7 @@ You are probably here because someone wants their phone to control a game, and t
 6. **When you fix a bug, first write the test that shows it,** and check that it fails on the old code.
 7. **Help the player a little.** Tilt is less exact than a stick. Gentle help makes beginners finish and good players faster.
 8. **Make the phone screen huge and simple.** Players look at the laptop, not at their hands.
-9. **Use zones, not many buttons.** Two pads split in two give four actions, and a thumb slides between them without looking.
+9. **Few, huge pads.** First I put special actions in zones above gas and brake. The owner then asked for the drift button to go, and it drove better without: three pads, and the game works out a drift from tilt, gas and a tap on the brake. Before adding a button, ask if the game can tell from what the hands already do.
 10. **Say what you have not tested.** You cannot feel tilt or hear sound. Tell the owner what only they can judge.
 10. **Do not trust this file over the code.** If they disagree, the code is right, and this file needs fixing.
 

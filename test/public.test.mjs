@@ -12,13 +12,15 @@ test('as a public website: right links, small files, nothing private, and nonsen
   const server = spawn(process.execPath, ['server/index.mjs'], { env: { ...process.env, PUBLIC: '1', PORT: String(PORT), RENDER_EXTERNAL_URL: 'https://race.example' }, stdio: ['ignore', 'pipe', 'inherit'] });
   t.after(() => server.kill());
   await new Promise((ok, no) => { server.stdout.once('data', ok); server.once('exit', no); });
-  for (const page of ['/', '/play', '/play?room=ABCDE', '/share.jpg']) assert.equal((await get(page)).code, 200, page);
+  for (const page of ['/', '/tracks', '/multiplayer', '/records', '/garage', '/how-to-play', '/race', '/play', '/play?room=ABCDE', '/share.jpg', '/maps/city.jpg', '/cars/comet.webp']) assert.equal((await get(page)).code, 200, page);
   assert.ok((await get('/')).body.includes('content="https://race.example/share.jpg"'));
+  const tracks = (await get('/tracks')).body;
+  assert.ok(tracks.includes('href="/tracks" aria-current="page"') && !tracks.includes('<!-- part:'), 'the shared parts are filled in');
   const join = JSON.parse((await get('/api/join?room=ABCDE')).body);
   assert.equal(join.online, true);
   assert.deepEqual(join.links.map((l) => l.link), ['https://race.example/play?room=ABCDE']); // never the server's inner address
   assert.equal(JSON.parse((await get('/api/join?room=%22%3E%3Cb%3E')).body).links[0].link, 'https://race.example/play');
-  const script = (await get('/')).body.match(/\/assets\/index-[^"]+\.js/)[0], whole = await get(script), small = await get(script, { 'accept-encoding': 'gzip' });
+  const script = (await get('/race')).body.match(/\/assets\/race-[^"]+\.js/)[0], whole = await get(script), small = await get(script, { 'accept-encoding': 'gzip' });
   assert.match(whole.headers['cache-control'], /immutable/);
   assert.ok(small.headers['content-encoding'] === 'gzip' && small.size < whole.size / 2);
   for (const path of ['/.certs/cert.json', '/..%2f..%2fpackage.json', '/..%5c..%5cpackage.json', '/server/index.mjs', '/kit/hub.mjs', '/.git/config', '/%zz']) assert.ok((await get(path)).code >= 400, path);

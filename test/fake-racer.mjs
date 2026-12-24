@@ -50,7 +50,7 @@ function friend(name) {
         const input = r.phase === 'lights' ? {} : bot.think(car, r);
         if (input.nitro) car.fireNitro();
         car.pull = slipstream(car, others) * bot.speed;
-        car.step({ ...input, steer: help(input.steer ?? 0, car, r) }, solids, 1 / 120); bump(car, others); r.step(car, 1 / 120); r.events.length = 0;
+        car.step({ ...input, steer: help(input.steer ?? 0, car, r), wheel: input.steer ?? 0 }, solids, 1 / 120); bump(car, others); r.step(car, 1 / 120); r.events.length = 0;
         for (const e of car.events.splice(0)) if (e.type === 'fell') { r.restartLap(); car.reset(r.grid()); }
       }
       if (++ticks % 3 === 0) late(() => ws.readyState === 1 && ws.send(pack([{ ...car, id: state.you, time: Math.round(t), lap: r.phase === 'done' ? 255 : r.lap, mark: r.mark }])));

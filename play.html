@@ -11,24 +11,30 @@
 <body>
   <div id="pad" hidden>
     <div id="slide">◀ slide to steer ▶</div>
-    <div id="left" class="thumb"><div class="high drift"><b>Drift</b></div><div class="low brake"><b>Brake</b></div></div>
+    <div id="left">
+      <div id="nitro" class="pedal"><b>Nitro</b><div id="cells"><i></i><i></i><i></i></div></div>
+      <div id="brake" class="pedal"><b>Brake</b><small>tap in a turn to drift</small></div>
+    </div>
     <div id="middle">
       <p id="line" role="status">Connecting…</p>
-      <svg id="wheel" viewBox="-100 -100 200 200" aria-hidden="true">
-        <circle r="78" fill="none" stroke="#FFF1D6" stroke-width="21"/>
-        <path d="M-72-26A77 77 0 0 1-38-67M72-26A77 77 0 0 0 38-67" fill="none" stroke="#FF6B4A" stroke-width="21"/>
-        <path d="M-74 4C-40-6-22-10 0-10S40-6 74 4L70 22C40 12 26 18 14 34L9 76H-9L-14 34C-26 18-40 12-70 22Z" fill="#FFF1D6"/>
-        <circle r="17" fill="#14306B"/><path d="M-3-10h6v20h-6z" fill="#FFF1D6"/>
-      </svg>
-      <div id="cells"><i></i><i></i><i></i></div>
+      <div id="dial">
+        <svg viewBox="-110 -110 220 220" aria-hidden="true">
+          <circle class="ring" r="101" pathLength="100"/><circle id="ring" class="ring full" r="101" pathLength="100"/>
+          <g id="wheel"><circle r="78" fill="none" stroke="#FFF1D6" stroke-width="21"/>
+          <path d="M-72-26A77 77 0 0 1-38-67M72-26A77 77 0 0 0 38-67" fill="none" stroke="#FF6B4A" stroke-width="21"/>
+          <path d="M-68-9L-46-9M68-9L46-9M0 68V46" stroke="#FFF1D6" stroke-width="20"/></g>
+        </svg>
+        <p id="speed"><b>0</b><span>km/h</span></p>
+      </div>
+      <p id="score"><b></b> <em></em></p>
       <div class="tools"><button id="center" type="button">Set straight</button><button id="mode" type="button">Touch steer</button><button id="reset" type="button">Restart lap</button></div>
     </div>
-    <div id="right" class="thumb"><div class="high nitro"><b>Nitro</b></div><div class="low gas"><b>Gas</b></div></div>
+    <div id="gas" class="pedal"><b>Gas</b></div>
     <div id="choose"><button id="before" type="button" aria-label="Previous car">◀</button><b id="car"></b><button id="after" type="button" aria-label="Next car">▶</button><button id="action" type="button">Start</button></div>
   </div>
   <div id="join">
     <h1>Tilt<i>//</i>Race</h1>
-    <p>Tap, then hold the phone sideways like a steering wheel. Level is straight.</p>
+    <p>Tap, then hold the phone sideways like a steering wheel. Gas is under your right thumb, brake and nitro under your left.</p>
     <label id="ask" hidden>Open this site on a laptop, then type the phone code it shows <input id="room" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE"></label>
     <p id="wrong" role="alert"></p>
     <button id="start" type="button">Take the wheel</button>

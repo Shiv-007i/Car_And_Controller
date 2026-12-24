@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- part: head -->
+  <title>Multiplayer, TILT//RACE</title>
+  <meta name="description" content="Race up to seven other people, each with a phone as the steering wheel.">
+  <link rel="stylesheet" href="/src/pages/pages.css">
+</head>
+<body class="multiplayer">
+  <!-- part: nav -->
+  <main>
+    <h1>Multiplayer</h1>
+    <p class="lead">Up to 8 cars in every race. Computer drivers take the free seats.</p>
+    <label class="name">Your name <input id="name" maxlength="14" autocomplete="nickname" spellcheck="false" placeholder="Racer"></label>
+    <p id="news" class="news" role="alert"></p>
+    <div class="doors">
+      <a id="invited" class="door hot" href="/race" hidden><b>Join your friend</b><span id="invited-to"></span></a>
+      <a id="quick" class="door hot" href="/race?room=quick" data-main="Quick race"><b>Quick race</b><span>Meet other players right now</span></a>
+      <a id="create" class="door" href="/race?room=new"><b>Play with friends</b><span>Open a private room and share its number</span></a>
+    </div>
+    <form id="enter"><label>Room number <input id="number" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="000 000"></label><button type="submit">Join</button></form>
+  </main>
+  <!-- part: phone -->
+  <script type="module" src="/src/pages/multiplayer.js"></script>
+</body>
+</html>

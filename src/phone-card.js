@@ -1,0 +1,24 @@
+// The card with the QR code. The same on every page: it says how to connect a phone, or that one is connected.
+const $ = (id) => document.getElementById(id);
+
+/** changed(on): a phone joined or left. */
+export function phoneCard(phones, changed = () => {}) {
+  const set = (on) => { document.body.classList.toggle('with-phone', on); changed(on); };
+  phones.addEventListener('join', () => set(true));
+  phones.addEventListener('leave', () => set(false));
+  phones.addEventListener('busy', () => { $('link').textContent = 'Too many phones are connected right now. You can still drive with the keyboard.'; });
+  phones.addEventListener('room', (e) => show(e.detail.room).catch(() => { $('link').textContent = 'The game server is not answering. Reload the page to try again.'; }));
+  if (phones.seats.size) set(true); // a phone can be quicker than the page
+}
+
+async function show(code) {
+  const { online, links } = await (await fetch(`/api/join?room=${code}`)).json();
+  let i = 0;
+  const put = () => { $('qr').innerHTML = links[i].qr; $('link').textContent = online ? '' : links[i].link; };
+  if (!links.length) { $('link').textContent = 'This computer is not on a network. Connect to Wi-Fi and reload.'; return; }
+  $('warning').hidden = online; $('typed').hidden = !online;
+  $('site').textContent = `${location.host}/play`; $('code').textContent = code;
+  $('other').hidden = links.length < 2;
+  $('other').onclick = () => { i = (i + 1) % links.length; put(); };
+  put();
+}

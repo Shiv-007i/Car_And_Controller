@@ -4,27 +4,16 @@ const $ = (id) => document.getElementById(id);
 const pad = new PhonePad();
 pad.useShake = false; // a quick turn of the wheel must never set off the nitro
 const line = (text) => { $('line').textContent = text; };
-const GAS = 1, BRAKE = 2, RESTART = 4, LEFT = 8, RIGHT = 16, NITRO = 32, DRIFT = 64;
+const GAS = 1, BRAKE = 2, RESTART = 4, LEFT = 8, RIGHT = 16, NITRO = 32;
 
-/**
- * One tall pad per thumb with two zones. The thumb slides up into the special zone without letting go,
- * so nitro comes on top of gas and drift on top of brake.
- */
-function thumb(el, main, extra) {
-  const fingers = new Map(), low = el.querySelector('.low'), high = el.querySelector('.high');
-  const set = () => {
-    const up = [...fingers.values()].includes('high'), on = fingers.size > 0;
-    if (up && !high.classList.contains('down')) navigator.vibrate?.(25); else if (on && !low.classList.contains('down') && !up) navigator.vibrate?.(8);
-    high.classList.toggle('down', up); low.classList.toggle('down', on);
-    pad.press(main, on); pad.press(extra, up);
-  };
-  const zone = (e) => (e.clientY < high.getBoundingClientRect().bottom ? 'high' : 'low');
-  el.addEventListener('pointerdown', (e) => { fingers.set(e.pointerId, zone(e)); set(); el.setPointerCapture(e.pointerId); });
-  el.addEventListener('pointermove', (e) => { if (fingers.has(e.pointerId) && fingers.get(e.pointerId) !== zone(e)) { fingers.set(e.pointerId, zone(e)); set(); } });
+/** A pad big enough to find without looking. It counts as pressed as long as any finger is on it. */
+function pedal(el, bit, feel) {
+  const fingers = new Set();
+  const set = () => { const on = fingers.size > 0; if (on && !el.classList.contains('down')) navigator.vibrate?.(feel); el.classList.toggle('down', on); pad.press(bit, on); };
+  el.addEventListener('pointerdown', (e) => { fingers.add(e.pointerId); set(); el.setPointerCapture(e.pointerId); });
   for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(end, (e) => { if (fingers.delete(e.pointerId)) set(); });
 }
-thumb($('right'), GAS, NITRO);
-thumb($('left'), BRAKE, DRIFT);
+pedal($('gas'), GAS, 8); pedal($('brake'), BRAKE, 14); pedal($('nitro'), NITRO, 25);
 function hold(el, bit) {
   el.addEventListener('pointerdown', (e) => { pad.press(bit, true); navigator.vibrate?.(12); el.setPointerCapture(e.pointerId); });
   for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(end, () => pad.press(bit, false));
@@ -89,6 +78,11 @@ pad.addEventListener('tell', ({ detail: d }) => {
   document.body.classList.toggle('ready-nitro', d.nitro >= 1);
   $('pad').dataset.lit = d.phase === 'lights' ? d.lit : 0;
   cells.forEach((el, i) => el.style.setProperty('--full', `${Math.min(1, Math.max(0, (d.nitro ?? 0) - i)) * 100}%`));
+  $('speed').firstElementChild.textContent = d.speed ?? 0;
+  $('ring').style.strokeDashoffset = 100 - (d.charge ?? 0) * 100;
+  $('ring').style.stroke = d.charge > 0.95 ? '#ff4fa0' : d.charge > 0.65 ? '#ffc53d' : '#9defff';
+  $('score').firstElementChild.textContent = d.drift > 60 ? d.drift.toLocaleString('en') : d.place ? `${d.place}${['th', 'st', 'nd', 'rd'][d.place] ?? 'th'}` : '';
+  $('score').lastElementChild.textContent = d.drift > 60 ? `× ${d.times}` : d.place ? 'place' : '';
   $('car').textContent = d.car ?? '';
   $('action').textContent = d.action ?? 'Start';
   if (d.text !== shown) line(shown = d.text); // leaves short messages alone until something changes

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- part: head -->
+  <title>How to play, TILT//RACE</title>
+  <meta name="description" content="Hold your phone like a steering wheel. How to connect it, drift and use nitro.">
+  <link rel="stylesheet" href="/src/pages/pages.css">
+</head>
+<body>
+  <!-- part: nav -->
+  <main>
+    <h1>How to play</h1>
+    <section>
+      <h2>Connect your phone</h2>
+      <ol class="steps"><li><b>Press Connect phone</b> at the top of any page on this computer.</li><li><b>Scan the code</b> with your phone camera and open the link.</li><li><b>Hold it sideways</b> and tap Take the wheel. It stays connected on every page.</li></ol>
+      <p>No phone nearby? Everything works from the keyboard too.</p>
+    </section>
+    <section>
+      <h2>The controller</h2>
+      <div class="pad" role="img" aria-label="The phone screen: Nitro above Brake on the left, a steering wheel in the middle, Gas on the right">
+        <div class="left"><span class="n">Nitro</span><span class="b">Brake</span></div>
+        <svg viewBox="-100 -100 200 200" aria-hidden="true"><circle r="78" fill="none" stroke="#FFF1D6" stroke-width="21"/><path d="M-72-26A77 77 0 0 1-38-67M72-26A77 77 0 0 0 38-67" fill="none" stroke="#FF6B4A" stroke-width="21"/><path d="M-74 4C-40-6-22-10 0-10S40-6 74 4L70 22C40 12 26 18 14 34L9 76H-9L-14 34C-26 18-40 12-70 22Z" fill="#FFF1D6"/></svg>
+        <span class="g">Gas</span>
+      </div>
+      <p>Tilt to steer. Right thumb on the gas. Left thumb for everything else.</p>
+    </section>
+    <section>
+      <h2>Drift without a button</h2>
+      <p>Upset the car in a turn and the tail lets go. There are two ways to do it.</p>
+      <dl class="ways"><div><dt>Tap the brake</dt><dd>Keep the gas down, tilt into the turn and tap Brake once. The weight moves off the back wheels.</dd></div><div><dt>Too much power</dt><dd>At speed, tilt all the way with the gas down and hold it for a moment.</dd></div></dl>
+      <p><b>Hold it</b> with gas and tilt: more tilt makes the slide tighter. <b>End it</b> by straightening up or lifting off the gas. <b>Flick</b> the phone hard the other way to swing into the next slide.</p>
+      <p>Slides in a row multiply your points, up to 5 times. A hard crash loses the lot. Longer slides also give a bigger push and refill nitro: the sparks turn from blue to gold to pink.</p>
+    </section>
+    <section>
+      <h2>Tricks</h2>
+      <dl class="ways"><div><dt>Flying start</dt><dd>Press the gas just before the lights turn green.</dd></div><div><dt>Slipstream</dt><dd>Drive close behind another car to go faster.</dd></div><div><dt>Fell off?</dt><dd>You start that lap again. Laps you finished still count.</dd></div></dl>
+    </section>
+    <section>
+      <h2>Keyboard</h2>
+      <p class="keys"><kbd>W A S D</kbd> or arrows drive &nbsp; <kbd>Space</kbd> handbrake &nbsp; <kbd>Shift</kbd> nitro &nbsp; <kbd>R</kbd> restart lap &nbsp; <kbd>Esc</kbd> leave &nbsp; <kbd>M</kbd> sound &nbsp; <kbd>H</kbd> numbers</p>
+    </section>
+    <section>
+      <h2>Graphics</h2>
+      <p>The game picks a level that suits your computer and lowers it if it runs slowly. <label>Level <select id="graphics"><option value="auto">Automatic</option><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option></select></label></p>
+    </section>
+    <a class="big" href="/tracks" data-main="Pick a track">Pick a track</a>
+  </main>
+  <!-- part: phone -->
+  <script type="module" src="/src/pages/how-to-play.js"></script>
+</body>
+</html>

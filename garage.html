@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- part: head -->
+  <title>Garage, TILT//RACE</title>
+  <meta name="description" content="Eight wind-up toy cars. Pick the one you like looking at.">
+  <link rel="stylesheet" href="/src/pages/pages.css">
+</head>
+<body class="garage">
+  <!-- part: nav -->
+  <canvas id="stage" aria-label="The car you picked, turning on a stand"></canvas>
+  <main>
+    <h1 id="car-name"></h1>
+    <p class="lead">All cars drive the same, so pick the one you like looking at.</p>
+    <div id="cars" role="radiogroup" aria-label="Car"></div>
+    <a class="big" href="/tracks" data-main="Pick a track">Pick a track</a>
+  </main>
+  <!-- part: phone -->
+  <script type="module" src="/src/pages/garage.js"></script>
+</body>
+</html>

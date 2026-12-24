@@ -36,14 +36,14 @@ export class ChaseCamera {
     this.y += (Math.max(car.y, 0) - this.y) * ease(car.grounded ? 9 : 4, dt);
     const speed = Math.min(1.5, moving / TUNE.topSpeed), boost = car.boost > 0 ? 1 : 0;
     this.back += (11 + speed * 1.6 + boost * 1.6 - this.back) * ease(3, dt);
-    this.fov += (54 + speed * 14 + boost * 9 - this.fov) * ease(4, dt);
+    this.fov += (53 + speed * 19 + boost * 10 - this.fov) * ease(4, dt);
 
     const a = this.angle, sx = Math.sin(a), cz = Math.cos(a);
     // Look over a row of dominoes instead of into it.
     const hidden = this.screens.some((d) => { const dx = car.x - d.x, dz = car.z - d.z, along = dx * sx + dz * cz; return d.fall < 0.6 && along > 0.5 && along < this.back + 1 && Math.abs(dx * cz - dz * sx) < 3; });
     this.lift += ((hidden ? 5.5 : 0) - this.lift) * ease(hidden ? 7 : 2.5, dt);
     let back = this.back;
-    const up = 5.6 + this.lift + Math.max(0, 7 - (this.near ?? 11)) * 0.7; // squeezed in close: look down from higher
+    const up = 5.1 + this.lift + Math.max(0, 7 - (this.near ?? 11)) * 0.7; // squeezed in close: look down from higher
     for (let d = 3; d <= back; d += 0.8) { // come closer rather than look through a mug
       if (this.solids.filled(car.x - sx * d, this.y + 1.6 + (up - 1.6) * (d / back), car.z - cz * d)) { back = Math.max(3.4, d - 1); break; }
     }
