@@ -48,7 +48,8 @@ export class ToyMaterial extends THREE.NodeMaterial {
 }
 
 const tone = attribute('tone', 'vec4'), skin = attribute('skin', 'vec4'), paintColor = pow(tone.rgb, vec3(2.2));
-const vertexPaint = (side) => new ToyMaterial({ side, color: vec4(paintColor, 1), rough: skin.x, metal: skin.y, coat: skin.z, glow: paintColor.mul(tone.a.mul(8)).add(paintColor.mul(attribute('lit', 'vec4').rgb).mul(4)) });
+// skin.w is shade baked into a model's creases: it holds back light from all around, and a little of the direct light.
+const vertexPaint = (side) => new ToyMaterial({ side, aoNode: skin.w, color: vec4(paintColor.mul(skin.w.mul(0.3).add(0.7)), 1), rough: skin.x, metal: skin.y, coat: skin.z, glow: paintColor.mul(tone.a.mul(8)).add(paintColor.mul(attribute('lit', 'vec4').rgb).mul(4)) });
 /** Baked models: colour, shine and lamp light are stored in their points, so one material paints them all. */
 export const PAINTED = { [THREE.FrontSide]: vertexPaint(THREE.FrontSide), [THREE.DoubleSide]: vertexPaint(THREE.DoubleSide) };
 

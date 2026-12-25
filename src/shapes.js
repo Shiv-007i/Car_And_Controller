@@ -58,15 +58,17 @@ export function bake(root, lamps = []) {
     const skin = o.material.userData.paint;
     let g = skin?.flat && o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     if (skin?.flat) g.computeVertexNormals();
-    for (const name of Object.keys(g.attributes)) if (!(name === 'position' || name === 'normal' || (name === 'uv' && !skin))) g.deleteAttribute(name);
+    const shade = g.attributes.shade?.array, done = !skin && Object.values(PAINTED).includes(o.material); // done: baked before
+    for (const name of Object.keys(g.attributes)) if (!(name === 'position' || name === 'normal' || (name === 'uv' && !skin && !done) || (done && ['tone', 'skin', 'lit'].includes(name)))) g.deleteAttribute(name);
     g.applyMatrix4(inverse.clone().multiply(o.matrixWorld));
     const n = g.attributes.position.count;
     if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i));
     if (skin) {
       const tone = new Uint8Array(n * 4), kind = new Uint8Array(n * 4), lit = new Uint8Array(n * 4);
-      const rgb = [skin.hex >> 16, (skin.hex >> 8) & 255, skin.hex & 255, byte(skin.glow / 8)], look = [byte(skin.rough), byte(skin.metal), byte(skin.coat), 0];
+      const rgb = [skin.hex >> 16, (skin.hex >> 8) & 255, skin.hex & 255, byte(skin.glow / 8)], look = [byte(skin.rough), byte(skin.metal), byte(skin.coat), 255];
       for (let i = 0; i < n; i++) {
         tone.set(rgb, i * 4); kind.set(look, i * 4);
+        if (shade) kind[i * 4 + 3] = byte(shade[i]);
         if (!shine.length) continue;
         at.fromBufferAttribute(g.attributes.position, i); up.fromBufferAttribute(g.attributes.normal, i);
         let r = 0, v = 0, b = 0;

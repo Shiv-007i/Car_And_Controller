@@ -12,12 +12,12 @@ const PERFECT = 0.4; // pressing the gas this many seconds before green gives a 
 const POSE = ['x', 'y', 'z', 'heading'], pose = (c) => Object.fromEntries(POSE.map((k) => [k, c[k]]));
 
 export class Field {
-  racers = []; me = null; #owed = 0;
+  racers = []; me = null; time = -9; things = null; home = []; #owed = 0; // time: seconds since the start. things: items and obstacles, if any. home: ids of those who finished, in order
   constructor(world, laps) { Object.assign(this, { world, laps }); }
 
   /** kind: 'me', 'bot' (driven here), 'far' (someone else's), 'ghost'. rival: where news of a far car arrives. */
   add({ id, name, car, kind, place = 0, rival = null, alone = false }) {
-    const model = buildCar(car, { ghost: kind === 'ghost', shadow: Q.live }), r = { id, name, car, kind, place, rival, model, seen: { grounded: true, pitch: 0, roll: 0, boost: 0 }, was: {}, input: {}, done: false };
+    const model = buildCar(car, { ghost: kind === 'ghost', shadow: Q.live, mine: kind === 'me' }), r = { id, name, car, kind, place, rival, model, seen: { grounded: true, pitch: 0, roll: 0, boost: 0 }, was: {}, input: {}, done: false };
     this.world.scene.add(model.root);
     if (kind === 'me' || kind === 'bot') this.#drive(r, place, alone);
     this.racers.push(r);
@@ -31,6 +31,7 @@ export class Field {
     r.body = new Car(r.race.grid(), this.world.map);
     r.was = pose(r.body);
     r.bot = new Bot(place + (r.id ?? 0));
+    if (this.things) this.things.guide(r);
   }
   /** Take over a car that another laptop was driving. */
   adopt(r, laps) {
@@ -47,19 +48,22 @@ export class Field {
 
   /** Put everyone driven here on the grid. wait: seconds until the lights may begin. */
   start(wait = 0) {
+    this.time = -wait - 2.89;
     for (const r of this.racers) if (r.race) { r.done = false; r.race.start(); r.race.clock = -wait; r.body.nitro = NITRO_CELLS; r.body.reset(r.race.grid()); r.was = pose(r.body); }
   }
 
   /**
    * input: the player's. think(racer): news from the race of a car driven here.
-   * clock: the server's time, for far cars.
+   * clock: the server's time, for far cars. time: seconds since the start, when the server knows better.
    */
-  step(dt, input, { clock = 0, onStep, onRace, onCar } = {}) {
+  step(dt, input, { clock = 0, time, onStep, onRace, onCar } = {}) {
     const { solids, track } = this.world;
     this.#owed = Math.min(0.1, this.#owed + dt);
+    if (time !== undefined) this.time = time - this.#owed;
     const bodies = () => this.racers.filter((r) => r.kind !== 'ghost' && (r.body || r.rival?.shown)).map((r) => r.body ?? r.rival.shown);
     while (this.#owed >= STEP) {
       this.#owed -= STEP;
+      this.time += STEP;
       const all = bodies();
       for (const r of this.racers) {
         if (!r.race) continue;
@@ -83,6 +87,7 @@ export class Field {
           onRace?.(r, e);
         }
       }
+      this.things?.step(STEP);
       onStep?.(all);
     }
     const k = this.#owed / STEP;
@@ -93,6 +98,7 @@ export class Field {
         r.seen = Object.create(b);
         for (const p of POSE) r.seen[p] = jumped ? b[p] : r.was[p] + (b[p] - r.was[p]) * k;
       }
+      r.seen.twirl = this.things?.twirl(r) ?? 0;
       if (r.model.root.visible && r.seen.x !== undefined) r.model.update(r.seen, r.input, dt);
     }
   }

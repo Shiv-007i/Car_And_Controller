@@ -1,5 +1,6 @@
 // Draws whatever world is loaded, as well as this computer can.
 import * as THREE from 'three/webgpu';
+import { fetchCars } from './cars/index.js';
 import { ChaseCamera } from './chase-camera.js';
 import { Blobs, Particles, Skids, buildLens } from './effects.js';
 import { Q, restore, setLevel } from './quality.js';
@@ -32,7 +33,7 @@ export class Engine {
   }
 
   async load(id) {
-    const world = await loadWorld(id), old = this.world;
+    const [world] = await Promise.all([loadWorld(id), fetchCars()]), old = this.world;
     this.world = world;
     this.renderer.toneMappingExposure = world.map.exposure ?? 0.82;
     this.particles = new Particles(world.scene);

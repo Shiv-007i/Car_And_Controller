@@ -1,13 +1,6 @@
-// The garage. All cars drive the same; pick the one you like looking at.
-import { arrow } from './arrow.js';
-import { brick } from './brick.js';
-import { bruiser } from './bruiser.js';
-import { bubble } from './bubble.js';
-import { CARS as LIST } from './list.js';
-import { comet } from './comet.js';
-import { midnight } from './midnight.js';
-import { roadster } from './roadster.js';
-import { scoop } from './scoop.js';
+// The garage. All cars drive the same; pick the one you like looking at. Their bodies are made in 3d/models/cars.py.
+import { fetchModels, lod } from '../models.js';
+import { CARS } from './list.js';
 
-const MAKE = { roadster, scoop, bruiser, arrow, bubble, comet, brick, midnight };
-export const CARS = Object.fromEntries(Object.entries(LIST).map(([id, car]) => [id, { ...car, make: MAKE[id] }]));
+export { CARS };
+export const fetchCars = (ids = Object.keys(CARS)) => fetchModels([...ids, 'wheel'].flatMap((id) => [...new Set([lod(`cars/${id}`, true), lod(`cars/${id}`), ...(id === 'wheel' ? ['cars/wheel.far'] : [])])]));

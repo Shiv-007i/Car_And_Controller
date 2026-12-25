@@ -166,7 +166,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
       if (m.do === 'use') {
         if (!KINDS.includes(m.kind) || !Number.isFinite(m.mark) || !Number.isFinite(m.lane) || Math.abs(m.mark) > 1e5 || Math.abs(m.lane) > 30) return 'told';
         Object.assign(news, { kind: m.kind, mark: m.mark, lane: m.lane, to: Number.isInteger(m.to) && r.seats[m.to]?.racing ? m.to : null, n: ++r.things });
-      } else if (m.do === 'hit' || m.do === 'box') { if (!Number.isInteger(m.n)) return 'told'; news.n = m.n; } else return 'told';
+      } else if (['box', 'hit', 'pop', 'dodge', 'splash'].includes(m.do)) { if (!Number.isInteger(m.n)) return 'told'; news.n = m.n; } else return 'told';
       for (const s of r.seats) say(s?.ws, news);
       return 'told';
     },

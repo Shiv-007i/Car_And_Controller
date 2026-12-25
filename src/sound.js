@@ -71,6 +71,16 @@ export class Sound {
     else if (name === 'lap') [659, 988].forEach((hz, i) => setTimeout(() => this.#blip('triangle', hz, hz, 0.3, 0.2), i * 110));
     else if (name === 'miss') [330, 247].forEach((hz, i) => setTimeout(() => this.#blip('square', hz, hz * 0.94, 0.28, 0.1), i * 170));
     else if (name === 'finish') [523, 659, 784, 1047].forEach((hz, i) => setTimeout(() => this.#blip('triangle', hz, hz, 0.5, 0.2), i * 130));
+    else if (name === 'box') [523, 784, 659, 1047].forEach((hz, i) => setTimeout(() => this.#blip('square', hz, hz, 0.09, 0.05), i * 70));
+    else if (name === 'spin') { this.#blip('sawtooth', 900 * (0.8 + power * 0.2), 130, 0.75, 0.13 * power); this.#puff(2400, 700, 0.6, 0.35 * power); this.#blip('sine', 150, 50, 0.25, 0.4 * power); }
+    else if (name === 'pop') { this.#blip('sine', 500, 1500, 0.07, 0.35); this.#puff(3500, 1200, 0.12, 0.35); }
+    else if (name === 'bubble') this.#blip('sine', 320, 900, 0.4, 0.2 * power);
+    else if (name === 'splash') { this.#puff(1100, 260, 0.35, 0.5 * power); this.#blip('sine', 260, 90, 0.2, 0.25 * power); }
+    else if (name === 'roll') { this.#puff(700, 1500, 0.5, 0.35 * power); this.#blip('triangle', 700, 380, 0.3, 0.15 * power); }
+    else if (name === 'spring') { this.#blip('triangle', 180, 1100, 0.32, 0.3 * power); setTimeout(() => this.#blip('triangle', 900, 420, 0.25, 0.1 * power), 90); }
+    else if (name === 'plane') this.#puff(1800, 5200, 0.6, 0.35 * power);
+    else if (name === 'alarm') this.#blip('square', 1175, 1175, 0.07, 0.07);
+    else if (name === 'strike') [784, 988, 1175, 1568].forEach((hz, i) => setTimeout(() => this.#blip('triangle', hz, hz, 0.22, 0.18), i * 60));
     else if (name === 'join') [523, 659, 784].forEach((hz, i) => setTimeout(() => this.#blip('triangle', hz, hz, 0.3, 0.16), i * 90));
   }
 }

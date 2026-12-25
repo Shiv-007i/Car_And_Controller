@@ -39,12 +39,15 @@ export class Car {
       vx: 0, vy: 0, vz: 0, yaw: 0, steer: 0, pitch: 0, roll: 0, speed: 0, side: 0, lateral: 0, forward: 0,
       grounded: false, climb: 0, airTime: 0, boost: 0, fallen: 0, onRoad: true, events: [],
       drift: 0, full: 0, slip: 0, slipRate: 0, curve: 0, sliding: false, charge: 0, driftTime: 0, loose: 0, idle: 0,
+      dizzy: 0, sticky: 0, slick: 0, // seconds left of: spinning round, jam on the wheels, a wet floor
     });
   }
 
   /** input: { steer -1..1, gas, brake, drift, wheel }. drift: a handbrake, for keyboards. wheel: the player's own steering, before any help. Nitro is a one-off call to fireNitro(). */
   step(input, world, dt) {
     const T = TUNE;
+    for (const k of ['dizzy', 'sticky', 'slick']) this[k] = Math.max(0, this[k] - dt);
+    if (this.dizzy > 0) { input = { steer: 0 }; const k = 1 - ease(1.5, dt); this.vx *= k; this.vz *= k; }
     this.steer += (input.steer - this.steer) * ease(26, dt);
     if (input.brake && !input.gas) this.boost = 0; // braking always wins, also when a phone drops out mid-nitro
     const before = { vx: this.vx, vz: this.vz };
@@ -79,7 +82,7 @@ export class Car {
     if (this.y < -12) { this.fallen += dt; if (this.fallen > 0.6) this.emit('fell'); }
   }
 
-  #top() { return this.boost > 0 ? TUNE.nitroSpeed : TUNE.topSpeed * this.pull * (this.onRoad ? 1 : TUNE.offRoad); }
+  #top() { return this.boost > 0 ? TUNE.nitroSpeed : TUNE.topSpeed * this.pull * (this.onRoad ? 1 : TUNE.offRoad) * (this.sticky > 0 ? 0.5 : 1); }
 
   #grip(input, dt) {
     const T = TUNE, fx = Math.sin(this.heading), fz = Math.cos(this.heading), top = this.#top();
@@ -92,7 +95,7 @@ export class Car {
     else if (input.gas) fwd += (fwd < 0 ? T.brake : T.accel * clamp(1.25 * (1 - fwd / top), 0, 1)) * dt;
     else fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), T.coast * dt);
     if (fwd > top) fwd += (top - fwd) * ease(1.6, dt); // nitro fades out instead of snapping off
-    side *= 1 - ease(T.grip * this.hold, dt);
+    side *= 1 - ease(T.grip * this.hold * (this.slick > 0 ? 0.14 : 1), dt);
     // Turning needs movement; full strength from about walking pace.
     const lock = mix(T.turn, T.turnAtTop, clamp(Math.abs(fwd) / T.topSpeed, 0, 1));
     this.yaw += (-this.steer * lock * clamp(fwd / 11, -1, 1) - this.yaw) * ease(13, dt);
@@ -159,11 +162,26 @@ export class Car {
     this.boost = Math.max(this.boost, 0.9);
   }
 
+  /** Knocked round by something. push: [x, z] speed it gives the car. */
+  spinOut(seconds, push) {
+    this.#endDrift(true);
+    Object.assign(this, { dizzy: seconds, sliding: false, slip: 0, slipRate: 0, boost: 0, vx: this.vx * 0.55 + (push?.[0] ?? 0), vz: this.vz * 0.55 + (push?.[1] ?? 0) });
+  }
+  /** The spring: over anything. */
+  hop() {
+    if (!this.grounded) return false;
+    this.#endDrift(true);
+    Object.assign(this, { grounded: false, vy: 27, y: this.y + 0.3, airTime: 0.31, sliding: false, slip: 0, slipRate: 0, boost: Math.max(this.boost, 0.5) });
+    return true;
+  }
+  fizz(seconds) { this.boost = Math.max(this.boost, seconds); }
+
   emit(type, power = 1) { this.events.push({ type, power }); }
 
-  #endDrift() {
+  /** lost: without the reward. */
+  #endDrift(lost = false) {
     if (!this.drift) return;
-    if (this.charge > 0.35) {
+    if (this.charge > 0.35 && !lost) {
       this.nitro = Math.min(NITRO_CELLS, this.nitro + this.charge);
       this.boost = Math.max(this.boost, this.charge ** 1.5 * 0.9); // patience pays: a full charge pushes four times as long as a third of one
       this.emit('driftBoost', this.charge);

@@ -1,6 +1,7 @@
 // The car you picked on a turning stand. Drawn with the real models, but without a whole world around them.
 import * as THREE from 'three/webgpu';
 import { buildCar } from '../car-model.js';
+import { fetchCars } from '../cars/index.js';
 import { Q, restore } from '../quality.js';
 import { cyl, mesh, paint } from '../shapes.js';
 import { light } from '../world/stage.js';
@@ -18,7 +19,7 @@ addEventListener('keydown', (e) => { const by = { ArrowLeft: -1, ArrowRight: 1 }
 
 const canvas = $('stage'), renderer = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: true, forceWebGL: new URLSearchParams(location.search).has('webgl') });
 restore();
-await renderer.init();
+await Promise.all([renderer.init(), fetchCars()]);
 renderer.setClearColor(0, 0);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;

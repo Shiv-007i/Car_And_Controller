@@ -4,3 +4,4 @@ dist/
 .certs/
 *.log
 .env*
+3d/.work/

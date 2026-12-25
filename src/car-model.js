@@ -4,26 +4,18 @@ import { color, dot, mix, normalView, positionViewDirection, pow, sin, smoothste
 import { Suspension } from './suspension.js';
 import { ToyMaterial } from './shader.js';
 import { CARS } from './cars/index.js';
-import { bake, box, cyl, lathe, mesh, paint, wire } from './shapes.js';
+import { lod, model } from './models.js';
+import { bake, box, cyl, mesh, paint, wire } from './shapes.js';
 
-function wheel() {
-  const g = new THREE.Group();
-  const spin = (geo, mat) => { const m = mesh(geo, mat); m.rotation.z = Math.PI / 2; g.add(m); return m; };
-  spin(lathe([[0.3, -0.23], [0.5, -0.24], [0.56, -0.17], [0.56, 0.17], [0.5, 0.24], [0.3, 0.23]], 26), paint('#22242E', { rough: 0.9 }));
-  spin(cyl(0.33, 0.33, 0.36, 20), paint('#F7E7C6', { rough: 0.35 }));
-  spin(cyl(0.12, 0.12, 0.44, 12), paint('#C9973F', { rough: 0.3, metal: 0.9 }));
-  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; for (const s of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.05, 0.16, 0.09), paint('#22242E', { rough: 0.9 }), s * 0.17, Math.cos(a) * 0.21, Math.sin(a) * 0.21)).children.at(-1).rotation.x = a; }
-  return bake(g);
-}
 
 /** Every car shares this chassis: wheels, springs, key, lights and flames. Only the body differs. */
-export function buildCar(id = 'roadster', { ghost = false, shadow = true } = {}) {
-  const { make, tint, number } = CARS[id];
-  const root = new THREE.Group(), body = new THREE.Group(), look = make(tint, number);
+export function buildCar(id = 'roadster', { ghost = false, shadow = true, mine = true } = {}) {
+  const { tint } = CARS[id];
+  const root = new THREE.Group(), body = new THREE.Group(), shape = model(lod(`cars/${id}`, mine)), look = shape.userData.facts;
   const shell = paint(tint, { rough: 0.32, coat: 1 }), dark = paint('#1B2036', { rough: 0.4 }), brass = paint('#D9A441', { rough: 0.25, metal: 0.95 });
   // Parts that never move against each other are merged: eight cars are then a few draws each, not dozens.
   const fixed = new THREE.Group(), frame = new THREE.Group();
-  fixed.add(look.group);
+  body.add(shape);
 
   const brake = uniform(0.8), lamps = paint('#FFF3CF', { glow: 3 }), tail = new ToyMaterial({ color: '#8E1B1B', glow: color('#FF2A1A').mul(brake) });
   for (const at of look.lamps) { const l = mesh(cyl(0.15, 0.15, 0.06, 18), lamps, ...at); l.rotation.x = Math.PI / 2; fixed.add(l); }
@@ -74,7 +66,7 @@ export function buildCar(id = 'roadster', { ghost = false, shadow = true } = {})
   body.add(bake(fixed)); root.add(bake(frame));
 
   const wheels = [];
-  const tyre = wheel();
+  const tyre = model(mine ? lod('cars/wheel', true) : 'cars/wheel.far');
   for (const [x, z] of [[-0.98, 1.35], [0.98, 1.35], [-0.98, -1.35], [0.98, -1.35]]) {
     const hub = new THREE.Group(), roll = tyre.clone();
     hub.position.set(x, 0.56, z); hub.add(roll); root.add(hub);
@@ -94,12 +86,12 @@ export function buildCar(id = 'roadster', { ghost = false, shadow = true } = {})
   let shownY = null;
   return {
     root, springs,
-    dispose() { root.traverse((o) => o.geometry?.dispose()); root.removeFromParent(); },
+    dispose() { root.traverse((o) => { if (!o.geometry?.userData.shared) o.geometry?.dispose(); }); root.removeFromParent(); },
     update(car, input, dt) {
       // Tiny edges, like keys, are smoothed for the eye while the physics stays exact.
       shownY = shownY === null || Math.abs(car.y - shownY) > 2 || !car.grounded ? car.y : shownY + (car.y - shownY) * (1 - Math.exp(-28 * dt));
       root.position.set(car.x, shownY, car.z);
-      root.rotation.set(car.pitch, car.heading, car.roll, 'YXZ');
+      root.rotation.set(car.pitch, car.heading + (car.twirl ?? 0), car.roll, 'YXZ');
       springs.step(car.lateral, car.forward, car.grounded, dt);
       body.position.y = LIFT - springs.drop;
       body.rotation.set(springs.pitch, 0, -springs.roll);
