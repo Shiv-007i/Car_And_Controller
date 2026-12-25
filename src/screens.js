@@ -28,26 +28,48 @@ export function showSetup({ map, car, laps, rivals }) {
   for (const e of all('output.map')) e.textContent = MAPS[map].name;
 }
 
-export function showLobby(room, leads, now) {
-  const s = room.state;
-  $('room-label').textContent = s.open ? 'Public room' : 'Private room. Friends join with this number';
+/** Who the room is waiting for. The same rule as in net/race-hub.mjs: a wheel for everyone, and everyone but the host ready. */
+const waitingFor = (s) => s.seats.filter((p) => !p.bot && p.here && (!p.wheel || (!p.ready && p.id !== s.leader)));
+const stateOf = (p, s) => (!p.here ? ['off', 'Lost connection'] : p.bot ? ['bot', 'Computer'] : !p.wheel ? ['wait', 'Connecting a phone…'] : p.ready || p.id === s.leader ? ['set', 'Ready'] : [p.wheel === 'phone' ? 'phone' : 'keys', p.wheel === 'phone' ? 'Phone connected' : 'Keyboard']);
+
+/** do: { car(by), kick(id) }: what the buttons on the cards do. */
+export function showLobby(room, leads, now, act) {
+  const s = room.state, me = room.me, people = s.seats.filter((p) => !p.bot), busy = s.phase !== 'lobby', best = Math.max(1, ...s.seats.map((p) => p.points));
+  document.body.classList.toggle('public', s.open);
+  $('room-label').textContent = s.open ? 'Public room' : 'Room code';
   $('room-number').textContent = `${s.code.slice(0, 3)} ${s.code.slice(3)}`;
-  const seats = s.seats.map((p) => tint(make('li', { className: `${p.id === s.you ? 'me ' : ''}${p.ready ? 'set' : ''}` }, make('i', { textContent: CARS[p.car].number }), make('span', { textContent: p.name }), make('em', { textContent: !p.here ? 'lost' : p.bot ? 'computer' : p.ready ? 'ready' : p.id === s.leader ? 'host' : '' })), p.car));
-  while (seats.length < 8) seats.push(make('li', { className: 'free' }, make('span', { textContent: 'Free seat' })));
-  $('players').replaceChildren(...seats);
-  $('track-photo').src = `/maps/${s.map}.jpg`;
+  $('room-help').textContent = s.open ? '' : `Friends open ${location.host}, choose Multiplayer and type this code.`;
+  const cards = s.seats.map((p) => {
+    const [kind, words] = stateOf(p, s), mine = p.id === s.you;
+    const card = tint(make('li', { className: `${kind}${mine ? ' me' : ''}` }, make('img', { src: `/cars/${p.car}.webp`, alt: CARS[p.car].name }), make('b', { textContent: p.name }), make('em', { textContent: words })), p.car);
+    if (p.id === s.leader && !s.open) card.append(make('small', { textContent: 'Host' }));
+    if (p.points) card.append(make('strong', { className: p.points === best ? 'top' : '', textContent: `${p.points} pts` }));
+    if (mine && !busy) card.append(...[[-1, '◀', 'Previous car'], [1, '▶', 'Next car']].map(([by, textContent, label]) => { const b = make('button', { type: 'button', className: by < 0 ? 'before' : 'after', textContent, onclick: () => act.car(by) }); b.ariaLabel = label; return b; }));
+    else if (leads && !p.bot && !s.open) { const b = make('button', { type: 'button', className: 'kick', textContent: '×', title: `Remove ${p.name}`, onclick: () => act.kick(p.id) }); b.ariaLabel = b.title; card.append(b); }
+    return card;
+  });
+  while (cards.length < 8) cards.push(make('li', { className: 'free' }, make('b', { textContent: 'Free seat' })));
+  // Rebuilt only when something changed, so a button never vanishes under the mouse.
+  const key = JSON.stringify([s.seats, s.leader, busy, leads]);
+  if ($('players').dataset.key !== key) { $('players').dataset.key = key; $('players').replaceChildren(...cards); }
+  if (!$('track-photo').src.endsWith(`/maps/${s.map}.jpg`)) $('track-photo').src = `/maps/${s.map}.jpg`;
   $('track-name').textContent = `${MAPS[s.map].name}, ${s.laps} ${s.laps === 1 ? 'lap' : 'laps'}`;
   $('track-about').textContent = MAPS[s.map].about;
-  $('leader-rows').hidden = !leads;
-  const people = s.seats.filter((p) => !p.bot).length, busy = s.phase !== 'lobby', me = room.me;
-  $('ready').hidden = busy;
-  $('ready').textContent = leads && people === 1 ? 'Start race' : leads ? 'Start for everyone' : me?.ready ? 'Ready!' : 'Ready';
-  $('ready').classList.toggle('on', !leads && !!me?.ready);
+  $('leader-rows').hidden = !leads || busy;
+  const late = s.open ? [] : waitingFor(s), others = late.filter((p) => p !== me), names = others.map((p) => p.name).join(' and '), go = $('ready');
+  go.hidden = busy;
+  go.disabled = !s.open && (!me?.wheel || (leads && late.length > 0));
+  go.textContent = !s.open && !me?.wheel ? 'Connect your phone' : leads ? (late.length ? 'Waiting for friends' : 'Start race') : me?.ready ? 'Ready!' : 'I am ready';
+  go.classList.toggle('on', !leads && !!me?.ready);
   const auto = s.autoAt ? Math.max(0, Math.ceil((s.autoAt - now) / 1000)) : 0;
-  $('lobby-news').textContent = busy ? (s.phase === 'results' ? 'The last race just ended. The next one starts soon.' : 'A race is on. You are in the next one.') : auto ? `Starts by itself in ${auto} s` : people === 1 ? (s.open ? 'Looking for others. You can start with computer rivals any time.' : 'Share the number, or start with computer rivals.') : leads ? '' : 'Waiting for the host. Press Ready when you are.';
+  $('lobby-news').textContent = busy ? (s.phase === 'results' ? 'The last race just ended. The next one starts soon.' : 'A race is on. You are in the next one.')
+    : s.open ? (auto ? `Starts by itself in ${auto} s` : people.length === 1 ? 'Looking for others. You can start with computer rivals any time.' : '')
+    : !me?.wheel ? 'Scan the code with your phone. It becomes your steering wheel.'
+    : others.length ? `Waiting for ${names}` : leads ? (people.length === 1 ? 'Share the code with your friends, or start against the computer.' : 'Everyone is ready.') : me.ready ? 'The host starts the race.' : 'Press the button when you are ready.';
 }
 
-const line = (n, { name, car, time, best, mine, top, note }) => tint(make('li', { className: mine ? 'me' : '' }, make('b', { textContent: n }), make('i'), make('span', { textContent: name }), make('small', { textContent: best ? `best lap ${clockText(best)}` : '' , className: top ? 'top' : '' }), make('span', { textContent: time ? clockText(time) : note ?? 'still driving' })), car);
+const line = (n, { name, car, time, best, mine, top, note, won, points }) => tint(make('li', { className: mine ? 'me' : '' }, make('b', { textContent: n }), make('i'), make('span', { textContent: name }), make('small', { textContent: points ? `+${won} = ${points} pts` : best ? `best lap ${clockText(best)}` : '' , className: top ? 'top' : '' }), make('span', { textContent: time ? clockText(time) : note ?? 'still driving' })), car);
+/** won, points: from this race, and in all since the room opened. */
 export function showTable(rows) {
   const top = Math.min(...rows.map((r) => r.best || Infinity));
   $('table').className = '';

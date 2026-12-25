@@ -52,6 +52,10 @@ async function handle(req, res, isPhone) {
     }));
     return res.writeHead(200, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store' }).end(JSON.stringify({ online: PUBLIC, links }));
   }
+  if (url.pathname === '/api/room') { // a phone asks which laptops are in this room
+    const code = url.searchParams.get('code') ?? '', seats = /^\d{6}$/.test(code) ? races.laptops(code, req) : null;
+    return res.writeHead(seats ? 200 : seats === null ? 404 : 429, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store' }).end(JSON.stringify({ seats: seats ?? [] }));
+  }
   let page;
   try { page = PAGES[url.pathname] ?? decodeURIComponent(url.pathname); } catch { return res.writeHead(400).end(); }
   if (/^\/+(\.|@fs)/.test(path.posix.normalize(page.replaceAll('\\', '/')))) return res.writeHead(403).end(); // private files, such as the certificate key

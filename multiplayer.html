@@ -9,16 +9,16 @@
 <body class="multiplayer">
   <!-- part: nav -->
   <main>
-    <h1>Multiplayer</h1>
-    <p class="lead">Up to 8 cars in every race. Computer drivers take the free seats.</p>
+    <h1>Play with friends</h1>
+    <p class="lead">Everyone on their own laptop, everyone with their own phone as the wheel. Up to 8 in a room.</p>
     <label class="name">Your name <input id="name" maxlength="14" autocomplete="nickname" spellcheck="false" placeholder="Racer"></label>
     <p id="news" class="news" role="alert"></p>
     <div class="doors">
       <a id="invited" class="door hot" href="/race" hidden><b>Join your friend</b><span id="invited-to"></span></a>
-      <a id="quick" class="door hot" href="/race?room=quick" data-main="Quick race"><b>Quick race</b><span>Meet other players right now</span></a>
-      <a id="create" class="door" href="/race?room=new"><b>Play with friends</b><span>Open a private room and share its number</span></a>
+      <a id="create" class="door hot" href="/race?room=new" data-main="Create a room"><b>Create a room</b><span>You get a code to share with your friends</span></a>
+      <form id="enter" class="door"><label for="number"><b>Join with a code</b><span>Type the six digits your friend sees</span></label><div><input id="number" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="000 000"><button class="hot" type="submit">Join</button></div></form>
+      <a id="quick" class="door" href="/race?room=quick"><b>Quick race</b><span>No friends around? Meet other players right now</span></a>
     </div>
-    <form id="enter"><label>Room number <input id="number" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="000 000"></label><button type="submit">Join</button></form>
   </main>
   <!-- part: phone -->
   <script type="module" src="/src/pages/multiplayer.js"></script>

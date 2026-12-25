@@ -57,6 +57,7 @@ a { color: inherit; }
 
 /* Multiplayer */
 .multiplayer main { max-width: 640px; margin-left: clamp(18px, 8vw, 150px); } .multiplayer { background: linear-gradient(90deg, #2a1a4af5 30%, #2a1a4a66 75%), url('/maps/shore.jpg') center / cover fixed; }
+#enter.door { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; justify-content: space-between; margin: 0; } #enter.door::after { display: none; } #enter.door label { display: grid; gap: 0; flex: 1 1 200px; } #enter.door div { display: flex; gap: 10px; } #enter.door input { width: 172px; background: #fff; font: 700 32px var(--tape); padding: 5px 12px; box-shadow: inset 0 0 0 2px var(--edge); }
 .multiplayer .name input { font-size: 25px; } .multiplayer .news:empty { display: none; } .multiplayer .news { margin: 0 0 14px; color: #ffb9a4; font-weight: 600; }
 
 /* How to play */

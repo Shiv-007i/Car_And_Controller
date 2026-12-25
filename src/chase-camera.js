@@ -23,6 +23,18 @@ export class ChaseCamera {
     return d;
   }
 
+  /** In the room: everybody on the grid, seen from the front. */
+  crowd(car, t) {
+    const a = car.heading + 0.32 + Math.sin(t * 0.11) * 0.38, d = 15.5, { innerWidth: w, innerHeight: h } = window, s = Math.sin(car.heading), c = Math.cos(car.heading);
+    const x = car.x - s * 5, z = car.z - c * 5; // the middle of the first rows
+    this.camera.position.set(x + Math.sin(a) * d, car.y + 5.2 + Math.sin(t * 0.17) * 0.6, z + Math.cos(a) * d);
+    this.camera.lookAt(x, car.y + 0.6, z);
+    this.camera.fov = this.fov = 44;
+    this.camera.setViewOffset(w, h, 0, h * 0.05, w, h); // above the player cards
+    this.angle = null; this.y = Math.max(car.y, 0);
+    return d - 4;
+  }
+
   update(car, dt) {
     // Follow where the car is going more than where it points, so drifts show the car's side.
     const moving = Math.hypot(car.vx, car.vz);

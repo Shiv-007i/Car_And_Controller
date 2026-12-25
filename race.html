@@ -11,20 +11,27 @@
   <canvas id="view" aria-label="Toy cars racing through giant everyday places"></canvas>
   <div id="tags" aria-hidden="true"></div>
 
-  <main id="lobby" class="panel wide">
-    <button class="back" type="button">◀ Leave room</button>
-    <p class="room-label" id="room-label">Room</p>
-    <div class="room-number"><b id="room-number"></b><button id="copy" type="button">Copy invite link</button></div>
-    <div class="car-pick"><button class="car-before" type="button" aria-label="Previous car">◀</button><b class="car-name"></b><button class="car-after" type="button" aria-label="Next car">▶</button></div>
-    <ul id="players"></ul>
-    <div id="track-now"><img id="track-photo" alt=""><div><b id="track-name"></b><span id="track-about"></span></div></div>
-    <div class="rows" id="leader-rows">
-      <div class="row"><span>Track</span><div class="step"><button type="button" data-map="-1" aria-label="Previous track">◀</button><output class="map"></output><button type="button" data-map="1" aria-label="Next track">▶</button></div></div>
-      <div class="row"><span>Laps</span><div class="step"><button type="button" data-laps="-1" aria-label="Fewer laps">−</button><output class="laps"></output><button type="button" data-laps="1" aria-label="More laps">+</button></div></div>
-      <div class="row"><span>Computer rivals</span><div class="step"><button type="button" data-rivals="-1" aria-label="Fewer rivals">−</button><output class="rivals"></output><button type="button" data-rivals="1" aria-label="More rivals">+</button></div></div>
-    </div>
-    <p id="lobby-news" class="news" role="status"></p>
-    <button id="ready" class="big" type="button">Ready</button>
+  <main id="lobby">
+    <section class="room-code">
+      <button class="back" type="button">◀ Leave room</button>
+      <p class="room-label" id="room-label"></p>
+      <b id="room-number"></b>
+      <p id="room-help"></p>
+      <button id="copy" type="button">Copy invite link</button>
+    </section>
+    <section class="track-now">
+      <img id="track-photo" alt="">
+      <div class="track-words"><b id="track-name"></b><span id="track-about"></span></div>
+      <div class="rows" id="leader-rows">
+        <div class="row"><span>Track</span><div class="step"><button type="button" data-map="-1" aria-label="Previous track">◀</button><output class="map"></output><button type="button" data-map="1" aria-label="Next track">▶</button></div></div>
+        <div class="row"><span>Laps</span><div class="step"><button type="button" data-laps="-1" aria-label="Fewer laps">−</button><output class="laps"></output><button type="button" data-laps="1" aria-label="More laps">+</button></div></div>
+        <div class="row"><span>Computer rivals</span><div class="step"><button type="button" data-rivals="-1" aria-label="Fewer rivals">−</button><output class="rivals"></output><button type="button" data-rivals="1" aria-label="More rivals">+</button></div></div>
+      </div>
+    </section>
+    <section class="crew">
+      <ul id="players"></ul>
+      <div class="start"><p id="lobby-news" role="status"></p><button id="ready" class="big" type="button">Ready</button></div>
+    </section>
   </main>
 
   <main id="results" class="panel wide">

@@ -45,12 +45,16 @@ function loadTrack(id, again = false) {
 /** Your car alone on the line, while the curtain is still closed. */
 function stand() { newField(1).add({ id: 0, name: pick.name, car: pick.car, kind: 'me', alone: true }); }
 function newField(laps) { field?.clear(); field = new Field(engine.world, laps); return field; }
-/** In the menus: your car on the start line, waiting. */
+/** In the room: everybody's car on the start line, waiting. Only cars that changed are built again. */
 function parade() {
   if (!engine.world || racing()) return;
   if (!room?.me) return stand();
-  newField(1).add({ id: 0, name: pick.name, car: room.me.car, kind: 'me', alone: true });
-  engine.skids.lift();
+  const { seats, you } = room.state;
+  if (!field?.lobby || field.world !== engine.world) { newField(1).lobby = true; engine.skids.lift(); }
+  for (const r of [...field.racers]) if (seats.find((s) => s.id === r.id)?.car !== r.car) field.drop(r);
+  // You stand in front, the others behind you in two rows.
+  const others = seats.filter((s) => s.id !== you);
+  for (const s of [seats.find((s) => s.id === you), ...others]) if (!field.racers.some((r) => r.id === s.id)) field.add({ id: s.id, name: s.name, car: s.car, kind: s.id === you ? 'me' : 'bot', place: s.id === you ? 0 : (s.id || you) });
 }
 let soon;
 async function preview() { if (!room?.state) return; await loadTrack(room.state.map); parade(); }
@@ -132,7 +136,7 @@ function results() {
   if (mode === 'online') {
     const s = room.state;
     $('results-title').textContent = s.results[0]?.id === s.you ? 'You win!' : 'Results';
-    showTable(s.results.map((x) => ({ ...x, mine: x.id === s.you })));
+    showTable(s.results.map((x) => ({ ...x, mine: x.id === s.you, points: s.seats.find((p) => p.id === x.id)?.points })));
     $('results-news').textContent = room.leads ? '' : 'The host starts the next race.';
     $('again').hidden = !room.leads; $('again').textContent = 'Back to the room'; $('next').hidden = true; $('leave').textContent = 'Leave room';
   } else {
@@ -242,8 +246,18 @@ function readInput(dt) {
 }
 
 phoneCard(phones);
-phones.addEventListener('join', (e) => { phoneLost = false; sound.play('join'); if (racing()) toast(e.detail.back ? 'Welcome back' : 'Phone connected'); phones.buzz(SEAT, [30, 40, 60]); });
-phones.addEventListener('leave', () => { phoneLost = racing(); if (racing()) toast('Phone lost. Car stopping'); });
+/** Tell the room how this player steers, whenever that changed. */
+let byKeys = false;
+function tellWheel() {
+  const how = phones.seats.size ? 'phone' : byKeys ? 'keys' : null;
+  if (room?.me && (room.me.wheel !== how || room.toldCode !== phones.room)) { room.toldCode = phones.room; room.say({ t: 'wheel', how, code: phones.room }); }
+}
+phones.addEventListener('room', tellWheel);
+$('use-keys').hidden = false;
+$('use-keys').onclick = () => { byKeys = true; tellWheel(); };
+const CARDS = { car: (by) => changeCar(by), kick: (id) => room.say({ t: 'kick', id }) };
+phones.addEventListener('join', (e) => { phoneLost = false; tellWheel(); sound.play('join'); if (racing()) toast(e.detail.back ? 'Welcome back' : 'Phone connected'); phones.buzz(SEAT, [30, 40, 60]); });
+phones.addEventListener('leave', () => { phoneLost = racing(); tellWheel(); if (racing()) toast('Phone lost. Car stopping'); });
 phones.addEventListener('replaced', () => { $('busy').textContent = 'The phone moved to another tab of this game.'; });
 
 // ---------- menus ----------
@@ -252,7 +266,7 @@ function setup() { showSetup({ map: room.state.map, car: room.me?.car ?? pick.ca
 $('again').onclick = () => { if (mode === 'online') room.say({ t: 'again' }); else driveAlone(); };
 $('next').onclick = () => { const next = TRACKS[(TRACKS.indexOf(pick.map) + 1) % TRACKS.length]; history.replaceState(null, '', `/race?track=${next}${mode === 'best' ? '&best' : ''}`); keep({ map: next }); driveAlone(); };
 $('leave').onclick = back;
-$('ready').onclick = () => { if (room.leads) room.say({ t: 'go' }); else room.say({ t: 'ready', on: !room.me?.ready }); };
+$('ready').onclick = () => { if ($('ready').disabled) return; if (room.leads) room.say({ t: 'go' }); else room.say({ t: 'ready', on: !room.me?.ready }); };
 $('copy').onclick = async () => { const link = `${location.origin}/multiplayer?room=${room.state.code}`; try { await navigator.clipboard.writeText(link); $('copy').textContent = 'Copied!'; } catch { prompt('Copy this link:', link); } setTimeout(() => { $('copy').textContent = 'Copy invite link'; }, 1600); };
 $('mute').onclick = mute;
 for (const b of document.querySelectorAll('.back')) b.onclick = back;
@@ -270,7 +284,7 @@ function enterRoom(where) {
   $('busy').textContent = 'Finding your room…';
   room = new Room({ name: pick.name, car: pick.car, where });
   room.addEventListener('end', (e) => { room = null; away(`/multiplayer?why=${e.detail.why}`); });
-  room.addEventListener('line', (e) => { if (racing()) { if (!e.detail.up) toast('Connection lost. Reconnecting…', 2500); } else $('busy').textContent = e.detail.up ? '' : 'Connection lost. Reconnecting…'; });
+  room.addEventListener('line', (e) => { if (racing()) { if (!e.detail.up) toast('Connection lost. Reconnecting…', 2500); } else $('busy').textContent = e.detail.up ? '' : 'Connection lost. Reconnecting…'; if (e.detail.up) room.toldCode = null; });
   room.addEventListener('state', (e) => follow(e.detail.was));
 }
 function leaveRoom() { room?.leave(); room = null; away('/multiplayer'); }
@@ -292,8 +306,10 @@ function follow(was) {
   if (s.phase === 'racing' && racing()) return;
   if (screen() !== 'lobby') goTo('lobby');
   setup();
-  showLobby(room, room.leads, room.now());
-  if (was?.map !== s.map || (s.phase === 'lobby' && was.phase !== 'lobby') || was.seats.find((p) => p.id === was.you)?.car !== room.me?.car) { clearTimeout(soon); soon = setTimeout(preview, was?.map !== s.map ? 350 : 0); }
+  showLobby(room, room.leads, room.now(), CARDS);
+  tellWheel();
+  const cars = (r) => r?.seats.map((p) => `${p.id}${p.car}`).join();
+  if (was?.map !== s.map || (s.phase === 'lobby' && was.phase !== 'lobby') || cars(was) !== cars(s)) { clearTimeout(soon); soon = setTimeout(preview, was?.map !== s.map ? 350 : 0); }
 }
 
 // ---------- every frame ----------
@@ -312,7 +328,7 @@ function frame(now) {
   if (ghost) { const g = me.race.phase === 'racing' ? best.at(lapTime) : null; ghost.model.root.visible = !!g; if (g) { ghost.seen = { ...ghost.seen, ...g, speed: Math.hypot(g.vx, g.vz), side: 0, steer: 0, lateral: 0, forward: 0, sliding: Math.abs(g.slip) > 0.1 }; ghost.model.update(ghost.seen, {}, dt); } }
 
   if (racing() && me.race.phase === 'racing') { const won = score.step(me.body, dt); if (won) toast(`${won.name} +${won.points.toLocaleString('en')}`, 1500); }
-  if (racing()) { leaveTraces(dt); lens.focus.value = chase.update(me.seen, dt) + 1.5; clearView(); tags.draw(field.racers, me, engine.camera); showSpeed(me.body); showDrift(score, me.body); } else lens.focus.value = chase.show(me.seen, clock);
+  if (racing()) { leaveTraces(dt); lens.focus.value = chase.update(me.seen, dt) + 1.5; clearView(); tags.draw(field.racers, me, engine.camera); showSpeed(me.body); showDrift(score, me.body); } else lens.focus.value = field.lobby ? chase.crowd(me.seen, clock) : chase.show(me.seen, clock);
   lens.depth.value = racing() ? 600 : 110; // a race is sharp to the horizon; the car on show stands out from what is behind it
   engine.particles.update(dt);
   engine.skids.now.value = clock;
@@ -344,8 +360,8 @@ function slowThings(lapTime) {
     minimap.draw(field.racers, me);
     if (clock - nagged > 2.5 && race.phase === 'racing' && (race.wrong > 0.8 || race.lost > 1.8)) { nagged = clock; toast(race.wrong > 0.8 ? 'Wrong way' : 'Get back on the track'); }
     if (document.body.classList.contains('numbers')) numbers(body);
-  } else if (s === 'lobby' && room?.state?.autoAt) showLobby(room, room.leads, room.now());
-  const place = field.order(finished).indexOf(me) + 1, action = { lobby: $('ready').hidden ? 'Wait' : $('ready').textContent, results: $('again').hidden ? 'Wait' : $('again').textContent }[s] ?? 'Wait';
+  } else if (s === 'lobby' && room?.state?.autoAt) showLobby(room, room.leads, room.now(), CARDS);
+  const place = field.order(finished).indexOf(me) + 1, action = { lobby: $('ready').hidden || $('ready').disabled ? 'Wait' : $('ready').textContent, results: $('again').hidden ? 'Wait' : $('again').textContent }[s] ?? 'Wait';
   phones.tell(SEAT, { phase: !racing() ? 'menu' : race.phase === 'lights' ? 'lights' : 'race', tint: car.tint, car: car.name, action, nitro: +body.nitro.toFixed(2), boost: body.boost > 0, speed: Math.round(Math.hypot(body.vx, body.vz) * KMH), place: field.racers.length > 1 && !ghost ? place : 0, charge: body.drift ? +body.charge.toFixed(2) : 0, drift: Math.round(score.points / 10) * 10, times: score.times, lit: Math.max(0, race.lit), text: !racing() ? '' : race.phase === 'done' ? 'Finished!' : race.missed ? 'You missed part of the track' : field.laps === Infinity ? `Lap ${race.lap}` : `Lap ${race.lap} of ${field.laps}` });
 }
 function numbers(body) {

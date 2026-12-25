@@ -1,13 +1,14 @@
 import { $, choose, pick } from './site.js';
 
-const WHY = { room: 'There is no room with that number. It may have closed.', full: 'That room is full.', busy: 'All rooms are in use. Try again in a minute.', lost: 'The connection was lost.', elsewhere: 'You opened this room somewhere else.' };
+const WHY = { room: 'There is no room with that code. Check it with your friend.', full: 'That room is full.', busy: 'All rooms are in use. Try again in a minute.', lost: 'The connection was lost.', elsewhere: 'You opened this room somewhere else.', kicked: 'The host removed you from the room.' };
 const asked = new URLSearchParams(location.search), room = asked.get('room'), why = asked.get('why');
 if (Object.hasOwn(WHY, why ?? '')) $('news').textContent = WHY[why];
 if (/^\d{6}$/.test(room ?? '')) {
   $('invited').hidden = false; $('invited').href = `/race?room=${room}`; $('invited').dataset.main = 'Join your friend';
   $('invited-to').textContent = `Room ${room.slice(0, 3)} ${room.slice(3)}`;
-  $('quick').classList.remove('hot'); delete $('quick').dataset.main;
+  $('create').classList.remove('hot'); delete $('create').dataset.main;
 }
 $('name').value = pick.name;
 $('name').oninput = () => choose({ name: $('name').value.trim() });
-$('enter').onsubmit = (e) => { e.preventDefault(); const n = $('number').value.replace(/\D/g, ''); if (n.length === 6) location.href = `/race?room=${n}`; else $('news').textContent = 'A room number has six digits.'; };
+$('number').oninput = () => { const n = $('number').value.replace(/\D/g, '').slice(0, 6); $('number').value = n.length > 3 ? `${n.slice(0, 3)} ${n.slice(3)}` : n; };
+$('enter').onsubmit = (e) => { e.preventDefault(); const n = $('number').value.replace(/\D/g, ''); if (n.length === 6) location.href = `/race?room=${n}`; else $('news').textContent = 'A room code has six digits.'; };

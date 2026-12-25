@@ -29,13 +29,17 @@
       <p id="score"><b></b> <em></em></p>
       <div class="tools"><button id="center" type="button">Set straight</button><button id="mode" type="button">Touch steer</button><button id="reset" type="button">Restart lap</button></div>
     </div>
-    <div id="gas" class="pedal"><b>Gas</b></div>
+    <div id="right">
+      <div id="item" class="pedal"><img id="item-art" alt="" hidden><b>Item</b></div>
+      <div id="gas" class="pedal"><b>Gas</b></div>
+    </div>
     <div id="choose"><button id="before" type="button" aria-label="Previous car">◀</button><b id="car"></b><button id="after" type="button" aria-label="Next car">▶</button><button id="action" type="button">Start</button></div>
   </div>
   <div id="join">
     <h1>Tilt<i>//</i>Race</h1>
     <p>Tap, then hold the phone sideways like a steering wheel. Gas is under your right thumb, brake and nitro under your left.</p>
-    <label id="ask" hidden>Open this site on a laptop, then type the phone code it shows <input id="room" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE"></label>
+    <label id="ask" hidden>Type the code you see on the laptop <input id="room" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE"></label>
+    <div id="who" hidden><p>Which laptop is yours?</p><div id="laptops"></div><p id="none">Open this room on your laptop first. Its name appears here.</p></div>
     <p id="wrong" role="alert"></p>
     <button id="start" type="button">Take the wheel</button>
   </div>

@@ -1,10 +1,12 @@
 import { PhonePad } from '../kit/phone.js';
+import { CARS } from './cars/list.js';
+import { ITEMS } from './items/list.js';
 
 const $ = (id) => document.getElementById(id);
 const pad = new PhonePad();
 pad.useShake = false; // a quick turn of the wheel must never set off the nitro
 const line = (text) => { $('line').textContent = text; };
-const GAS = 1, BRAKE = 2, RESTART = 4, LEFT = 8, RIGHT = 16, NITRO = 32;
+const GAS = 1, BRAKE = 2, RESTART = 4, LEFT = 8, RIGHT = 16, NITRO = 32, ITEM = 64;
 
 /** A pad big enough to find without looking. It counts as pressed as long as any finger is on it. */
 function pedal(el, bit, feel) {
@@ -13,7 +15,7 @@ function pedal(el, bit, feel) {
   el.addEventListener('pointerdown', (e) => { fingers.add(e.pointerId); set(); el.setPointerCapture(e.pointerId); });
   for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(end, (e) => { if (fingers.delete(e.pointerId)) set(); });
 }
-pedal($('gas'), GAS, 8); pedal($('brake'), BRAKE, 14); pedal($('nitro'), NITRO, 25);
+pedal($('gas'), GAS, 8); pedal($('brake'), BRAKE, 14); pedal($('nitro'), NITRO, 25); pedal($('item'), ITEM, 25);
 function hold(el, bit) {
   el.addEventListener('pointerdown', (e) => { pad.press(bit, true); navigator.vibrate?.(12); el.setPointerCapture(e.pointerId); });
   for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(end, () => pad.press(bit, false));
@@ -37,12 +39,30 @@ $('center').onclick = () => { pad.centerHere(); navigator.vibrate?.(20); line('T
 
 const code = new URLSearchParams(location.search).get('room') ?? '';
 $('ask').hidden = !!code;
+
+// Two kinds of code. Five letters lead straight to one laptop. Six digits are a room full of friends: ask which laptop is yours.
+let asking = 0;
+async function whichLaptop(room) {
+  clearTimeout(asking);
+  let res;
+  try { res = await fetch(`/api/room?code=${room}`); } catch { asking = setTimeout(() => whichLaptop(room), 2000); return; }
+  if (!res.ok) { $('who').hidden = true; $('ask').hidden = $('start').hidden = false; $('wrong').textContent = res.status === 429 ? 'Too many wrong codes. Wait a minute.' : 'No room has that code. Look at the laptop and try again.'; return; }
+  const { seats } = await res.json();
+  $('ask').hidden = $('start').hidden = true; $('who').hidden = false; $('none').hidden = seats.length > 0;
+  $('laptops').replaceChildren(...seats.map((s) => Object.assign(document.createElement('button'), { type: 'button', textContent: s.name, onclick: () => { clearTimeout(asking); take(s.phone); } })));
+  $('laptops').childNodes.forEach((b, i) => b.style.setProperty('--tint', CARS[seats[i].car]?.tint));
+  asking = setTimeout(() => whichLaptop(room), 2000); // friends keep arriving
+}
+if (/^\d{6}$/.test(code)) whichLaptop(code);
 $('room').onkeydown = (e) => { if (e.key === 'Enter') $('start').click(); };
 
 $('start').onclick = () => {
-  const room = ($('ask').hidden ? code : $('room').value).trim().toUpperCase();
+  const room = ($('ask').hidden ? code : $('room').value).replace(/\s/g, '').toUpperCase();
   $('wrong').textContent = '';
   $('room').blur();
+  if (/^\d{6}$/.test(room)) whichLaptop(room); else take(room);
+};
+function take(room) {
   $('join').hidden = true;
   $('pad').hidden = false;
   document.body.classList.add('playing');
@@ -55,7 +75,7 @@ $('start').onclick = () => {
     pad.addEventListener('tilt', () => { useTouch(false); line('Tilt to steer'); }, { once: true });
     line(isSecureContext ? 'No tilt sensor found. Slide to steer.' : 'Tilt needs the https address. Slide to steer.');
   }, 1800);
-};
+}
 addEventListener('popstate', () => history.pushState(null, ''));
 addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -63,7 +83,8 @@ pad.addEventListener('seat', (e) => line(e.detail.host ? 'Connected' : 'Waiting 
 pad.addEventListener('host', (e) => line(e.detail.on ? 'Connected' : 'Waiting for the laptop'));
 pad.addEventListener('noroom', () => {
   $('wrong').textContent = 'No game has that code. Look at the laptop and try again.';
-  $('ask').hidden = $('join').hidden = false;
+  $('who').hidden = true;
+  $('ask').hidden = $('join').hidden = $('start').hidden = false;
   $('pad').hidden = true;
   document.body.classList.remove('playing');
 });
@@ -78,6 +99,12 @@ pad.addEventListener('tell', ({ detail: d }) => {
   document.body.classList.toggle('ready-nitro', d.nitro >= 1);
   $('pad').dataset.lit = d.phase === 'lights' ? d.lit : 0;
   cells.forEach((el, i) => el.style.setProperty('--full', `${Math.min(1, Math.max(0, (d.nitro ?? 0) - i)) * 100}%`));
+  if ($('item').dataset.kind !== (d.item ?? '')) {
+    $('item').dataset.kind = d.item ?? '';
+    $('item-art').hidden = !d.item;
+    if (d.item) $('item-art').src = `/items/${d.item}.webp`;
+    $('item').lastElementChild.textContent = ITEMS[d.item]?.name ?? 'Item';
+  }
   $('speed').firstElementChild.textContent = d.speed ?? 0;
   $('ring').style.strokeDashoffset = 100 - (d.charge ?? 0) * 100;
   $('ring').style.stroke = d.charge > 0.95 ? '#ff4fa0' : d.charge > 0.65 ? '#ffc53d' : '#9defff';

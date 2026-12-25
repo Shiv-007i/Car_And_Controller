@@ -4,10 +4,12 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { CAR_IDS } from '../src/cars/list.js';
 import { Bot } from '../src/driver.js';
+import { KINDS } from '../src/items/list.js';
 import { MAPS } from '../src/maps/index.js';
 import { SIZE } from '../src/net/wire.js';
 
-const SEATS = 8, MAP_IDS = Object.keys(MAPS);
+const SEATS = 8, MAP_IDS = Object.keys(MAPS), POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
+const PHONE = /^[A-HJKMNP-Z2-9]{5}$/; // a laptop's code in the phone hub
 const clean = (name) => (typeof name === 'string' ? name.normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14).trim() : '') || 'Racer';
 
 export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPerAddress = 60, maxWrong = 60, loadMs = 25_000, leadMs = 4500, lateMs = 45_000, keepMs = 20_000, autoMs = 25_000 } = {}) {
@@ -20,14 +22,14 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     if (rooms.size >= maxRooms) return null;
     let code;
     do code = String(randomInt(100_000, 1_000_000)); while (rooms.has(code));
-    const room = { code, open: isPublic, phase: 'lobby', map: isPublic ? MAP_IDS[randomInt(MAP_IDS.length)] : 'desk', laps: 2, bots: isPublic ? 5 : 3, seats: Array(SEATS).fill(null), leader: null, startAt: 0, autoAt: 0, results: [], dirty: new Set(), timer: null };
+    const room = { code, open: isPublic, phase: 'lobby', map: isPublic ? MAP_IDS[randomInt(MAP_IDS.length)] : 'desk', laps: 2, things: 0, bots: isPublic ? 5 : 3, seats: Array(SEATS).fill(null), leader: null, startAt: 0, autoAt: 0, results: [], dirty: new Set(), timer: null };
     rooms.set(code, room);
     return room;
   }
 
   const picture = (r) => ({
     t: 'room', code: r.code, open: r.open, phase: r.phase, map: r.map, laps: r.laps, bots: r.bots, leader: r.leader, startAt: r.startAt, autoAt: r.autoAt, results: r.results,
-    seats: r.seats.map((s, id) => s && { id, name: s.name, car: s.car, bot: !!s.bot, ready: s.ready, here: !!(s.bot || s.ws), racing: s.racing, loaded: s.loaded }).filter(Boolean),
+    seats: r.seats.map((s, id) => s && { id, name: s.name, car: s.car, bot: !!s.bot, ready: s.ready, wheel: s.wheel ?? null, points: s.points ?? 0, here: !!(s.bot || s.ws), racing: s.racing, loaded: s.loaded }).filter(Boolean),
   });
   const tell = (r) => { const p = picture(r); r.seats.forEach((s, id) => s?.ws && say(s.ws, { ...p, you: id })); };
 
@@ -46,11 +48,13 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     const racing = r.phase === 'lobby' ? -1 : r.seats.findIndex((s) => s?.ws && s.racing), next = racing < 0 ? r.seats.findIndex((s) => s?.ws) : racing;
     r.leader = next < 0 ? null : next;
   }
+  /** Friends race when everyone has a wheel and is ready. The leader is ready by pressing Start. */
+  const waitingFor = (r) => here(r).filter((s) => !s.wheel || (!s.ready && s !== r.seats[r.leader]));
   /** Public rooms do not wait for ever once two people are in. */
   function clockwork(r) {
     const n = here(r).length;
     if (r.phase === 'lobby' && r.open && n >= 2) { r.autoAt ||= now() + autoMs; } else r.autoAt = 0;
-    if (r.phase === 'lobby' && n && here(r).every((s) => s.ready)) begin(r);
+    if (r.open && r.phase === 'lobby' && n && here(r).every((s) => s.ready)) begin(r);
   }
 
   function enter(ws, msg) {
@@ -71,7 +75,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
       seat = room.seats.findIndex((s) => !s);
       if (seat < 0 && room.phase === 'lobby') { seat = room.seats.findLastIndex((s) => s.bot); room.seats[seat] = null; } // a person replaces a computer
       if (seat < 0) return say(ws, { t: 'no', why: 'full' });
-      room.seats[seat] = { key: randomBytes(12).toString('hex'), name, car: freeCar(room, msg.car), ready: false, racing: false, loaded: false };
+      room.seats[seat] = { key: randomBytes(12).toString('hex'), name, car: freeCar(room, msg.car), wheel: null, points: 0, ready: false, racing: false, loaded: false };
     }
     const s = room.seats[seat];
     if (s.ws && s.ws !== ws) { s.ws.room = undefined; s.ws.close(4001, 'opened somewhere else'); }
@@ -87,7 +91,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
 
   function begin(r) {
     if (r.phase !== 'lobby') return;
-    Object.assign(r, { phase: 'loading', results: [], autoAt: 0, startAt: 0 });
+    Object.assign(r, { phase: 'loading', results: [], things: 0, autoAt: 0, startAt: 0 });
     r.seats.forEach((s) => { if (s) Object.assign(s, { racing: !!(s.bot || s.ws), loaded: !!s.bot, last: null, done: false, ready: !!s.bot }); });
     clearTimeout(r.timer);
     r.timer = setTimeout(() => grid(r), loadMs); // a very slow computer joins when it is ready
@@ -107,6 +111,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     // Whoever is still driving is placed by how far they got.
     const left = r.seats.map((s, id) => ({ s, id })).filter(({ s }) => s?.racing && !s.done).sort((a, b) => (b.s.last?.far ?? -1) - (a.s.last?.far ?? -1));
     for (const { id, s } of left) r.results.push({ id, name: s.name, car: s.car, time: null, best: null });
+    r.results.forEach((x, i) => { x.won = POINTS[i]; const s = r.seats[x.id]; if (s) s.points = (s.points ?? 0) + x.won; });
     r.timer = setTimeout(() => lobby(r), 14_000);
     r.timer.unref();
     tell(r);
@@ -137,14 +142,41 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
   const orders = {
     car(r, id, m) { if (r.phase === 'lobby') { const s = r.seats[id], old = s.car; s.car = null; const bot = r.seats.find((b) => b?.bot && b.car === m.car); if (bot) bot.car = old; s.car = freeCar(r, m.car) === m.car ? m.car : old; } },
     name(r, id, m) { if (r.phase === 'lobby') r.seats[id].name = clean(m.name); },
-    ready(r, id, m) { if (r.phase === 'lobby') { r.seats[id].ready = m.on === true; clockwork(r); } },
+    ready(r, id, m) { const s = r.seats[id]; if (r.phase === 'lobby' && (s.wheel || r.open)) { s.ready = m.on === true; clockwork(r); } },
+    /** How this player steers: 'phone' or 'keys'. code: where a phone can find this laptop. */
+    wheel(r, id, m) {
+      const s = r.seats[id];
+      s.wheel = m.how === 'phone' || m.how === 'keys' ? m.how : null;
+      s.code = PHONE.test(m.code) ? m.code : null;
+      if (!s.wheel && !r.open) s.ready = false;
+    },
+    kick(r, id, m) {
+      const s = r.seats[m.id];
+      if (id !== r.leader || m.id === id || r.open || !s || s.bot) return 'told';
+      const { ws } = s;
+      if (ws) ws.room = undefined;
+      gone(r, m.id, true);
+      say(ws, { t: 'no', why: 'kicked' });
+      return 'told';
+    },
+    /** Something thrown, used or run into. Each laptop speaks for the cars it drives; the server gives the number and the time. */
+    item(r, id, m) {
+      if (r.phase !== 'racing' || !Number.isInteger(m.id) || !owns(r, id, m.id) || !r.seats[m.id]?.racing) return 'told';
+      const news = { t: 'item', do: m.do, id: m.id, at: now() };
+      if (m.do === 'use') {
+        if (!KINDS.includes(m.kind) || !Number.isFinite(m.mark) || !Number.isFinite(m.lane) || Math.abs(m.mark) > 1e5 || Math.abs(m.lane) > 30) return 'told';
+        Object.assign(news, { kind: m.kind, mark: m.mark, lane: m.lane, to: Number.isInteger(m.to) && r.seats[m.to]?.racing ? m.to : null, n: ++r.things });
+      } else if (m.do === 'hit' || m.do === 'box') { if (!Number.isInteger(m.n)) return 'told'; news.n = m.n; } else return 'told';
+      for (const s of r.seats) say(s?.ws, news);
+      return 'told';
+    },
     set(r, id, m) {
       if (id !== r.leader || r.phase !== 'lobby') return;
       if (MAP_IDS.includes(m.map)) r.map = m.map;
       if (Number.isInteger(m.laps)) r.laps = Math.min(9, Math.max(1, m.laps));
       if (Number.isInteger(m.bots)) { r.bots = Math.min(SEATS - 1, Math.max(0, m.bots)); fill(r); }
     },
-    go(r, id) { if (id === r.leader) begin(r); },
+    go(r, id) { if (id === r.leader && (r.open || !waitingFor(r).length)) begin(r); },
     loaded(r, id) { if (r.seats[id].racing) { r.seats[id].loaded = true; if (r.phase === 'loading' && !waiting(r)) grid(r); } },
     done(r, id, m) { if (Number.isInteger(m.id) && owns(r, id, m.id)) ended(r, m.id, m); return 'told'; },
     again(r, id) { if (id === r.leader) lobby(r); },
@@ -219,12 +251,21 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
   const minute = setInterval(() => { for (const [a, n] of addresses) { n.wrong = 0; if (n.open <= 0) addresses.delete(a); } }, 60_000);
   for (const timer of [beat, second, pulse, minute]) timer.unref();
 
+  const addressOf = (req) => (online && req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.socket.remoteAddress;
   return {
     rooms,
+    /** For a phone that only knows the room's number: the laptops in it that still need a phone. Null when there is no such private room. */
+    laptops(code, req) {
+      const r = rooms.get(code), address = addressOf(req);
+      if (r && !r.open) return here(r).filter((s) => s.code && s.wheel !== 'phone').map(({ name, car, code: phone }) => ({ name, car, phone }));
+      const from = addresses.get(address) ?? { open: 0, wrong: 0 };
+      addresses.set(address, from);
+      return ++from.wrong > maxWrong ? undefined : null; // undefined: guessing too much
+    },
     upgrade(req, socket, head) {
       let origin;
       try { origin = new URL(req.headers.origin).host; } catch { /* not a browser page */ }
-      const address = (online && req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.socket.remoteAddress, from = addresses.get(address) ?? { open: 0, wrong: 0 };
+      const address = addressOf(req), from = addresses.get(address) ?? { open: 0, wrong: 0 };
       if (origin !== req.headers.host || from.open >= maxPerAddress) return socket.destroy();
       from.open++;
       addresses.set(address, from);

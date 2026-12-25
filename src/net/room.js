@@ -42,6 +42,7 @@ export class Room extends EventTarget {
       const best = this.#samples.reduce((a, b) => (b.rtt < a.rtt ? b : a)); // the quickest answer had the least chance to be delayed
       this.offset = best.offset; this.delay = best.rtt;
     } else if (m.t === 'in') { this.#asked.key = m.key; if (!this.#samples.length) this.offset = m.now - performance.now(); this.#emit('line', { up: true }); }
+    else if (m.t === 'item') this.#emit('item', m);
     else if (m.t === 'no') this.#end(m.why);
     else if (m.t === 'room') {
       this.#asked.room = m.code;

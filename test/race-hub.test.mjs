@@ -15,7 +15,7 @@ async function serve(options, use) {
     const ws = new WebSocket(`ws://${where}/race`, { origin }), p = { ws, cars: [], no: null };
     p.say = (m) => ws.send(JSON.stringify(m));
     p.when = async (check, what = 'something') => { for (let i = 0; i < 300; i++) { if (check()) return; await wait(5); } assert.fail(`never saw ${what}: ${JSON.stringify(p.state)?.slice(0, 400)}`); };
-    ws.on('message', (d, binary) => { if (binary) return p.cars.push(...unpack(d)); const m = JSON.parse(d); if (m.t === 'room') p.state = m; else if (m.t === 'in') p.key = m.key; else if (m.t === 'no') p.no = m.why; else if (m.t === 'time') p.time = m; });
+    ws.on('message', (d, binary) => { if (binary) return p.cars.push(...unpack(d)); const m = JSON.parse(d); if (m.t === 'room') p.state = m; else if (m.t === 'in') p.key = m.key; else if (m.t === 'no') p.no = m.why; else if (m.t === 'time') p.time = m; else if (m.t === 'item') (p.items ??= []).push(m); });
     ws.on('close', (c) => { p.closed = c; });
     await new Promise((ok, no) => { ws.on('open', ok); ws.on('error', no); });
     if (hello) { p.say({ t: 'enter', ...hello }); await p.when(() => p.state || p.no || p.closed, 'an answer'); }
@@ -23,6 +23,7 @@ async function serve(options, use) {
   };
   try { await use(player, hub); } finally { hub.close(); server.close(); }
 }
+const wheel = async (...all) => { for (const p of all) { p.say({ t: 'wheel', how: 'keys' }); p.say({ t: 'ready', on: true }); } await all[0].when(() => all.every((p) => all[0].state.seats.find((s) => s.id === p.state.you)?.ready), 'everyone ready'); };
 const spot = (id, more = {}) => ({ id, time: 5, x: 1, y: 0, z: 2, heading: 1, vx: 10, vz: 0, yaw: 0, slip: 0, steer: 0, lap: 1, mark: 50, grounded: true, ...more });
 
 test('a car survives the trip through 26 bytes', () => {
@@ -56,7 +57,8 @@ test('eight people fit, the ninth does not', () => serve({}, async (player) => {
 }));
 test('a whole race: load, start together, see each other, finish in order, go again', () => serve({}, async (player) => {
   const a = await player({ room: 'new', name: 'A' }), b = await player({ room: a.state.code, name: 'B' });
-  a.say({ t: 'set', bots: 1, laps: 1 }); b.say({ t: 'go' }); a.say({ t: 'go' });
+  a.say({ t: 'set', bots: 1, laps: 1 }); b.say({ t: 'go' }); a.say({ t: 'go' }); await wait(30); assert.equal(a.state.phase, 'lobby'); // nobody has a wheel yet
+  await wheel(a, b); b.say({ t: 'go' }); await wait(30); assert.equal(a.state.phase, 'lobby'); a.say({ t: 'go' });
   await b.when(() => b.state.phase === 'loading', 'loading');
   a.say({ t: 'loaded' }); await wait(30); assert.equal(a.state.phase, 'loading'); b.say({ t: 'loaded' });
   await a.when(() => a.state.phase === 'racing', 'the race');
@@ -74,7 +76,7 @@ test('a whole race: load, start together, see each other, finish in order, go ag
 }));
 test('finishing times are kept and the race ends when all people are home', () => serve({ leadMs: -20_000 }, async (player) => {
   const a = await player({ room: 'new', name: 'A' }), b = await player({ room: a.state.code, name: 'B' });
-  a.say({ t: 'set', bots: 1, laps: 1 }); await b.when(() => b.state.laps === 1, 'one lap'); a.say({ t: 'ready', on: true }); b.say({ t: 'ready', on: true });
+  a.say({ t: 'set', bots: 1, laps: 1 }); await b.when(() => b.state.laps === 1, 'one lap'); await wheel(a, b); a.say({ t: 'go' });
   await a.when(() => a.state.phase === 'loading', 'loading'); a.say({ t: 'loaded' }); b.say({ t: 'loaded' });
   await a.when(() => a.state.phase === 'racing', 'the race');
   b.say({ t: 'done', id: b.state.you, time: 21.25, best: 21.25 }); await a.when(() => a.state.results.length === 1, 'B home');
@@ -82,8 +84,9 @@ test('finishing times are kept and the race ends when all people are home', () =
   await a.when(() => a.state.phase === 'results', 'the results');
   assert.deepEqual(a.state.results.map((r) => [r.name, r.time]).slice(0, 2), [['A', 20.5], ['B', 21.25]]);
   assert.equal(a.state.results[2].time, null); // the computer was still on its way
+  assert.deepEqual(a.state.results.map((r) => r.won), [10, 8, 6]); assert.equal(a.state.seats.find((s) => s.name === 'B').points, 8);
   b.say({ t: 'again' }); await wait(30); assert.equal(a.state.phase, 'results'); a.say({ t: 'again' });
-  await b.when(() => b.state.phase === 'lobby', 'the lobby'); assert.ok(b.state.seats.every((s) => s.bot || !s.ready));
+  await b.when(() => b.state.phase === 'lobby', 'the lobby'); assert.ok(b.state.seats.every((s) => s.bot || (!s.ready && s.wheel === 'keys'))); assert.equal(b.state.seats.find((s) => s.name === 'A').points, 10);
 }));
 test('a lost player keeps the seat for a while, and someone else takes over the computers', () => serve({}, async (player) => {
   const a = await player({ room: 'new', name: 'A' }), b = await player({ room: a.state.code, name: 'B' });
@@ -110,7 +113,7 @@ test('nonsense, guessing and flooding do no harm', () => serve({ maxWrong: 3 }, 
 }));
 test('someone arriving during a race never leads it, and never waits for a race everybody left', () => serve({}, async (player) => {
   const a = await player({ room: 'new', name: 'A' }), b = await player({ room: a.state.code, name: 'B' });
-  a.say({ t: 'go' }); await b.when(() => b.state.phase === 'loading', 'loading');
+  await wheel(a, b); a.say({ t: 'go' }); await b.when(() => b.state.phase === 'loading', 'loading');
   a.say({ t: 'loaded' }); b.say({ t: 'loaded' }); await b.when(() => b.state.phase === 'racing', 'racing');
   a.ws.close(); await b.when(() => b.state.leader === b.state.you, 'B leading');
   const c = await player({ room: b.state.code, name: 'C' });
@@ -118,4 +121,33 @@ test('someone arriving during a race never leads it, and never waits for a race 
   b.ws.close(); c.ws.close(); await wait(40);
   const d = await player({ room: b.state.code, name: 'D' });
   assert.equal(d.state.phase, 'lobby'); assert.equal(d.state.leader, d.state.you); assert.equal(d.state.seats.filter((s) => !s.bot).length, 1);
+}));
+test('the host waits for every phone, and one code finds every laptop', () => serve({ maxWrong: 3 }, async (player, hub) => {
+  const req = { headers: {}, socket: { remoteAddress: '9.9.9.9' } }, a = await player({ room: 'new', name: 'A' }), b = await player({ room: a.state.code, name: 'B' }), seat = (p, name) => p.state.seats.find((s) => s.name === name);
+  a.say({ t: 'wheel', how: 'phone', code: 'ABCDE' }); b.say({ t: 'wheel', how: null, code: 'FGHJK' }); b.say({ t: 'ready', on: true });
+  await b.when(() => seat(b, 'A').wheel === 'phone', "A's phone"); await wait(30);
+  assert.equal(seat(b, 'B').ready, false); // no wheel, not ready
+  assert.ok(!JSON.stringify(b.state).includes('ABCDE')); // where a phone finds a laptop is nobody else's business
+  assert.deepEqual(hub.laptops(a.state.code, req), [{ name: 'B', car: seat(b, 'B').car, phone: 'FGHJK' }]); // A has a phone already
+  a.say({ t: 'go' }); await wait(30); assert.equal(a.state.phase, 'lobby');
+  b.say({ t: 'wheel', how: 'phone', code: 'FGHJK' }); b.say({ t: 'ready', on: true }); await a.when(() => seat(a, 'B').ready, 'B ready');
+  b.say({ t: 'wheel', how: null }); await a.when(() => !seat(a, 'B').ready, 'a lost phone to undo Ready');
+  const open = await player({ room: 'quick' }); assert.equal(hub.laptops(open.state.code, req), null); // never for strangers
+  hub.laptops('111111', req); hub.laptops('111111', req); assert.equal(hub.laptops('111111', req), undefined);
+  b.say({ t: 'kick', id: a.state.you }); await wait(30); assert.ok(!a.no); // only the host removes people
+  a.say({ t: 'kick', id: b.state.you }); await b.when(() => b.no === 'kicked', 'the door'); await a.when(() => !seat(a, 'B'), 'B gone');
+  a.say({ t: 'go' }); await a.when(() => a.state.phase === 'loading', 'a start without B');
+}));
+test('what is thrown reaches everybody once, with a number and a time', () => serve({}, async (player) => {
+  const a = await player({ room: 'new', name: 'A' }), b = await player({ room: a.state.code, name: 'B' });
+  await wheel(a, b); a.say({ t: 'item', do: 'use', id: a.state.you, kind: 'jam', mark: 1, lane: 0 }); a.say({ t: 'go' });
+  await a.when(() => a.state.phase === 'loading', 'loading'); a.say({ t: 'loaded' }); b.say({ t: 'loaded' }); await b.when(() => b.state.phase === 'racing' && a.state.phase === 'racing', 'the race');
+  const me = a.state.you, bot = a.state.seats.find((s) => s.bot).id;
+  a.say({ t: 'item', do: 'use', id: me, kind: 'marble', mark: 40.5, lane: -2, extra: 'x' });
+  for (const bad of [{ kind: 'bomb' }, { kind: 'jam', mark: 'x' }, { kind: 'jam', lane: 1e9 }, { do: 'explode' }]) a.say({ t: 'item', do: 'use', id: me, mark: 1, lane: 1, ...bad });
+  b.say({ t: 'item', do: 'hit', id: bot, n: 1 }); // the computers belong to the host
+  a.say({ t: 'item', do: 'hit', id: bot, n: 1 }); b.say({ t: 'item', do: 'box', id: b.state.you, n: 3 });
+  await b.when(() => b.items?.length >= 3, 'the news'); await wait(30);
+  assert.deepEqual(b.items.map((m) => [m.do, m.id, m.n]), [['use', me, 1], ['hit', bot, 1], ['box', b.state.you, 3]]);
+  assert.ok(b.items[0].at > 0 && !('extra' in b.items[0])); assert.equal(a.items.length, 3);
 }));
