@@ -34,7 +34,7 @@ async function fetchOne(name) {
   await addModel(name, await res.arrayBuffer());
 }
 /** Which version of a model this computer should draw: the lighter one on Low, and on Medium for everything but your own car. */
-export const lod = (name, mine = false) => (Q.level === 2 || (mine && Q.level) ? name : `${name}.far`);
+export const lod = (name, mine = false) => (Q.level >= 2 || (mine && Q.level) ? name : `${name}.far`);
 /** Fetch models before they are needed. names: 'cars/roadster' and so on. */
 export const fetchModels = (names) => Promise.all(names.map((n) => { if (!asked.has(n)) asked.set(n, fetchOne(n).catch((e) => { asked.delete(n); throw e; })); return asked.get(n); }));
 /** A model fetched before. The shapes are shared by everyone who asks, so clone what you want to change. */

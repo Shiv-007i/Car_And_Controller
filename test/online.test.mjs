@@ -23,6 +23,7 @@ function racer(place, seed) {
     car.step({ ...this.input, steer: help(this.input.steer, car, race), wheel: this.input.steer }, solids, 1 / 120);
     bump(car, others);
     race.step(car, 1 / 120);
+    if (race.events.splice(0).some((e) => e.type === 'lost')) car.reset(race.rescue(solids));
     car.onRoad = race.off < track.half + 1.5;
   } };
 }
@@ -56,7 +57,7 @@ test('eight computer cars race each other: all finish, few get stuck, and the or
   const field = Array.from({ length: 8 }, (_, i) => racer(i, i + 11)), cars = field.map((f) => f.car);
   let bumps = 0, changes = 0, first = -1, fell = 0;
   for (let i = 0; i < 260 * 120 && field.some((f) => f.race.phase !== 'done'); i++) {
-    for (const f of field) { f.step(cars.filter((c) => c !== f.car)); for (const e of f.car.events.splice(0)) { if (e.type === 'bump') bumps++; if (e.type === 'fell') { fell++; f.race.restartLap(); f.car.reset(f.race.grid()); } } }
+    for (const f of field) { f.step(cars.filter((c) => c !== f.car)); for (const e of f.car.events.splice(0)) { if (e.type === 'bump') bumps++; if (e.type === 'fell') { fell++; f.car.reset(f.race.rescue(solids)); } } }
     const lead = field.reduce((a, b) => (b.race.progress > a.race.progress ? b : a)); if (field.indexOf(lead) !== first) { first = field.indexOf(lead); changes++; }
   }
   const times = field.map((f) => f.race.times.reduce((a, b) => a + b, 0));

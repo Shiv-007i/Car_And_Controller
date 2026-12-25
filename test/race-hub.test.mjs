@@ -129,7 +129,7 @@ test('the host waits for every phone, and one code finds every laptop', () => se
   await b.when(() => seat(b, 'A').wheel === 'phone', "A's phone"); await wait(30);
   assert.equal(seat(b, 'B').ready, false); // no wheel, not ready
   assert.ok(!JSON.stringify(b.state).includes('ABCDE')); // where a phone finds a laptop is nobody else's business
-  assert.deepEqual(hub.laptops(a.state.code, req), [{ name: 'B', car: seat(b, 'B').car, phone: 'FGHJK' }]); // A has a phone already
+  assert.deepEqual(hub.laptops(a.state.code, req), [{ name: 'B', car: seat(b, 'B').car, phone: 'FGHJK', taken: false }, { name: 'A', car: seat(b, 'A').car, phone: 'ABCDE', taken: true }]); // A has a phone already, but someone else may take over
   a.say({ t: 'go' }); await wait(30); assert.equal(a.state.phase, 'lobby');
   b.say({ t: 'wheel', how: 'phone', code: 'FGHJK' }); b.say({ t: 'ready', on: true }); await a.when(() => seat(a, 'B').ready, 'B ready');
   b.say({ t: 'wheel', how: null }); await a.when(() => !seat(a, 'B').ready, 'a lost phone to undo Ready');

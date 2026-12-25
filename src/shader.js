@@ -10,10 +10,15 @@ export const ROOM = { sky: uniform(new THREE.Color('#8E86D8')), ground: uniform(
 const blank = new THREE.CubeRenderTarget(4, { type: THREE.HalfFloatType });
 const around = cubeTexture(blank.texture), seenIt = uniform(0);
 /** scene: without cars. at: where to stand. */
-export function photograph(renderer, scene, at, size = 256) {
+export async function photograph(renderer, scene, at, size = 256) {
   forget();
   const target = new THREE.CubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), eye = new THREE.CubeCamera(1, 1600, target);
   eye.position.copy(at);
+  const kept = renderer.getRenderTarget();
+  renderer.setRenderTarget(target);
+  const ready = renderer.compileAsync(scene, eye.children[0]); // many shaders at once instead of one after the other
+  renderer.setRenderTarget(kept);
+  await ready;
   eye.update(renderer, scene);
   around.value = target.texture; around.target = target; seenIt.value = 1;
 }
@@ -41,7 +46,8 @@ class ToyLight extends THREE.LightingModel {
     const eye = normalize(positionWorld.sub(cameraPosition)), away = reflect(eye, normalWorld);
     const graze = pow(dot(normalWorld, eye).negate().clamp(0, 1).oneMinus(), 4);
     const guess = mix(ROOM.ground, ROOM.sky, smoothstep(-0.3, 0.4, away.y)), glow = ROOM.glow.mul(pow(max(dot(away, ROOM.sun), 0), 14).mul(1.6));
-    const seen = mix(guess, around.sample(away).level(rough.mul(5.5)).rgb.min(6).mul(1.15), seenIt).add(glow), coated = mix(guess, around.sample(away).level(0.6).rgb.min(6).mul(1.15), seenIt).add(glow);
+    // Large flat tops would show that the photograph was taken somewhere else, so they get a blurred one.
+    const seen = mix(guess, around.sample(away).level(rough.mul(5.5)).rgb.min(6).mul(1.15), seenIt).add(glow), coated = mix(guess, around.sample(away).level(smoothstep(0.93, 1, normalWorld.y).mul(3).add(0.6)).rgb.min(6).mul(1.15), seenIt).add(glow);
     const base = mix(vec3(0.05), diffuseColor.rgb, metal), smooth = rough.oneMinus();
     reflectedLight.indirectSpecular.addAssign(seen.mul(base.add(graze.mul(smooth).mul(0.55))).mul(smooth.mul(0.8).add(0.1)).add(coated.mul(coat).mul(graze.mul(0.75).add(0.075))).mul(ambientOcclusion));
     reflectedLight.indirectDiffuse.addAssign(ROOM.sky.mul(graze).mul(ROOM.rim).mul(diffuseColor.rgb.add(0.15)));

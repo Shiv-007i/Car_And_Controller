@@ -53,8 +53,8 @@ export class Bot extends Person {
     this.style.lane = Math.sin(this.wander * 0.35) * track.half * 0.42;
     if (this.dodge) this.style.lane = this.dodge(car, race, this.style.lane);
     const input = this.step(car, track, mark);
-    // Lost beside the road for a long time: a helping hand puts the toy back.
-    if (race.phase !== 'racing' || Math.abs(mark - (this.passed ?? -99)) > 12) { this.passed = mark; this.waited = 0; } else if ((this.waited += 1 / 120) > 7 && race.clock > 9) { const p = track.get(mark); car.reset({ x: p.x, y: track.surface(p), z: p.z, heading: p.heading }, 5.5); this.waited = 0; }
+    // No way forward for a long time: a helping hand puts the toy back.
+    if (race.phase !== 'racing' || Math.abs(mark - (this.passed ?? -99)) > 12) { this.passed = mark; this.waited = 0; } else if ((this.waited += 1 / 120) > 7 && race.clock > 9) { race.events.push({ type: 'lost' }); this.waited = 0; }
     // Nose against something: back away, turning the other way, then try again.
     this.still = Math.hypot(car.vx, car.vz) < 4 && race.clock > 3 && car.grounded && !(car.dizzy > 0) ? (this.still ?? 0) + 1 / 120 : 0;
     if (this.still > 1) this.backing = 1.3;

@@ -216,7 +216,7 @@ export function dress({ scene, map, track, solids, night }) {
   return {
     sun, lamps,
     road: night
-      ? { base: '#6B6670', shoulder: '#8E8894', line: '#FFE08A', curbs: ['#FFEBD0', '#FF6B42'], side: '#8F5A36', post: '#333C52', rails: ['#FFB347', '#FFEBD0'], ink: '#121622', glow: 0.45, railGlow: 0.35, rough: 0.68 }
-      : { base: '#747A8E', shoulder: '#9AA0B2', line: '#FFF4DC', curbs: ['#FFF4DC', '#D9472F'], side: '#B97B45', post: '#4C5562', rails: ['#D9472F', '#FFF4DC'], ink: '#1B2028', glow: 0, railGlow: 0, rough: 0.72 },
+      ? { wet: 0.85, base: '#6B6670', shoulder: '#8E8894', line: '#FFE08A', curbs: ['#FFEBD0', '#FF6B42'], side: '#8F5A36', post: '#333C52', rails: ['#FFB347', '#FFEBD0'], ink: '#121622', glow: 0.45, railGlow: 0.35, rough: 0.68 }
+      : { wet: 0.55, base: '#747A8E', shoulder: '#9AA0B2', line: '#FFF4DC', curbs: ['#FFF4DC', '#D9472F'], side: '#B97B45', post: '#4C5562', rails: ['#D9472F', '#FFF4DC'], ink: '#1B2028', glow: 0, railGlow: 0, rough: 0.72 },
   };
 }

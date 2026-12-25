@@ -9,7 +9,7 @@ if (/^\d{6}$/.test(old ?? '')) location.replace(`/multiplayer?room=${old}`);
 async function canSharp() {
   if (Math.max(screen.width, screen.height) * devicePixelRatio < 1900) return false;
   try {
-    const can = await navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType: 'video/webm; codecs="av01.0.12M.10"', width: 3840, height: 2160, bitrate: 14e6, framerate: 30 } });
+    const can = await navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType: 'video/webm; codecs="av01.0.13M.10"', width: 3840, height: 2160, bitrate: 20e6, framerate: 60 } });
     return can.supported && can.smooth && can.powerEfficient;
   } catch { return false; }
 }

@@ -50,6 +50,15 @@ export function createHub({ online = false, maxRooms = 500, maxPerAddress = 200,
     return seats.findIndex((s, i) => i < max && !s.socket);
   }
 
+  /** The phone in this seat stops being the wheel, and the seat is free for anyone. why: what the phone hears, if it did not ask for this itself. */
+  function free(room, seat, why) {
+    const s = room.seats[seat];
+    if (!s) return;
+    room.seats[seat] = null;
+    if (s.socket) { s.socket.seat = s.socket.room = undefined; if (why) send(s.socket, { t: 'out', why }); }
+    send(room.host, { t: 'gone', seat, bye: true });
+  }
+
   function seatPhone(ws, msg) {
     const code = typeof msg.room === 'string' ? msg.room.toUpperCase() : '';
     const room = rooms.get(code) ?? (!online && !code && rooms.size === 1 ? [...rooms.values()][0] : undefined);
@@ -59,8 +68,11 @@ export function createHub({ online = false, maxRooms = 500, maxPerAddress = 200,
       return send(ws, { t: 'noroom' });
     }
     const mine = typeof msg.secret === 'string' && SECRET.test(msg.secret) ? msg.secret : secret();
-    const seat = takeSeat(room, mine);
-    if (seat < 0) return send(ws, { t: 'full' });
+    let seat = takeSeat(room, mine);
+    if (seat < 0) {
+      if (msg.take !== true) return send(ws, { t: 'full' });
+      free(room, seat = 0, 'taken'); // shortcut: always the first seat, enough while every game here has one
+    }
     const old = room.seats[seat], back = old?.secret === mine;
     if (back && old.socket && old.socket !== ws) { old.socket.seat = undefined; old.socket.close(4001, 'replaced'); }
     room.seats[seat] = { secret: mine, socket: ws, lostAt: 0 };
@@ -80,8 +92,8 @@ export function createHub({ online = false, maxRooms = 500, maxPerAddress = 200,
       if (!msg || typeof msg !== 'object') return;
       if (ws.isHost) {
         // The game may talk to one of its own seats: ping, buzz, status, direct link.
-        if (Number.isInteger(msg.to)) send(ws.room?.seats[msg.to]?.socket, msg);
-      } else if (ws.seat !== undefined) { if (RELAYED.has(msg.t)) send(ws.room.host, { ...msg, seat: ws.seat }); }
+        if (msg.t === 'free') { if (ws.room && Number.isInteger(msg.seat)) free(ws.room, msg.seat, 'freed'); } else if (Number.isInteger(msg.to)) send(ws.room?.seats[msg.to]?.socket, msg);
+      } else if (ws.seat !== undefined) { if (msg.t === 'bye') free(ws.room, ws.seat); else if (RELAYED.has(msg.t)) send(ws.room.host, { ...msg, seat: ws.seat }); }
       else if (msg.t === 'host') setHost(ws, msg);
       else if (msg.t === 'phone') seatPhone(ws, msg);
     });

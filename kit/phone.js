@@ -15,9 +15,9 @@ export class PhonePad extends EventTarget {
   #n = 0; #center = 0; #bank = 0; #lastSend = 0; #started = false; #retries = 0; #lost = false; #direct = null;
   #filter = new OneEuro(); #shake = new ShakeDetector();
 
-  /** Call from a tap: fullscreen, wake lock and vibration all need one. room: the code on the game's screen. */
-  async start(room = '') {
-    this.room = room;
+  /** Call from a tap: fullscreen, wake lock and vibration all need one. room: the code on the game's screen. take: also when another phone has the seat. */
+  async start(room = '', take = false) {
+    Object.assign(this, { room, take });
     if (this.#started) { this.#direct?.close(); return this.#open(); } // trying another code
     this.#started = true;
     // iPhones ask the player first, and only listen during the tap itself.
@@ -42,6 +42,16 @@ export class PhonePad extends EventTarget {
   useLevel() { this.#center = 0; this.#filter.reset(); }
   /** Only for a button the player presses on purpose: the way they hold it now is straight. */
   centerHere() { this.#center = this.#bank; this.#filter.reset(); }
+
+  /** Give the seat up, for good or for the next player. */
+  leave(why = 'left') {
+    if (this.seat !== null && why === 'left') { const bye = { t: 'bye' }; if (this.#direct?.open) this.#direct.send(bye); if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(bye)); }
+    this.seat = null; this.buttons = 0; this.#lost = true; this.#retries = 0;
+    const { ws } = this, line = this.#direct;
+    this.ws = this.#direct = null;
+    setTimeout(() => { line?.close(); ws?.close(); }, 200); // the goodbye goes first
+    this.#emit('out', { why });
+  }
 
   press(bit, down) {
     const next = down ? this.buttons | bit : this.buttons & ~bit;
@@ -80,7 +90,7 @@ export class PhonePad extends EventTarget {
     this.#lost = false;
     const old = this.ws;
     const ws = this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'phone', secret: store.get(), room: this.room, direct: !!this.#direct?.open }));
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'phone', secret: store.get(), room: this.room, direct: !!this.#direct?.open, ...(this.take && { take: true }) }));
     ws.onmessage = (e) => { if (ws === this.ws) this.#read(JSON.parse(e.data)); };
     ws.onclose = (e) => {
       if (ws !== this.ws) return;
@@ -98,12 +108,13 @@ export class PhonePad extends EventTarget {
     else if (msg.t === 'buzz') navigator.vibrate?.(msg.p);
     else if (msg.t === 'tell') this.#emit('tell', msg.data);
     else if (msg.t === 'seat') {
+      this.take = false; // only the first time: a phone that lost its line must not push out whoever came after it
       store.set(msg.secret);
       this.seat = msg.seat;
       this.room = msg.room;
       this.#retries = RETRIES;
       this.#emit('seat', msg);
-    } else if (msg.t === 'noroom') {
+    } else if (msg.t === 'out') { if (this.seat !== null) this.leave(msg.why); } else if (msg.t === 'full') { this.#lost = true; this.#emit('full'); } else if (msg.t === 'noroom') {
       // The game may only be reloading, so a phone that was playing keeps asking for a while.
       const playing = this.#direct?.open; // the server restarted and the game is not back yet: play on
       if (!playing) this.seat = null;

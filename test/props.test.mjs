@@ -73,3 +73,7 @@ for (const level of [0, 1, 2]) test(`no broken shapes at graphics level ${level}
   setLevel(1);
   assert.deepEqual([...new Set(wrong)], []);
 });
+test('the quick way to stay clear of the road gives the same answers as looking at every piece of it', async () => {
+  const { clearOf } = await import('../src/world/index.js');
+  for (const id of ['shrine', 'desk']) { const track = MAPS[id].track(), clear = clearOf(track); let near = 0; for (let k = 0; k < 4000; k++) { const x = ((k * 97) % 1201) - 600, z = ((k * 61) % 801) - 400, gap = k % 9, slow = !track.at.some((p) => Math.hypot(p.x - x, p.z - z) < track.edge + gap); near += !slow; assert.equal(clear(x, z, gap), slow, `${id} ${x},${z} ${gap}`); } assert.ok(near > 100); }
+});

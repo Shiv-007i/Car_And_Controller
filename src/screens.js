@@ -89,7 +89,6 @@ export function lightsOut() { $('lights').className = ''; for (const l of lights
 export function showHud({ race, car, laps, order, me, best, gap, finished }) {
   $('lap').textContent = laps === Infinity ? `Lap ${race.lap}` : `Lap ${Math.min(race.lap, laps)}/${laps}`;
   $('clock').textContent = race.phase === 'lights' ? '0:00.00' : race.phase === 'done' ? clockText(race.clock) : clockText(race.clock - race.lapStart);
-  $('clock').classList.toggle('void', race.missed);
   $('last').textContent = best ? `Best ${clockText(best)}` : '';
   document.body.classList.toggle('boosting', car.boost > 0);
   cells.forEach((el, i) => { const f = Math.min(1, Math.max(0, car.nitro - i)); el.style.setProperty('--full', `${f * 100}%`); el.classList.toggle('ready', f === 1); });

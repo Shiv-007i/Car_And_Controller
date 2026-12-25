@@ -8,14 +8,14 @@ import { file, shape } from './load.js';
 import { along, gust, seconds } from './wind.js';
 
 // [how far, share of the blades], for each graphics level
-const RINGS = [[[26, 0.35], [70, 0.14]], [[30, 0.7], [66, 0.32], [130, 0.12]], [[36, 1], [80, 0.5], [170, 0.2]]];
+const RINGS = [[[26, 0.35], [70, 0.14]], [[30, 0.7], [66, 0.32], [130, 0.12]], [[36, 1], [80, 0.5], [170, 0.2]], [[56, 1], [110, 0.6], [230, 0.24]]];
 
 /** free(x, z): 0 to 1, how thick it stands there. size: units for a metre of the model. colours: root, tip and dry. */
 export async function createGrass([hw, hd], free, { size = 3.4, height = 1, colours = ['#34501a', '#b2b846', '#e2b660'] } = {}) {
   const kind = (await file('meadow')).scene, tile = 4 * size, D = 512, map = new Uint8Array(D * D);
   for (let j = 0; j < D; j++) for (let i = 0; i < D; i++) map[j * D + i] = 255 * Math.min(1, Math.max(0, free(((i + 0.5) / D * 2 - 1) * hw, ((j + 0.5) / D * 2 - 1) * hd)));
   const where = new THREE.DataTexture(map, D, D, THREE.RedFormat); where.magFilter = where.minFilter = THREE.LinearFilter; where.needsUpdate = true;
-  const feet = uniform(new THREE.Vector3(1e6, 0, 0)), group = new THREE.Group(), most = 420, foot4 = attribute('foot', 'vec4'), at = attribute('spot', 'vec2');
+  const feet = uniform(new THREE.Vector3(1e6, 0, 0)), group = new THREE.Group(), most = Q.level > 2 ? 900 : 420, foot4 = attribute('foot', 'vec4'), at = attribute('spot', 'vec2');
   const rings = RINGS[Q.level], layers = rings.map(([to, share], ring) => {
     const from = shape(kind.getObjectByName(ring ? 'grass_far' : 'grass')), g = new THREE.InstancedBufferGeometry();
     g.setIndex(from.index); for (const [k, a] of Object.entries(from.attributes)) g.setAttribute(k === '_foot' ? 'foot' : k, a);

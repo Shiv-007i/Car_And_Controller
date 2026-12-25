@@ -1,13 +1,17 @@
 // Dust, sparks, skid marks and the camera's glass: glow, contact shadows, soft focus, speed blur.
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, builtinAOContext, color, convertToTexture, dot, instancedDynamicBufferAttribute, length, mix, mrt, normalView, packNormalToRGB, pass, pow, renderOutput, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, builtinAOContext, color, convertToTexture, float, dot, getViewPosition, instancedDynamicBufferAttribute, interleavedGradientNoise, length, max, mix, mrt, normalView, normalize, packNormalToRGB, pass, pow, renderOutput, sample, screenCoordinate, screenUV, smoothstep, textureSize, uniform, unpackRGBToNormal, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { Q } from './quality.js';
+import { ROOM } from './shader.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
+import { godrays } from 'three/addons/tsl/display/GodraysNode.js';
 import { ssao } from 'three/addons/tsl/display/SSAONode.js';
 
-const POOL = 260;
+const POOL = 700;
+/** How bright the air is: 1 in the sun, less by night. */
+export const AIR = uniform(new THREE.Vector3(1, 1, 1));
 export class Particles {
   constructor(scene) {
     this.p = Array.from({ length: POOL }, () => ({ life: 0 }));
@@ -18,7 +22,8 @@ export class Particles {
     const where = instancedDynamicBufferAttribute(this.where, 'vec4'), look = instancedDynamicBufferAttribute(this.look, 'vec4');
     m.positionNode = where.xyz;
     m.scaleNode = where.w;
-    m.colorNode = look.rgb;
+    // Smoke and dust take the light of the place, sparks shine by themselves.
+    m.colorNode = look.rgb.mul(mix(AIR, 1, smoothstep(1.05, 1.4, max(max(look.r, look.g), look.b))));
     m.opacityNode = look.a.mul(smoothstep(0.5, 0.12, length(uv().sub(0.5))));
     this.sprite = new THREE.Sprite(m);
     this.sprite.count = POOL;
@@ -100,29 +105,37 @@ export class Blobs {
   }
 }
 
+const RAYS = { density: 0.35 };
 /** How the picture is finished. The low level only smooths edges and darkens the corners. */
-export function buildLens(renderer, scene, camera) {
-  const focus = uniform(12), rush = uniform(0), depth = uniform(85); // depth: how far behind the focus things are fully soft
+export function buildLens(renderer, scene, camera, { sun } = {}) {
+  const focus = uniform(12), rush = uniform(0), depth = uniform(85), rays = uniform(0.5); // depth: how far behind the focus things are fully soft
   const vignette = smoothstep(1.05, 0.35, length(uv().sub(0.5).mul(vec2(1.05, 0.95)))).mul(0.38).add(0.62);
   const main = pass(scene, camera);
   main.options.samples = Q.samples;
+  const passes = [main];
+  let shafts = null;
   if (Q.ao) {
     const pre = pass(scene, camera, { type: THREE.UnsignedByteType });
+    passes.push(pre);
     pre.transparent = false;
     pre.setMRT(mrt({ output: packNormalToRGB(normalView) }));
     const shade = ssao(pre.getTextureNode('depth'), sample((at) => unpackRGBToNormal(pre.getTextureNode().sample(at))), camera);
     shade.radius.value = 2.4;
     main.contextNode = builtinAOContext(shade.getTextureNode().sample(screenUV).r);
+    if (Q.rays && sun) { // sunlight hanging in the air, cut up by whatever stands in its way
+      shafts = godrays(pre.getTextureNode('depth'), camera, sun);
+      shafts.raymarchSteps.value = Q.rays; shafts.density.value = RAYS.density; shafts.maxDensity.value = 0.6; shafts.distanceAttenuation.value = 1;
+    }
   }
   const sharp = main.getTextureNode('output');
   let picture = sharp;
   if (Q.bloom) {
     // Speed blur: smear the edges of the picture away from the middle, never the car.
-    const n = Q.dof ? 7 : 5;
+    const n = Q.rays ? 14 : Q.dof ? 7 : 5;
     picture = Fn(() => {
       const from = uv().sub(vec2(0.5, 0.45)), edge = smoothstep(0.18, 0.75, length(from)).mul(rush);
-      const sum = vec3(0).toVar();
-      for (let i = 0; i < n; i++) sum.addAssign(sharp.sample(uv().sub(from.mul(edge).mul(i * 0.112 / n))).rgb);
+      const sum = vec3(0).toVar(), start = interleavedGradientNoise(screenCoordinate.xy); // each pixel starts a little later, so the steps do not show
+      for (let i = 0; i < n; i++) sum.addAssign(sharp.sample(uv().sub(from.mul(edge).mul(start.add(i).mul(0.112 / n)))).rgb);
       return vec4(sum.div(n), 1);
     })();
   }
@@ -130,10 +143,17 @@ export function buildLens(renderer, scene, camera) {
   let lit = picture.rgb;
   let glow = null;
   if (Q.bloom) { glow = bloom(sharp, 0.32, 0.55, 1.15); if (!Q.dof) glow.setResolutionScale(0.25); lit = lit.add(glow.rgb); }
+  if (shafts) {
+    const t = shafts.getTextureNode(), step = vec2(1).div(vec2(textureSize(t))), sum = float(0).toVar(); // smooths the grain away
+    lit = lit.add(Fn(() => { for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) sum.addAssign(t.sample(uv().add(step.mul(vec2(x, y).mul(1.6)))).r); 
+      // Dust shines most when you look towards the light. Away from it the air stays clear, or every night would turn grey.
+      const eye = getViewPosition(uv(), float(0.5), uniform(camera.projectionMatrixInverse)), to = normalize(uniform(camera.matrixWorld).mul(vec4(eye, 0)).xyz), towards = max(dot(to, ROOM.sun), 0);
+      return color(sun.tint).mul(sum.div(9)).mul(pow(towards, 5).mul(1.2).add(pow(towards, 40)).add(0.05)).mul(rays); })());
+  }
   // Grading, like film: a little more contrast and colour, cool shadows against warm light.
   const bright = dot(lit, vec3(0.2126, 0.7152, 0.0722)), rich = mix(vec3(bright), lit, 1.1).max(0), graded = pow(rich.div(0.2), vec3(1.1)).mul(0.2);
   const toned = graded.mul(mix(vec3(0.95, 0.98, 1.08), vec3(1.04, 1.0, 0.95), smoothstep(0.02, 0.7, bright)));
   const pipeline = new THREE.RenderPipeline(renderer, vec4(toned.mul(vignette), 1));
   if (!Q.samples) { pipeline.outputColorTransform = false; pipeline.outputNode = fxaa(renderOutput(vec4(toned.mul(vignette), 1))); }
-  return { pipeline, focus, rush, depth, glow };
+  return { pipeline, focus, rush, depth, glow, rays, ready: async () => { for (const p of passes) await p.compileAsync(renderer); } };
 }

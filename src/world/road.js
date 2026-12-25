@@ -1,14 +1,16 @@
 // The road and everything that belongs to it: curbs, bridges, pillars, boost pads, jumps, rails and the start gate.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, color, float, floor, fract, mix, positionWorld, smoothstep, step, time, vec2 } from 'three/tsl';
+import { abs, attribute, cameraPosition, cameraViewMatrix, color, float, floor, fract, max, mix, normalWorldGeometry, normalize, positionWorld, pow, reflector, smoothstep, step, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Q } from '../quality.js';
 import { ToyMaterial, grain } from '../shader.js';
 import { bake, box, cyl, mesh, paint } from '../shapes.js';
 
 const THICK = 1.2;
 /** How a road looks. Each world changes what it wants. */
-export const ROAD = { base: '#8D8799', shoulder: '#A49EB0', line: '#FFF1D6', curbs: ['#FFF1D6', '#E2503B'], ink: '#1F2440', side: '#C98B57', post: '#C9973F', rails: ['#E2503B', '#FFF1D6'], glow: 0, rough: 0.88, bank: false };
+export const ROAD = { base: '#8D8799', shoulder: '#A49EB0', line: '#FFF1D6', curbs: ['#FFF1D6', '#E2503B'], ink: '#1F2440', side: '#C98B57', post: '#C9973F', rails: ['#E2503B', '#FFF1D6'], glow: 0, rough: 0.88, bank: false, wet: 0.5 }; // wet: how much the road mirrors, on computers that can
 
-function roadPaint(track, look) {
+/** mirror: what is reflected at the height `level`. */
+function roadPaint(track, look, mirror, level) {
   const a = abs(attribute('across', 'float')), s = attribute('along', 'float'), half = float(track.half);
   const line = color(look.line);
   const pulp = grain(positionWorld.xz.mul(0.011)).r.sub(0.5).mul(0.3).add(grain(positionWorld.xz.mul(0.13)).a.sub(0.5).mul(0.09));
@@ -24,7 +26,25 @@ function roadPaint(track, look) {
   c = mix(c, mix(color(look.shoulder), curb, curved), step(half, a));
   const q = floor(vec2(attribute('across', 'float').div(1.25), s.div(1.25)));
   const check = fract(q.x.add(q.y).mul(0.5)).mul(2);
-  return new ToyMaterial({ color: mix(c, mix(line, color(look.ink), check), step(s, float(3.75)).mul(step(a, half))), rough: float(look.rough).sub(worn.mul(0.3)), glow: look.glow ? line.mul(lines).mul(look.glow) : null, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  let paint = mix(c, mix(line, color(look.ink), check), step(s, float(3.75)).mul(step(a, half))), rough = float(look.rough).sub(worn.mul(0.3)), glow = look.glow ? line.mul(lines).mul(look.glow) : null;
+  const more = {};
+  if (Q.mirror) {
+    // Close by you see the stones in the road: their slopes come from the difference between neighbouring grains.
+    const p = positionWorld.xz.mul(0.43), d = 1 / 256, near = smoothstep(55, 5, positionWorld.distance(cameraPosition)), at = (x, y) => { const g = grain(p.add(vec2(x, y))); return g.g.mul(0.5).add(g.b.mul(0.35)).add(g.a.mul(0.15)); };
+    const slope = vec2(at(d, 0).sub(at(-d, 0)), at(0, d).sub(at(0, -d))).mul(near), smooth = lines.mul(0.7).oneMinus(), stones = grain(p.mul(0.73)).b.mul(0.5).add(grain(p.mul(1.9)).b.mul(0.5));
+    more.normalNode = normalize(cameraViewMatrix.mul(vec4(normalWorldGeometry.sub(vec3(slope.x, 0, slope.y).mul(smooth).mul(1.1)), 0)).xyz);
+    paint = paint.mul(stones.sub(0.42).mul(near).mul(smooth).mul(0.5).add(1));
+    // A damp film in the hollows mirrors the world. It lies flat, so it only works at the height where you drive.
+    const flat = mirror.uvNode, eye = normalize(cameraPosition.sub(positionWorld)), graze = pow(max(eye.y, 0).oneMinus(), 4), here = smoothstep(1.1, 0.25, abs(positionWorld.y.sub(level)));
+    const puddle = smoothstep(0.42, 0.66, grain(positionWorld.xz.mul(0.017)).r.add(worn.mul(0.12))), film = mix(0.35, 1, puddle).mul(here).mul(look.wet);
+    mirror.uvNode = flat.add(slope.mul(0.09).mul(puddle.mul(0.75).oneMinus()));
+    mirror.levelNode = mix(3.2, 0.8, puddle);
+    const share = graze.mul(0.8).add(0.05).mul(film);
+    paint = paint.mul(film.mul(puddle.mul(0.3).add(0.12)).oneMinus());
+    glow = (glow ?? vec3(0)).add(mirror.rgb.min(5).mul(share));
+    rough = rough.sub(puddle.mul(look.wet).mul(0.25));
+  }
+  return new ToyMaterial({ color: paint, rough, glow, ...more, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 }
 
 const strip = (attributes, index) => {
@@ -36,7 +56,7 @@ const strip = (attributes, index) => {
 
 /** covers: tags of solid things that take the place of the paper road, such as the keyboard. */
 export function buildRoad(track, solids, look = ROAD, covers = ['keys', 'book', 'ruler']) {
-  const out = new THREE.Group(), E = track.edge;
+  const out = new THREE.Group(), E = track.edge, level = uniform(0), mirror = Q.mirror ? reflector({ resolutionScale: Q.mirror, generateMipmaps: true, bounces: false }) : null;
   const taken = solids.list.filter((s) => covers.includes(s.tag));
   const inside = (s, p) => { const dx = p.x - s.x, dz = p.z - s.z; return Math.abs(dx * s.cos - dz * s.sin) <= s.hw && Math.abs(dx * s.sin + dz * s.cos) <= s.hd; };
   const own = (p) => !taken.some((s) => inside(s, p));
@@ -59,9 +79,15 @@ export function buildRoad(track, solids, look = ROAD, covers = ['keys', 'book', 
       bodyIndex.push(a, a + 1, b, b, a + 1, b + 1, a + 2, b + 2, a + 3, b + 2, b + 3, a + 3, a + 1, a + 3, b + 1, b + 1, a + 3, b + 3);
     }
   }
-  const road = new THREE.Mesh(strip([['position', pos, 3], ['normal', normal, 3], ['across', across, 1], ['along', along, 1], ['bend', bend, 1]], index), roadPaint(track, look));
+  const road = new THREE.Mesh(strip([['position', pos, 3], ['normal', normal, 3], ['across', across, 1], ['along', along, 1], ['bend', bend, 1]], index), roadPaint(track, look, mirror, level));
   road.receiveShadow = true;
   out.add(road);
+  if (mirror) {
+    mirror.target.rotation.x = -Math.PI / 2;
+    out.add(mirror.target);
+    out.wet = (car) => { if (car.grounded) level.value += (car.y + 0.05 - level.value) * (Math.abs(car.y - level.value) > 4 ? 1 : 0.25); mirror.target.position.y = level.value; mirror.target.updateMatrixWorld(); };
+    out.dry = () => mirror.dispose();
+  }
   if (bodyIndex.length) {
     const g = strip([['position', body, 3]], bodyIndex).toNonIndexed();
     g.computeVertexNormals();

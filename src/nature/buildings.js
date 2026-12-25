@@ -14,7 +14,7 @@ export async function createBuildings(name, places, { soft = [1, 1, 1], lamps = 
     if (light) light.colorSpace = THREE.SRGBColorSpace; // the baked light travels in the place of the shade picture
     const mat = new ToyMaterial({
       color: map ? texture(map, uv()).rgb.mul(paint) : paint, rough: roughness, side, glow: emissive.r > 0 ? vec3(emissive.r, emissive.g, emissive.b).mul(lamps) : null,
-      baked: light ? texture(light, uv(1)).rgb.mul(asset.extras.lightScale).mul(vec3(...soft)) : null, ...(bumps && Q.level === 2 && { normalNode: normalMap(texture(bumps, uv())) }),
+      baked: light ? texture(light, uv(1)).rgb.mul(asset.extras.lightScale).mul(vec3(...soft)) : null, ...(bumps && Q.level >= 2 && { normalNode: normalMap(texture(bumps, uv())) }),
     });
     const m = new THREE.InstancedMesh(shape(o), mat, places.length);
     places.forEach((p, i) => m.setMatrixAt(i, M.compose(new THREE.Vector3(p.x, p.y ?? 0, p.z), q.setFromAxisAngle(UP, p.turn ?? 0), new THREE.Vector3().setScalar(p.size))));

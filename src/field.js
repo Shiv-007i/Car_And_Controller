@@ -12,7 +12,7 @@ const PERFECT = 0.4; // pressing the gas this many seconds before green gives a 
 const POSE = ['x', 'y', 'z', 'heading'], pose = (c) => Object.fromEntries(POSE.map((k) => [k, c[k]]));
 
 export class Field {
-  racers = []; me = null; time = -9; things = null; home = []; #owed = 0; // time: seconds since the start. things: items and obstacles, if any. home: ids of those who finished, in order
+  racers = []; me = null; time = -9; auto = false; things = null; home = []; #owed = 0; // time: seconds since the start. auto: the computer drives your car for a while. things: items and obstacles, if any. home: ids of those who finished, in order
   constructor(world, laps) { Object.assign(this, { world, laps }); }
 
   /** kind: 'me', 'bot' (driven here), 'far' (someone else's), 'ghost'. rival: where news of a far car arrives. */
@@ -41,8 +41,10 @@ export class Field {
     r.race.start(); r.race.phase = 'racing';
     if (!s) return;
     Object.assign(r.body, { x: s.x, y: s.y, z: s.z, heading: s.heading, vx: s.vx, vz: s.vz, grounded: true });
-    Object.assign(r.race, { lap: Math.min(laps, Math.max(1, s.lap)), mark: s.mark, was: s.mark, far: s.mark });
+    Object.assign(r.race, { lap: Math.min(laps, Math.max(1, s.lap)), mark: s.mark });
   }
+  /** Back on the road, a little before the spot where the car left it. */
+  putBack(r) { r.body.reset(r.race.rescue(this.world.solids), 2.5); }
   drop(r) { r.model.dispose(); this.racers.splice(this.racers.indexOf(r), 1); }
   clear() { for (const r of this.racers) r.model.dispose(); this.racers.length = 0; this.me = null; }
 
@@ -71,7 +73,7 @@ export class Field {
         for (const k of POSE) r.was[k] = body[k];
         const others = all.filter((c) => c !== body);
         // Once home, your car is driven on for you.
-        const mine = r === this.me && race.phase !== 'done', racing = race.phase === 'racing' || race.phase === 'done';
+        const mine = r === this.me && race.phase !== 'done' && !this.auto, racing = race.phase === 'racing' || race.phase === 'done';
         r.input = mine ? input : racing ? r.bot.think(body, race) : {};
         if (!mine && r.input.nitro && race.phase === 'racing') body.fireNitro();
         body.pull = slipstream(body, others) * (mine ? 1 : r.bot.speed);
@@ -81,8 +83,9 @@ export class Field {
         bump(body, others);
         race.step(body, STEP);
         body.onRoad = race.phase !== 'racing' || race.off < track.half + 1.5;
-        for (const e of body.events.splice(0)) { if (e.type === 'fell' && r !== this.me) { race.restartLap(); body.reset(race.grid()); } onCar?.(r, e); }
+        for (const e of body.events.splice(0)) { if (e.type === 'fell') race.events.push({ type: 'lost' }); onCar?.(r, e); }
         for (const e of race.events.splice(0)) {
+          if (e.type === 'lost') this.putBack(r);
           if (e.type === 'go' && mine && r.gasFor > 0 && r.gasFor < PERFECT) { body.boost = 0.9; body.emit('start'); }
           onRace?.(r, e);
         }

@@ -55,7 +55,8 @@ function newField(laps) { party?.dispose(); party = null; field?.clear(); field 
 function parade() {
   if (!engine.world || racing()) return;
   if (!room?.me) return stand();
-  const { seats, you } = room.state;
+  const { seats, you, phase } = room.state;
+  if ((phase === 'loading' || phase === 'racing') && room.me.racing) return; // the race is being set up, leave its cars alone
   if (!field?.lobby || field.world !== engine.world) { newField(1).lobby = true; engine.skids.lift(); }
   for (const r of [...field.racers]) if (seats.find((s) => s.id === r.id)?.car !== r.car) field.drop(r);
   // You stand in front, the others behind you in two rows.
@@ -67,7 +68,7 @@ async function preview() { if (!room?.state) return; await loadTrack(room.state.
 
 // ---------- racing ----------
 
-function show() { score = new DriftScore(); document.body.classList.toggle('alone', field.racers.filter((r) => r.kind !== 'ghost').length < 2); lightsOut(); finished = []; lastRecord = null; doneFor = 0; engine.chase.reset(); engine.skids.lift(); goTo('race'); }
+function show() { score = new DriftScore(); document.body.classList.toggle('alone', field.racers.filter((r) => r.kind !== 'ghost').length < 2); lightsOut(); finished = []; lastRecord = null; doneFor = 0; engine.chase.reset(); engine.skids.lift(); goTo('race'); handOver(document.body.classList.contains('handover')); }
 
 async function driveAlone() {
   await loadTrack(pick.map);
@@ -107,6 +108,9 @@ function lineUp() {
   show();
 }
 
+/** Out of trouble. In a race the car goes back on the road just before the spot where it is, alone against the clock the lap starts again. */
+function rescue() { if (field.me.race.phase !== 'racing') return; if (mode === 'best') restart(`Lap ${field.me.race.lap} again`); else { field.putBack(field.me); landed('Back on the road'); } }
+function landed(why) { engine.skids.lift(); engine.chase.reset(); score.crash(); toast(why, 1500); phones.buzz(SEAT, [40, 30, 40]); }
 function restart(why) {
   const { race, body } = field.me;
   race.restartLap();
@@ -121,8 +125,7 @@ function raceNews(r, e) {
   const buzz = (p) => phones.buzz(SEAT, p);
   if (e.type === 'light') { lightsUp(e.n); sound.play('light'); buzz(45); return; }
   if (e.type === 'go') { lightsGo(); sound.play('go'); toast('Go!'); buzz(220); recorder.start(); return; }
-  if (e.type === 'skipped') { toast('You missed part of the track', 2000); buzz(80); return; }
-  if (e.type === 'missed') { toast('You missed the track. Lap not counted', 2800); sound.play('miss'); buzz([90, 60, 90]); recorder.start(); return; }
+  if (e.type === 'lost') { if (racing() && r.race.phase === 'racing') { sound.play('miss'); landed(e.cut ? 'You missed a part. Back to where you left' : 'Back on the road'); } return; }
   buzz([40, 40, 40]);
   sound.play(e.type);
   // Only laps without help from others' slipstream can become your ghost.
@@ -175,7 +178,6 @@ function carNews(r, { type, power }) {
   if (type === 'land') { chase.kick(power * 0.45); kick(1.5 + power * 4); burst(16, 7, [0.9, 0.8, 0.7], 0.35); }
   if (type === 'nitro' || type === 'pad' || type === 'start') chase.kick(0.3);
   if (type === 'start') toast('Flying start!', 1200);
-  if (type === 'fell') { if (r.race.phase === 'racing') restart(`You fell off! Lap ${r.race.lap} again`); else r.body.reset(r.race.grid()); }
 }
 /** What happened with items and obstacles. */
 function partyNews(e) {
@@ -222,7 +224,7 @@ function leaveTraces(dt) {
     if (mine) { if (sliding) { engine.skids.lay(0, ...at(-0.98, -1.35, 0)); engine.skids.lay(1, ...at(0.98, -1.35, 0)); } else engine.skids.lift(); }
     if (!puff) continue;
     for (const x of [-0.95, 0.95]) {
-      if (sliding && Math.random() < 0.75 * Q.bits) engine.particles.spawn(...at(x, -1.6, 0.35), { v: [c.vx * 0.12 + (Math.random() - 0.5) * 3, 1.2 + Math.random(), c.vz * 0.12 + (Math.random() - 0.5) * 3], life: 0.8, size: 1 + slip * 0.9, grow: 3, tint: [0.97, 0.9, 0.84], alpha: 0.3 + slip * 0.35 });
+      if (sliding && Math.random() < Math.min(0.75, 0.75 * Q.bits)) engine.particles.spawn(...at(x, -1.6, 0.35), { v: [c.vx * 0.12 + (Math.random() - 0.5) * 3, 1.2 + Math.random(), c.vz * 0.12 + (Math.random() - 0.5) * 3], life: 0.8, size: 1 + slip * 0.9, grow: 3, tint: [0.97, 0.9, 0.84], alpha: 0.3 + slip * 0.35 });
       if (mine && c.drift && c.charge > 0.35) {  engine.particles.spawn(...at(x, -1.7, 0.2), { v: [c.vx * 0.3 + (Math.random() - 0.5) * 9, 3 + Math.random() * 5, c.vz * 0.3 + (Math.random() - 0.5) * 9], life: 0.28, size: 0.22, grow: 0, tint: c.charge > 0.95 ? [6, 1.4, 3.6] : c.charge > 0.65 ? [6, 3.6, 0.8] : [1.4, 4.2, 6], alpha: 1, fall: 25 }); }
       if (c.boost > 0) engine.particles.spawn(...at(x * 0.45, -2.9, 0.5), { v: [c.vx * 0.35, 0.5, c.vz * 0.35], life: 0.22, size: 0.45, grow: 1.4, tint: [2.2, 1.1, 3.2], alpha: 0.4 });
     }
@@ -255,9 +257,10 @@ keys.onPress = (code, action) => {
   sound.unlock();
   if (code === 'KeyM') return mute();
   if (code === 'Escape') return back();
+  if (code === 'KeyP') return phones.free(SEAT);
   if (racing()) {
     if (code === 'KeyH') document.body.classList.toggle('numbers');
-    else if (code === 'KeyR' && field.me.race.phase === 'racing') restart(`Lap ${field.me.race.lap} again`);
+    else if (code === 'KeyR') rescue();
     else if (code.startsWith('Shift')) nitro();
     else if (code === 'KeyE' || code === 'Enter') useItem();
   } else if (code === 'Enter') primary();
@@ -270,6 +273,7 @@ let held = 0, phoneLost = false;
 function readInput(dt) {
   const k = keys.read(dt), p = phones.input(SEAT), now = p?.buttons ?? 0, pressed = now & ~held;
   held = now;
+  if (k.active && document.body.classList.contains('handover')) handOver(false);
   if (!racing()) {
     if (pressed & BUTTON.A) primary();
     if (pressed & BUTTON.D) changeCar(-1);
@@ -278,7 +282,7 @@ function readInput(dt) {
   }
   if (pressed & BUTTON.F) nitro();
   if (pressed & BUTTON.G) useItem();
-  if (pressed & BUTTON.C && field.me.race.phase === 'racing') restart(`Lap ${field.me.race.lap} again`);
+  if (pressed & BUTTON.C) rescue();
   const out = { steer: k.steer || p?.x || 0, gas: k.gas || (now & BUTTON.A) > 0, brake: k.brake || (now & BUTTON.B) > 0, drift: k.drift };
   // A car whose phone went quiet brakes to a stop instead of driving on alone.
   if (!k.active && (phoneLost || (p && !p.live)) && field.me.body.speed > 2) out.brake = true;
@@ -296,8 +300,10 @@ phones.addEventListener('room', tellWheel);
 $('use-keys').hidden = false;
 $('use-keys').onclick = () => { byKeys = true; tellWheel(); };
 const CARDS = { car: (by) => changeCar(by), kick: (id) => room.say({ t: 'kick', id }) };
-phones.addEventListener('join', (e) => { phoneLost = false; tellWheel(); sound.play('join'); if (racing()) toast(e.detail.back ? 'Welcome back' : 'Phone connected'); phones.buzz(SEAT, [30, 40, 60]); });
-phones.addEventListener('leave', () => { phoneLost = racing(); tellWheel(); if (racing()) toast('Phone lost. Car stopping'); });
+/** Between two drivers: the code shows, and in a race against others the computer keeps the car going. */
+function handOver(on) { document.body.classList.toggle('handover', on); if (field) field.auto = on && racing() && mode !== 'best' && field.racers.length > 1; }
+phones.addEventListener('join', (e) => { phoneLost = false; const next = field?.auto; handOver(false); tellWheel(); sound.play('join'); if (racing()) toast(next ? 'You have the wheel!' : e.detail.back ? 'Welcome back' : 'Phone connected'); phones.buzz(SEAT, [30, 40, 60]); });
+phones.addEventListener('leave', (e) => { phoneLost = racing(); if (racing()) handOver(e.detail.bye); if (racing() && !field.auto) document.body.classList.add('handover'); tellWheel(); if (racing()) toast(field.auto ? 'The computer drives. Next phone, please' : e.detail.bye ? 'Next phone, please' : 'Phone lost. Car stopping'); });
 phones.addEventListener('replaced', () => { $('busy').textContent = 'The phone moved to another tab of this game.'; });
 
 // ---------- menus ----------
@@ -316,7 +322,9 @@ const steps = (what, change) => { for (const b of document.querySelectorAll(`[da
 steps('laps', (by) => { room?.say({ t: 'set', laps: room.state.laps + by }); });
 steps('rivals', (by) => { room?.say({ t: 'set', bots: room.state.bots + by }); });
 steps('map', (by) => room?.say({ t: 'set', map: TRACKS[(TRACKS.indexOf(room.state.map) + by + TRACKS.length) % TRACKS.length] }));
-$('graphics').onchange = async () => { choose($('graphics').value === 'auto' ? 'auto' : Number($('graphics').value)); await loadTrack(engine.world.map.id, true); parade(); };
+$('graphics').onchange = async () => { choose($('graphics').value === 'auto' ? 'auto' : Number($('graphics').value)); nameLevel(); await loadTrack(engine.world.map.id, true); parade(); };
+/** Shows which level "Auto" picked. */
+function nameLevel() { $('graphics').options[0].textContent = Q.auto ? `Auto (${Q.name})` : 'Auto'; }
 
 // ---------- online ----------
 
@@ -406,18 +414,18 @@ function slowThings(lapTime) {
   if (racing()) {
     showHud({ race, car: body, laps: field.laps, order: field.order(finished), me, best: best?.time, gap: ghost && best && race.phase === 'racing' && race.mark > 5 ? best.gap(lapTime, race.mark) : null, finished });
     minimap.draw(field.racers, me);
-    if (clock - nagged > 2.5 && race.phase === 'racing' && (race.wrong > 0.8 || race.lost > 1.8)) { nagged = clock; toast(race.wrong > 0.8 ? 'Wrong way' : 'Get back on the track'); }
+    if (clock - nagged > 2.5 && race.phase === 'racing' && (race.wrong > 0.8 || race.lost > 2.5)) { nagged = clock; toast(race.wrong > 0.8 ? 'Wrong way' : 'Get back on the track'); }
     if (document.body.classList.contains('numbers')) numbers(body);
   } else if (s === 'lobby' && room?.state?.autoAt) showLobby(room, room.leads, room.now(), CARDS);
   const place = field.order(finished).indexOf(me) + 1, action = { lobby: $('ready').hidden || $('ready').disabled ? 'Wait' : $('ready').textContent, results: $('again').hidden ? 'Wait' : $('again').textContent }[s] ?? 'Wait';
-  phones.tell(SEAT, { phase: !racing() ? 'menu' : race.phase === 'lights' ? 'lights' : 'race', tint: car.tint, car: car.name, action, nitro: +body.nitro.toFixed(2), boost: body.boost > 0, item: me.item && field.time >= me.itemAt ? me.item : '', speed: Math.round(Math.hypot(body.vx, body.vz) * KMH), place: field.racers.length > 1 && !ghost ? place : 0, charge: body.drift ? +body.charge.toFixed(2) : 0, drift: Math.round(score.points / 10) * 10, times: score.times, lit: Math.max(0, race.lit), text: !racing() ? '' : race.phase === 'done' ? 'Finished!' : race.missed ? 'You missed part of the track' : field.laps === Infinity ? `Lap ${race.lap}` : `Lap ${race.lap} of ${field.laps}` });
+  phones.tell(SEAT, { phase: !racing() ? 'menu' : race.phase === 'lights' ? 'lights' : 'race', tint: car.tint, car: car.name, action, solo: mode === 'best', nitro: +body.nitro.toFixed(2), boost: body.boost > 0, item: me.item && field.time >= me.itemAt ? me.item : '', speed: Math.round(Math.hypot(body.vx, body.vz) * KMH), place: field.racers.length > 1 && !ghost ? place : 0, charge: body.drift ? +body.charge.toFixed(2) : 0, drift: Math.round(score.points / 10) * 10, times: score.times, lit: Math.max(0, race.lit), text: !racing() ? '' : race.phase === 'done' ? 'Finished!' : field.laps === Infinity ? `Lap ${race.lap}` : `Lap ${race.lap} of ${field.laps}` });
 }
 function numbers(body) {
   const p = phones.stats(SEAT), ms = (v) => (v == null ? '–' : `${v.toFixed(0)} ms`), info = engine.renderer.info.render;
   const rows = [['Phone', p ? (phones.input(SEAT)?.live ? 'live' : 'silent') : 'none'], ['There and back', ms(p?.rtt)], ['Worst', ms(p?.worst)], ['Route', p ? (p.direct ? 'direct' : 'via server') : '–'], ['Race server', ms(room?.delay)], ['Steering', input.steer.toFixed(2)], ['Slip angle', `${(Math.abs(body.slip) * 57.3).toFixed(0)}°`], ['Game', `${engine.fps} fps`], ['Graphics', `${Q.name}, ${engine.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL'}`], ['Drawings', info.drawCalls]];
   $('debug').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
 }
-async function loadLower() { busy++; const id = engine.world.map.id; field?.clear(); field = null; await engine.setQuality(Q.level - 1); minimap = new MiniMap(engine.world.track); busy--; wanted = id; parade(); }
+async function loadLower() { busy++; const id = engine.world.map.id; field?.clear(); field = null; await engine.setQuality(Q.level - 1); nameLevel(); minimap = new MiniMap(engine.world.track); busy--; wanted = id; parade(); }
 
 // ---------- the beginning ----------
 
@@ -439,6 +447,10 @@ async function begin() {
   // Draw behind the curtain until the shaders are ready, and never cut the opening short.
   last = performance.now();
   for (let i = 0; i < 6; i++) { await new Promise((r) => requestAnimationFrame(r)); frame(performance.now()); }
+  // Then see how fast this computer really is, and give it the picture it deserves.
+  loading = loading.then(async () => { for (let i = 0; i < 3 && await engine.fitComputer(() => frame(performance.now())); i++) { $('loading-tip').textContent = `Tuning the picture for this computer: ${Q.name}`; minimap = new MiniMap(engine.world.track); field = null; if (mode === 'online') parade(); else stand(); } });
+  await loading;
+  nameLevel();
   engine.renderer.setAnimationLoop(frame);
   step(0.92);
   await new Promise((r) => setTimeout(r, Math.max(120, 1900 - (performance.now() - opened))));

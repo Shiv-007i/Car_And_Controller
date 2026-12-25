@@ -101,3 +101,16 @@ test('guessing codes, flooding, and too many games or connections are all stoppe
     await join(null, { headers: { 'x-forwarded-for': '8.8.8.8' } }); // someone else is unaffected
   });
 });
+test('one phone hands the wheel to the next: by letting go, by being sent away, or by being pushed out', () => serve({ online: true }, async (join) => {
+  const game = await join({ t: 'host', players: 1 }), { room } = await game.until('room'), phone = (more) => join({ t: 'phone', room, ...more });
+  const a = await phone(), { secret } = await a.until('seat'); await game.until('join');
+  a.say({ t: 'bye' }); assert.deepEqual(await game.until('gone'), { t: 'gone', seat: 0, bye: true });
+  const b = await phone(); await b.until('seat'); assert.equal((await game.until('join')).back, false);
+  await (await phone({ secret })).until('full'); // letting go is final: the first phone has no claim any more
+  a.say({ t: 'in', n: 1, x: 1, b: 1, k: 0 }); // and cannot steer
+  const c = await phone({ take: true }); await c.until('seat'); assert.equal((await b.until('out')).why, 'taken'); await game.until('gone'); await game.until('join');
+  b.say({ t: 'in', n: 1, x: 1, b: 1, k: 0 }); c.say({ t: 'in', n: 1, x: -1, b: 2, k: 0 }); assert.equal((await game.until('in')).x, -1);
+  game.say({ t: 'free', seat: 0 }); assert.equal((await c.until('out')).why, 'freed'); await game.until('gone');
+  game.say({ t: 'free', seat: 7 }); game.say({ t: 'free', seat: '__proto__' }); game.say({ t: 'free' });
+  await (await phone()).until('seat'); await game.until('join'); assert.equal(game.inbox.length, 0, JSON.stringify(game.inbox));
+}));

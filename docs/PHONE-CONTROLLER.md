@@ -184,10 +184,11 @@ PHONE  play.html + kit/phone.js        LAPTOP SERVER            LAPTOP BROWSER  
 | `phones.stats(seat)` | `{ rtt, worst, rate, direct }`: delay in ms, updates a second, and whether the link is direct |
 | `phones.buzz(seat, 60)` | Vibrate, with a number or a pattern like `[30, 40, 60]` |
 | `phones.tell(seat, { ... })` | Send anything for the phone page to show |
-| events `join`, `leave`, `shake` | `e.detail.seat`. `join` has `back: true` for a returning phone |
+| `phones.free(seat)` | Send a phone away, so the next person can join |
+| events `join`, `leave`, `shake` | `e.detail.seat`. `join` has `back: true` for a returning phone, `leave` has `bye: true` when it left on purpose |
 | events `room`, `busy`, `replaced` | The code to show (`e.detail.room`), server full, opened in another tab |
 
-On the phone page: `pad.start(code)`, `pad.press(bit, down)`, `pad.steerByTouch(x)`, `pad.useTouch`, `pad.useShake` (set it to false before `start()` in games with fast tilting), `pad.centerHere()`, `pad.useLevel()`, and the events `seat`, `host`, `full`, `noroom`, `lost`, `shake`, `tilt`, `tell`.
+On the phone page: `pad.start(code, take)` (take: true pushes out the phone that has the seat; ask the player first, after the event `full`), `pad.leave()`, `pad.press(bit, down)`, `pad.steerByTouch(x)`, `pad.useTouch`, `pad.useShake` (set it to false before `start()` in games with fast tilting), `pad.centerHere()`, `pad.useLevel()`, and the events `seat`, `host`, `full`, `noroom`, `lost`, `out` (`e.detail.why`: left, freed or taken), `shake`, `tilt`, `tell`.
 
 Read a held button with `buttons & BUTTON.A`. For "was just pressed", compare with last frame: `const pressed = now & ~before`.
 

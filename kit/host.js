@@ -35,7 +35,7 @@ export class PhoneHost extends EventTarget {
   #send(msg) { if (this.ws.readyState === 1) this.ws.send(JSON.stringify(msg)); }
   #sendTo(seat, msg) { const d = this.seats.get(seat)?.direct; if (d?.open) d.send(msg); else this.#send({ ...msg, to: seat }); }
   #emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
-  #leave(seat) { const s = this.seats.get(seat); if (this.seats.delete(seat)) { s.direct?.close(); this.#emit('leave', { seat }); } }
+  #leave(seat, bye = false) { const s = this.seats.get(seat); if (this.seats.delete(seat)) { s.direct?.close(); this.#emit('leave', { seat, bye }); } }
 
   #link(seat, s) {
     if (!Direct.possible) return;
@@ -72,7 +72,8 @@ export class PhoneHost extends EventTarget {
     }
     const s = this.seats.get(msg.seat);
     if (!s) return;
-    if (msg.t === 'gone') { if (s.direct?.open) s.gone = true; else this.#leave(msg.seat); }
+    if (msg.t === 'bye') this.#leave(msg.seat, true); // said on the direct line
+    else if (msg.t === 'gone') { if (msg.bye) this.#leave(msg.seat, true); else if (s.direct?.open) s.gone = true; else this.#leave(msg.seat); }
     else if (msg.t === 'rtc') { if (msg.d?.id === s.direct?.id) s.direct?.hear(msg.d); }
     else if (msg.t === 'in' && msg.n > s.n) {
       const shaken = s.shakes !== null && msg.k > s.shakes;
@@ -116,6 +117,8 @@ export class PhoneHost extends EventTarget {
   }
 
   buzz(seat, pattern) { this.#sendTo(seat, { t: 'buzz', p: pattern }); }
+  /** Send the phone in a seat away, so another one can take its place. */
+  free(seat) { const s = this.seats.get(seat); if (!s) return; this.#sendTo(seat, { t: 'out', why: 'freed' }); this.#send({ t: 'free', seat }); setTimeout(() => { if (this.seats.get(seat) === s) this.#leave(seat, true); }, 60); } // a moment for the news to get out on the direct line
   /** Anything the phone page wants to show. The kit passes it along unread. Repeat it: a note can get lost. */
   tell(seat, data) { this.#sendTo(seat, { t: 'tell', data }); }
 }

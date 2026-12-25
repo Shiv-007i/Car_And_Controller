@@ -20,8 +20,8 @@ export function lap(map, traits, seed = 1, laps = 1, watch) {
     slow = race.clock > 2 && Math.hypot(car.vx, car.vz) < 2 ? slow + 1 : 0;
     if (slow === 240) seen.stuck.push(`${car.x.toFixed(0)},${car.z.toFixed(0)}`);
     seen.air = Math.max(seen.air, car.airTime);
-    for (const e of car.events.splice(0)) { if (e.type === 'hit') seen.hits.push(`${car.x.toFixed(0)},${car.z.toFixed(0)}`); if (e.type === 'fell') { seen.fell++; race.restartLap(); car.reset(race.grid()); } }
-    for (const e of race.events.splice(0)) if (e.type === 'missed') seen.missed++;
+    for (const e of car.events.splice(0)) { if (e.type === 'hit') seen.hits.push(`${car.x.toFixed(0)},${car.z.toFixed(0)}`); if (e.type === 'fell') { seen.fell++; car.reset(race.rescue(solids)); } }
+    for (const e of race.events.splice(0)) if (e.type === 'lost') { seen.missed++; car.reset(race.rescue(solids)); }
   }
   return { race, seen, track };
 }

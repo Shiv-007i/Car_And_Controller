@@ -6,7 +6,7 @@ let clock = 1000, seed = 11; performance.now = () => clock; Math.random = () => 
 <script type="module">
 // Dev only: films the game in any size. test/make-film.mjs opens this page for every shot and collects the pictures.
 import * as THREE from 'three/webgpu'; import { CARS } from '/src/cars/index.js'; import { Engine } from '/src/engine.js'; import { Field } from '/src/field.js'; import { Q, setLevel } from '/src/quality.js'; import { Show } from '/src/items/show.js'; import { Things } from '/src/items/things.js';
-const q = new URLSearchParams(location.search), W = +(q.get('w') ?? 960), H = Math.round(W * 9 / 16), FPS = 30, V = (x, y, z) => new THREE.Vector3(x, y, z), mix = (a, b, t) => a + (b - a) * t, ease = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+const q = new URLSearchParams(location.search), W = +(q.get('w') ?? 960), H = Math.round(W * 9 / 16), FPS = 60, V = (x, y, z) => new THREE.Vector3(x, y, z), mix = (a, b, t) => a + (b - a) * t, ease = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 
 /** A place on the road, at a distance that need not be a whole sample. side: units to the left. */
 function road(track, far, side = 0, up = 0) { const i = Math.floor(far), t = far - i, a = track.get(i), b = track.get(i + 1), n = (k) => mix(a[k], b[k], t); return V(n('x') + n('tz') * side, mix(track.surface(a, side), track.surface(b, side), t) + up, n('z') - n('tx') * side); }
@@ -14,7 +14,7 @@ const along = (track, r) => { const p = track.get(r.race.mark), c = r.seen; retu
 /** cam(k, s): k runs from 0 to 1. s: { at: how far the car we follow is, car, track, road }. Returns { eye, look, fov, depth }. */
 const riding = (from, to) => (k, s) => { const v = (n) => mix(from[n], to[n], ease(k)); return { eye: s.road(s.at + v('ahead') / s.track.gap, v('side'), v('up')), look: s.road(s.at + (v('lookAhead') || 0) / s.track.gap, v('lookSide') || 0, v('lookUp')), fov: v('fov') }; };
 const SHOTS = {
-  shrine: { map: 'shrine', share: 0.482, seconds: 3.8, speed: 0.8, cam: riding({ ahead: 27, side: 6.5, up: 1.5, lookUp: 3.4, fov: 46 }, { ahead: 17, side: -3, up: 4.6, lookUp: 3, fov: 46 }) },
+  shrine: { map: 'shrine', share: 0.5, seconds: 3.8, speed: 0.8, cam: riding({ ahead: 27, side: 6.5, up: 1.5, lookUp: 3.4, fov: 46 }, { ahead: 17, side: -3, up: 4.6, lookUp: 3, fov: 46 }) },
   maple: { map: 'maple', share: 0.05, seconds: 3.4, speed: 0.8, cam: riding({ ahead: 26, side: -7.5, up: 1.6, lookUp: 2.4, fov: 40 }, { ahead: 18, side: -6, up: 3.4, lookUp: 2, fov: 40 }) },
   winter: { map: 'winter', share: 0.062, seconds: 3.6, speed: 0.85, cam: riding({ ahead: -30, side: -3, up: 21, lookAhead: 16, lookUp: 2, fov: 44 }, { ahead: -15, side: 1, up: 5, lookAhead: 12, lookUp: 2, fov: 44 }) },
   shore: { map: 'shore', share: 0.385, seconds: 3.4, speed: 0.8, cam: riding({ ahead: 26, side: 8.5, up: 1.5, lookUp: 2, fov: 34 }, { ahead: 17, side: 8, up: 3, lookUp: 1.8, fov: 38 }) },
@@ -24,8 +24,8 @@ const SHOTS = {
 };
 const RIGHT = 0.2, HIGH = 0.12; // the title stands bottom left on the page, so the cars stand a little right and high
 const shot = { ...SHOTS[q.get('shot') ?? 'shore'] }; if (q.has('share')) shot.share = +q.get('share');
-const canvas = document.getElementById('c'), e = new Engine(); await e.init(canvas); setLevel(2); Q.auto = false; Q.shadow = 4096;
-e.fit = () => {}; e.renderer.setPixelRatio(1); e.renderer.setSize(W, H, false); e.camera.aspect = 16 / 9; e.renderer.setAnimationLoop(null);
+const canvas = document.getElementById('c'), e = new Engine(); await e.init(canvas); setLevel(3); Q.auto = false; Q.shadow = 4096;
+Q.rays = 60; e.fit = () => {}; e.renderer.setPixelRatio(1); e.renderer.setSize(W, H, false); e.camera.aspect = 16 / 9; e.renderer.setAnimationLoop(null);
 const world = await e.load(shot.map), { track } = world, f = new Field(world, 9), ids = Object.keys(CARS);
 ids.forEach((car, i) => f.add({ id: i, name: car, car, kind: i === 7 ? 'me' : 'bot', place: i })); f.start(); for (const r of f.racers) r.race.phase = r === f.me ? 'done' : 'racing';
 f.me.race.phase = 'done'; f.time = 0;
@@ -37,7 +37,7 @@ function smoke(dt) { // what the race page draws behind the wheels
     const s = Math.sin(c.heading), k = Math.cos(c.heading), at = (x, z, up) => [c.x - k * x + s * z, c.y + up, c.z + s * x + k * z], slip = Math.abs(c.slip);
     if (c.grounded && c.sliding && slip > 0.08) for (const x of [-0.95, 0.95]) e.particles.spawn(...at(x, -1.6, 0.35), { v: [c.vx * 0.12 + (Math.random() - 0.5) * 3, 1.2 + Math.random(), c.vz * 0.12 + (Math.random() - 0.5) * 3], life: 0.8, size: 0.8 + slip * 0.7, grow: 3, tint: [0.97, 0.9, 0.84], alpha: 0.2 + slip * 0.25 }); }
 }
-function run(dt) { clock += dt * 1000; f.step(dt, { steer: 0, gas: true }, { onStep: (all) => world.update(all, 1 / 120, clock / 1000, () => {}, () => {}), onCar: (r, x) => { if (x.type === 'fell') { r.race.restartLap(); r.body.reset(r.race.grid()); } } }); for (const x of f.things.events.splice(0)) if (f.things.field.racers.includes(x.r)) party.burst(x.r, x.type); party.update(dt, f.time, f.racers.map((r) => r.body), () => {}, () => {}); e.particles.update(dt); smoke(dt); }
+function run(dt) { clock += dt * 1000; f.step(dt, { steer: 0, gas: true }, { onStep: (all) => world.update(all, 1 / 120, clock / 1000, () => {}, () => {}), }); for (const x of f.things.events.splice(0)) if (f.things.field.racers.includes(x.r)) party.burst(x.r, x.type); party.update(dt, f.time, f.racers.map((r) => r.body), () => {}, () => {}); e.particles.update(dt); smoke(dt); }
 const lead = () => f.racers.reduce((a, b) => (b.race.progress > a.race.progress ? b : a));
 for (let i = 0; i < 12000 && lead().race.mark / track.count < shot.share; i++) run(1 / 60);
 // Follow whoever has the most company, so there is always a fight in the picture.
@@ -48,8 +48,8 @@ e.draw(clock, star.seen.x, star.seen.z, []); // the first drawing sets up the ca
 for (const p of e.particles.p) p.life = 0; // start with clear air
 window.frames = +(q.get('frames') ?? Math.round(shot.seconds * FPS));
 /** Draws picture n (call them in order) from `parts` moments a little apart, as a film camera with an open shutter would. */
-window.draw = async (n, parts = 6) => {
-  const step = shot.speed / FPS, open = 0.28; // how much of the time the shutter is open: enough to flow, not enough to smear
+window.draw = async (n, parts = 8) => {
+  const step = shot.speed / FPS, open = 0.5; // how much of the time the shutter is open: enough to flow, not enough to smear
   for (let i = 0; i < parts; i++) {
     const dt = step * (parts === 1 ? 1 : i < parts - 1 ? open / (parts - 1) : 1 - open); // the last step moves on to the next picture
     const now = along(track, star); far = Math.abs(now - far) > 40 ? now : mix(now, far, Math.exp(-7 * gone));

@@ -57,3 +57,15 @@ test('joins with the code, sends its whole state, and asks again only if it was 
   ws.hear({ t: 'noroom' });
   assert.deepEqual(news, ['noroom', 'seat', 'lost']);
 });
+test('a phone that let go or was sent away stays away until its player asks again', async () => {
+  const pad = new PhonePad(), news = [];
+  pad.addEventListener('out', (e) => news.push(e.detail.why));
+  await pad.start('ABCDE', true);
+  let ws = sockets.at(-1); ws.onopen(); assert.equal(ws.sent[0].take, true);
+  ws.hear({ t: 'seat', seat: 0, secret: 'x', room: 'ABCDE' });
+  pad.press(1, true); pad.leave(); assert.equal(ws.sent.at(-1).t, 'bye');
+  const count = ws.sent.length; pad.press(2, true); ws.onclose({ code: 1006 }); assert.equal(ws.sent.length, count); assert.equal(sockets.at(-1), ws);
+  await pad.start('ABCDE'); ws = sockets.at(-1); ws.onopen(); assert.equal(ws.sent[0].take, undefined);
+  ws.hear({ t: 'seat', seat: 0, secret: 'x', room: 'ABCDE' }); ws.hear({ t: 'out', why: 'taken' });
+  assert.deepEqual(news, ['left', 'taken']);
+});

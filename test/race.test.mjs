@@ -54,21 +54,28 @@ test('a whole lap counts', () => {
   const race = begin(); follow(race, -6, track.count + 3);
   assert.deepEqual(names(race), ['lap']); assert.equal(race.lap, 2);
 });
-test('a lap that skips a piece never counts and says so, and the next honest lap does count', () => {
-  for (const [out, back] of [[100, 170], [60, 640], [420, 600], [560, 610]]) {
-    const race = begin(); follow(race, -6, out); race.step(away, 0.1); follow(race, back, track.count + 3);
-    assert.equal(names(race).at(-1), 'missed', `cut from ${out} to ${back}`);
-    assert.deepEqual([race.lap, race.times.length], [1, 0]);
-    follow(race, 3, track.count + 3);
-    assert.deepEqual(names(race), ['lap']);
+const beside = (i, out, v = 20) => { const p = track.get(i); return { x: p.x + p.tz * (track.half + out), z: p.z - p.tx * (track.half + out), vx: v, vz: 0 }; };
+test('a car that skips a piece is sent back to where it left, and then the lap counts', () => {
+  for (const [out, back] of [[100, 200], [60, 640], [420, 600]]) {
+    const race = begin(); follow(race, -6, out); names(race); race.step(beside(out, 9), 0.1); const p = track.get(back); race.step({ x: p.x, z: p.z, vx: 1, vz: 1 }, 0.1);
+    assert.deepEqual(race.events.splice(0), [{ type: 'lost', cut: true }], `cut from ${out} to ${back}`);
+    const spot = race.rescue(solids); assert.ok(Math.abs(race.mark - (out - 11)) <= 1, `${race.mark}`); assert.ok(track.near(spot.x, spot.z, race.mark).off < 0.1);
+    follow(race, race.mark, track.count + 3); assert.deepEqual(names(race), ['lap']);
   }
 });
-test('running wide or clipping a corner is forgiven, and so is going back for a missed piece', () => {
-  const race = begin(); follow(race, -6, 200); race.step(away, 0.5); follow(race, 222, 300);
-  assert.equal(race.missed, false);
-  race.step(away, 0.5); follow(race, 360, 380); assert.ok(race.missed);
-  race.step(away, 0.5); follow(race, 296, track.count + 3);
-  assert.deepEqual(names(race), ['skipped', 'lap']);
+test('running wide or clipping a corner is forgiven', () => {
+  const race = begin(); follow(race, -6, 200); for (let i = 0; i < 30; i++) race.step(beside(200, 20), 0.1); follow(race, 255, track.count + 3);
+  assert.deepEqual(names(race), ['lap']);
+});
+test('a car that cannot come back is put on the road 15 units before the spot where it left, in the same lap', () => {
+  const trouble = { 'far away': [away, 1], 'off for long': [beside(300, 12), 50], 'stuck beside the road': [beside(300, 12, 0), 20] };
+  for (const [why, [car, steps]] of Object.entries(trouble)) {
+    const race = begin(); follow(race, -6, track.count + 300); names(race); const { clock, lapStart } = race;
+    for (let i = 0; i < steps - 1; i++) race.step(car, 0.1);
+    if (steps > 1) assert.deepEqual(names(race), [], `${why}: too early`);
+    race.step(car, 0.1); race.step(car, 0.1); assert.equal(names(race)[0], 'lost', why);
+    race.rescue(solids); assert.deepEqual([race.lap, race.mark, race.lapStart, race.lost], [2, 289, lapStart, 0], why); assert.ok(race.clock > clock);
+  }
 });
 test('driving backwards round the track earns nothing', () => {
   const race = begin(); follow(race, -6, -track.count - 20);
@@ -77,7 +84,7 @@ test('driving backwards round the track earns nothing', () => {
 test('restarting a lap keeps the lap number and the race clock, and starts the lap clock again', () => {
   const race = begin(); follow(race, -6, track.count + 100); names(race);
   const clock = race.clock; race.restartLap();
-  assert.deepEqual([race.lap, race.times.length, race.clock, race.lapStart, race.missed], [2, 1, clock, clock, false]);
+  assert.deepEqual([race.lap, race.times.length, race.clock, race.lapStart], [2, 1, clock, clock]);
   follow(race, -6, track.count + 3);
   assert.deepEqual(names(race), ['lap']); assert.ok(race.times[1] < race.clock - clock + 0.01);
 });
@@ -116,7 +123,7 @@ for (const [name, traits] of Object.entries(PEOPLE)) test(`a ${name} person with
       car.step({ ...input, steer: help(input.steer, car, race), wheel: input.steer }, solids, 1 / 120);
       race.step(car, 1 / 120);
       car.onRoad = race.off < track.half + 1.5;
-      if (car.events.splice(0).some((e) => e.type === 'fell')) { fell++; race.restartLap(); car.reset(race.grid()); }
+      if (car.events.splice(0).some((e) => e.type === 'fell')) { fell++; car.reset(race.rescue(solids)); }
     }
     assert.ok(race.phase === 'done' && fell === 0 && race.times.every((s) => s < 90), JSON.stringify({ seed, times: race.times, fell }));
   }

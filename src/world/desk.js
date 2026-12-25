@@ -40,7 +40,8 @@ export function buildDesk(scene, track, solids) {
   const still = (model, ...at) => put(bake(model), ...at);
   const { KEYS, RAMP, BOOK, DOWN, RULER, NOTE, MUG, GATE, LAMP, PLANT, CUP, CUBE, NOTES, TAPE } = L;
 
-  scene.add(buildRoad(track, solids), startGate(track), buildRails(solids.rails));
+  const road = buildRoad(track, solids);
+  scene.add(road, startGate(track), buildRails(solids.rails));
   still(F.headphones(), GATE.x, GATE.z);
   put(wedge(RAMP.w, RAMP.d, RAMP.h, '#C85B48'), RAMP.x, RAMP.z, Math.PI);
   still(F.bookClosed('#7759A8', BOOK.w, BOOK.h, BOOK.d), BOOK.x, BOOK.z);
@@ -85,6 +86,7 @@ export function buildDesk(scene, track, solids) {
   scene.add(plane);
 
   return {
+    road,
     sun, dominoes: dominoes.items,
     update(cars, dt, now, hear, bump) {
       keyboard.update(cars, dt, (k, i) => { hear('key', 0.5, i); bump(); });

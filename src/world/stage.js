@@ -20,13 +20,14 @@ export function light(scene, { tint = '#FFD9B0', power = 5, from = [-0.5, 0.8, -
   sun.shadow.mapSize.set(Q.shadow, Q.shadow);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.14 * (4096 / Q.shadow) ** 0.7;
-  sun.shadow.radius = Q.level === 2 ? 2.2 : 1.4;
+  sun.shadow.radius = Q.level >= 2 ? 2.2 : 1.4;
   scene.add(sun, sun.target, new THREE.HemisphereLight(sky, ground, soft));
 
   const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), dir).normalize(), up = new THREE.Vector3().crossVectors(dir, right), at = new THREE.Vector3(), done = new THREE.Vector3(1e9, 0, 0);
   const texel = reach * 2 / Q.shadow;
   sun.shadow.autoUpdate = false;
   /** Keep the shadows around this spot. */
+  sun.tint = tint;
   sun.follow = (x, z) => {
     if (!Q.live && Math.hypot(done.x - x, done.z - z) < reach * 0.22) return;
     done.set(x, 0, z);

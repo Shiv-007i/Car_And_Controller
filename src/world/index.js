@@ -10,16 +10,27 @@ const PROPS = { playroom: () => import('../props/playroom.js'), kitchen: () => i
 const DRESS = { playroom: () => import('./playroom.js'), kitchen: () => import('./kitchen.js'), garden: () => import('./garden.js'), beach: () => import('./beach.js'), winter: () => import('./winter.js'), shrine: () => import('./shrine.js') };
 const CHUNK = 170; // props are merged in squares of this size, so what is out of sight is not drawn
 
+/** Says whether a spot stays `gap` away from the road. Asked a quarter of a million times for a meadow, so the road is sorted into squares first. */
+export function clearOf(track) {
+  const S = 16, squares = new Map(), key = (i, j) => i * 4096 + j;
+  for (const p of track.at) { const k = key(Math.floor(p.x / S), Math.floor(p.z / S)); if (!squares.has(k)) squares.set(k, []); squares.get(k).push(p); }
+  return (x, z, gap) => {
+    const r = track.edge + gap;
+    for (let i = Math.floor((x - r) / S); i <= Math.floor((x + r) / S); i++) for (let j = Math.floor((z - r) / S); j <= Math.floor((z + r) / S); j++) if (squares.get(key(i, j))?.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < r * r)) return false;
+    return true;
+  };
+}
+
 /** { scene, map, track, solids, sun, screens, update(cars, dt, now, hear, bump) } */
 export async function loadWorld(id) {
   const map = MAPS[id], track = map.track(), solids = map.solids(track), scene = new THREE.Scene();
   if (id === 'desk') {
     const { buildDesk } = await import('./desk.js'), desk = buildDesk(scene, track, solids);
-    return { scene, map, track, solids, sun: desk.sun, screens: desk.dominoes, update: desk.update };
+    return { scene, map, track, solids, sun: desk.sun, wet: desk.road.wet, dry: desk.road.dry, screens: desk.dominoes, update: desk.update };
   }
   const [props, { dress }] = await Promise.all([PROPS[map.world](), DRESS[map.world]()]);
   const model = (name, args) => props[name.split('.')[1]](...args);
-  const clear = (x, z, gap) => !track.at.some((p) => Math.abs(p.x - x) < track.edge + gap && Math.abs(p.z - z) < track.edge + gap && Math.hypot(p.x - x, p.z - z) < track.edge + gap);
+  const clear = clearOf(track);
   const { sun, road = {}, lamps = [], tick, look: watch } = await dress({ scene, map, track, solids, clear, night: map.mood === 'night' });
   const look = { ...ROAD, ...road };
 
@@ -34,7 +45,8 @@ export async function loadWorld(id) {
   }
   for (const group of chunks.values()) { const out = bake(group, lamps); for (const m of out.children) if (!isPaint(m.material)) shy(m.material); scene.add(out); }
   scene.traverse((o) => { if (o.isMesh && isPaint(o.material)) o.material = scenery(o.material); }); // before the road comes: that must stay whole under the camera
-  scene.add(buildRoad(track, solids, look), buildPads(track), startGate(track, look));
+  const paved = buildRoad(track, solids, look);
+  scene.add(paved, buildPads(track), startGate(track, look));
   for (let i = 0; i < solids.rails.length; i += 40) scene.add(buildRails(solids.rails.slice(i, i + 40), look));
   for (const k of map.kicks(track)) {
     const w = wedge(k.w, k.len, k.h, look.curbs[1]);
@@ -44,11 +56,12 @@ export async function loadWorld(id) {
   }
   const loose = new Loose(scene, solids);
   for (const [name, args, radius, half, weight, spots] of map.loose(track)) loose.add(model(name, args), spots, radius, half, weight);
-  return { scene, map, track, solids, sun, screens: [], look: watch, update(cars, dt, now, hear) { loose.update(cars, dt, (it, power) => hear('knock', power)); tick?.(cars, dt, now); } };
+  return { scene, map, track, solids, sun, wet: paved.wet, dry: paved.dry, screens: [], look: watch, update(cars, dt, now, hear) { loose.update(cars, dt, (it, power) => hear('knock', power)); tick?.(cars, dt, now); } };
 }
 
 /** Give everything a world used back to the graphics card. */
-export function dropWorld({ scene, sun }) {
+export function dropWorld({ scene, sun, dry }) {
+  dry?.();
   scene.traverse((o) => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); });
   sun.shadow.map?.dispose();
 }

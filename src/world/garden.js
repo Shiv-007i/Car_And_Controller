@@ -126,9 +126,11 @@ function surroundings([hw, hd], night) {
     g.add(p);
   };
 
+  /** The rings are round but the garden is not: what would stand in one of its corners moves out. */
+  const beyond = (x, z, gap) => { const k = Math.max(1, Math.min((hw + gap) / Math.abs(x), (hd + gap) / Math.abs(z))); return [x * k, z * k]; };
   for (let i = 0; i < 42; i++) {
     const a = (i / 42) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-    const x = ca * (hw + 48 + rand() * 14), z = sa * (hd + 45 + rand() * 14);
+    const [x, z] = beyond(ca * (hw + 48 + rand() * 14), sa * (hd + 45 + rand() * 14), 45);
     if (z < -hd - 20 && Math.abs(x - 105) < 72) continue; // keep view to the shed open
     const h = 24 + rand() * 16, w = 48 + rand() * 22, d = 30 + rand() * 14, mat = greens[i % 4];
     const mound = mesh(box(w, h, d, minSize(w, h, d, 11)), mat, x, h / 2 - 2.5, z);
@@ -142,7 +144,7 @@ function surroundings([hw, hd], night) {
     for (let i = 0; i < count; i++) {
       const a = ((i + ring * 0.5) / count) * Math.PI * 2 + (rand() - 0.5) * 0.08;
       const rx = hw + 115 + ring * 95 + rand() * 45, rz = hd + 105 + ring * 90 + rand() * 40;
-      const x = Math.cos(a) * rx, z = Math.sin(a) * rz;
+      const [x, z] = beyond(Math.cos(a) * rx, Math.sin(a) * rz, 95 + ring * 60);
       if (ring === 0 && z < -hd - 30 && Math.abs(x - 105) < 88) continue;
       const trunkH = 38 + rand() * 28 + ring * 18, crownR = 34 + rand() * 22 + ring * 12;
       g.add(mesh(cyl(4.5, 7, trunkH, 7), bark, x, trunkH / 2 - 2.5, z));
@@ -236,7 +238,7 @@ export async function dress({ scene, map, track, clear, night }) {
     sun, lamps,
     look(camera, seconds, car) { blow(seconds); grass.update(camera, car); },
     road: night
-      ? { base: '#7B8C8E', shoulder: '#9DB0B0', line: '#FFE69E', curbs: ['#FFF0C8', '#FF784E'], side: '#4E372C', post: '#D9A84E', rails: ['#FF8F4C', '#FFF0C8'], ink: '#131E22', glow: 0.42, railGlow: 0.3, rough: 0.74 }
-      : { base: '#9E988C', shoulder: '#C5BEB0', line: '#FFF7DF', curbs: ['#FFF7DF', '#D96045'], side: '#8C5D3C', post: '#D49E48', rails: ['#D96045', '#FFF7DF'], ink: '#242B28', glow: 0, railGlow: 0, rough: 0.78 },
+      ? { wet: 0.9, base: '#7B8C8E', shoulder: '#9DB0B0', line: '#FFE69E', curbs: ['#FFF0C8', '#FF784E'], side: '#4E372C', post: '#D9A84E', rails: ['#FF8F4C', '#FFF0C8'], ink: '#131E22', glow: 0.42, railGlow: 0.3, rough: 0.74 }
+      : { wet: 0.7, base: '#9E988C', shoulder: '#C5BEB0', line: '#FFF7DF', curbs: ['#FFF7DF', '#D96045'], side: '#8C5D3C', post: '#D49E48', rails: ['#D96045', '#FFF7DF'], ink: '#242B28', glow: 0, railGlow: 0, rough: 0.78 },
   };
 }

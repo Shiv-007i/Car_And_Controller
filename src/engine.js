@@ -2,17 +2,17 @@
 import * as THREE from 'three/webgpu';
 import { fetchCars } from './cars/index.js';
 import { ChaseCamera } from './chase-camera.js';
-import { Blobs, Particles, Skids, buildLens } from './effects.js';
-import { Q, restore, setLevel } from './quality.js';
+import { AIR, Blobs, Particles, Skids, buildLens } from './effects.js';
+import { Q, fitting, highest, learn, restore, setLevel } from './quality.js';
 import { fetchThings } from './items/show.js';
 import { MAPS } from './maps/index.js';
-import { photograph } from './shader.js';
+import { ROOM, photograph } from './shader.js';
 import { dropWorld, loadWorld } from './world/index.js';
 
-const MOST_CARS = 9;
+const MOST_CARS = 9, SMOOTH = 10; // SMOOTH: milliseconds for a picture that we aim for, enough for 100 a second
 
 export class Engine {
-  world = null; fps = 60; #scale = 1; #slow = 0; #fast = 0; #frames = 0; #since = 0; #settled = 0;
+  world = null; fps = 60; #scale = 1; #most = 1; #slow = 0; #fast = 0; #frames = 0; #since = 0; #settled = 0;
 
   async init(canvas) {
     restore();
@@ -28,7 +28,7 @@ export class Engine {
 
   fit() {
     // A fixed budget of pixels: a big screen on a weak laptop is drawn softer, not slower.
-    const most = Math.sqrt(Q.pixels * 1e6 / (innerWidth * innerHeight)), ratio = Math.min(devicePixelRatio, 1.5, most) * this.#scale;
+    const most = Math.sqrt(Q.pixels * 1e6 / (innerWidth * innerHeight)), ratio = Math.min(Math.min(devicePixelRatio, 1.5) * Q.sharp, most) * this.#scale;
     this.renderer.setPixelRatio(Math.max(0.35, ratio));
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
@@ -39,17 +39,24 @@ export class Engine {
     const [world] = await Promise.all([loadWorld(id), fetchCars(), fetchThings(MAPS[id])]), old = this.world;
     this.world = world;
     this.renderer.toneMappingExposure = world.map.exposure ?? 0.82;
+    const s = ROOM.sky.value, day = Math.min(1, 0.3 + (s.r + s.g + s.b) / 3);
+    AIR.value.set(s.r, s.g, s.b).multiplyScalar(0.35).addScalar(day * 0.75).min(new THREE.Vector3(1, 1, 1));
     this.particles = new Particles(world.scene);
     this.skids = new Skids(world.scene);
     this.blobs = Q.live ? null : new Blobs(world.scene, MOST_CARS);
     this.chase = new ChaseCamera(this.camera, world.solids, world.screens);
     this.lens?.pipeline.dispose();
-    this.lens = buildLens(this.renderer, world.scene, this.camera);
+    this.lens = buildLens(this.renderer, world.scene, this.camera, world);
     // Stand a little above the start line, beside the road, and look all around.
     const p = world.track.get(6), out = world.track.half + 3;
     world.sun.follow(p.x, p.z);
     world.look?.({ position: new THREE.Vector3(p.x, 6, p.z) }, 0);
-    photograph(this.renderer, world.scene, new THREE.Vector3(p.x + p.tz * out, p.y + 5, p.z - p.tx * out), Q.level ? 256 : 96);
+    // Prepare every shader now, also of what is behind the camera, so nothing stutters into view later.
+    const hidden = [];
+    world.scene.traverse((o) => { if (o.frustumCulled && (o.isMesh || o.isSprite)) { o.frustumCulled = false; hidden.push(o); } });
+    await photograph(this.renderer, world.scene, new THREE.Vector3(p.x + p.tz * out, p.y + 5, p.z - p.tx * out), Q.level ? 256 : 96);
+    await this.lens.ready();
+    for (const o of hidden) o.frustumCulled = true;
     if (old) dropWorld(old);
     return world;
   }
@@ -57,13 +64,41 @@ export class Engine {
   /** Change the quality while playing. The world has to be built again. */
   async setQuality(level) {
     setLevel(level);
-    this.#scale = 1;
+    this.#scale = this.#most = 1;
     this.fit();
     return this.world && this.load(this.world.map.id);
   }
 
+  /** Wait until the graphics card has finished everything asked of it. */
+  async #idle() {
+    const { device, gl } = this.renderer.backend;
+    if (device) await device.queue.onSubmittedWorkDone(); else gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  }
+  /**
+   * How long one picture really takes, whatever the refresh rate of the screen, and the level that goes with it.
+   * draw: draws one picture. Returns true if the world was built again for another level.
+   */
+  async fitComputer(draw) {
+    if (!Q.auto || document.hidden) return false;
+    // Three.js draws reflections, shadows and the scene once per screen refresh. Here every picture has to count as a new one.
+    const picture = () => { this.renderer._nodes.nodeFrame.update(); draw(); };
+    const some = async (n) => { const from = performance.now(); for (let i = 0; i < n; i++) picture(); await this.#idle(); return (performance.now() - from) / n; };
+    this.#most = this.#scale = 1; this.fit();
+    for (const from = performance.now(); performance.now() - from < 500;) await some(4); // a graphics card at rest is slow: wake it up first
+    this.cost = await some(12);
+    const old = Q.level;
+    let level = fitting(old, this.cost, highest());
+    if (level < old) { this.cost = Math.min(this.cost, await some(12)); level = fitting(old, this.cost, highest()); } // something else may have been busy
+    learn(level, level < old ? level : undefined);
+    if (level !== old) { await this.setQuality(level); return true; }
+    this.#most = this.#scale = Math.min(1, Math.max(0.67, Math.sqrt(SMOOTH / this.cost)));
+    this.fit();
+    return false;
+  }
+
   /** cars: what to draw soft shadows under. Returns true when this computer needs a lower level. */
   draw(now, focusX, focusZ, cars) {
+    if (cars.length) this.world.wet?.(cars.reduce((a, c) => (Math.hypot(c.x - focusX, c.z - focusZ) < Math.hypot(a.x - focusX, a.z - focusZ) ? c : a), cars[0]));
     this.world.sun.follow(focusX, focusZ);
     this.blobs?.update(cars);
     this.camera.updateMatrixWorld();
@@ -78,9 +113,9 @@ export class Engine {
     if (this.fps < 50) { this.#slow++; this.#fast = 0; } else { this.#slow = 0; this.#fast = this.fps >= 58 ? this.#fast + 1 : 0; }
     if (this.#slow >= 3) {
       this.#slow = 0;
-      if (this.#scale > 0.7) { this.#scale *= 0.84; this.fit(); } else if (Q.auto && Q.level > 0) return true;
+      if (this.#scale > 0.7) { this.#scale *= 0.84; this.fit(); } else if (Q.auto && Q.level > 0) { learn(Q.level - 1, Q.level - 1); return true; }
       else if (this.#scale > 0.5) { this.#scale *= 0.88; this.fit(); }
-    } else if (this.#fast >= 12 && this.#scale < 1) { this.#fast = 0; this.#scale = Math.min(1, this.#scale * 1.08); this.fit(); }
+    } else if (this.#fast >= 12 && this.#scale < this.#most) { this.#fast = 0; this.#scale = Math.min(this.#most, this.#scale * 1.08); this.fit(); }
     return false;
   }
 }

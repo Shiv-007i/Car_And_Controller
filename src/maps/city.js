@@ -5,7 +5,7 @@ const tower = (x, z, floors, seed, turn = 0) => ['playroom.blockTower', [floors,
 const lamp = (x, z, turn) => ['playroom.streetLamp', [], x, z, turn, { r: 1.6, h: 24 }];
 
 export const city = makeMap({
-  id: 'city', world: 'playroom', mood: 'day', name: 'Block City', about: 'A street circuit: square corners, tall towers and a skyway.', laps: 2, exposure: 0.72, scale: 1.6,
+  id: 'city', world: 'playroom', mood: 'day', name: 'Block City', about: 'A street circuit: square corners, tall towers and a skyway.', laps: 2, exposure: 0.56, scale: 1.6,
   size: [285, 208], half: 9.5, walled: true, bank: 0.05, pads: [0.02, 0.3, 0.95],
   points: streets([
     [-60, 170], [243, 170], [243, 112], [180, 112], [180, 54], [243, 54], [243, -16], [150, -16], [150, -80], [234, -80], [234, -176], // downtown

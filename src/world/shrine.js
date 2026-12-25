@@ -73,13 +73,13 @@ export async function dress({ scene, map, track, clear, night }) {
   // trees inside the wall, and woods all round it
   const woods = new Map(), plant = (kind, x, z, size, turn) => { if (!woods.has(kind)) woods.set(kind, []); woods.get(kind).push({ x, z, y: 0, size, turn }); };
   for (const [, [kind, size], x, z, turn] of of('tree')) plant(kind, x, z, size, turn);
-  const kinds = night ? ['maple_red', 'maple_red', 'ginkgo_gold', 'pine_black'] : ['sakura_pink', 'sakura_pink', 'sakura_white', 'pine_black'], rows = [260, 420, 620][Q.level];
+  const kinds = night ? ['maple_red', 'maple_red', 'ginkgo_gold', 'pine_black'] : ['sakura_pink', 'sakura_pink', 'sakura_white', 'pine_black'], rows = [260, 420, 620, 800][Q.level];
   for (let i = 0; i < rows; i++) { const a = i * 2.39996, r = 1 + (i / rows) ** 0.8 * 1.5, x = Math.cos(a) * (hw + 42) * r, z = Math.sin(a) * (hd + 42) * r * 1.12; if (Math.abs(x) > hw + 24 || Math.abs(z) > hd + 24) { const kind = kinds[(i * 7 + (i >> 3)) % 4]; plant(kind, x + Math.sin(i * 5.1) * 8, z + Math.cos(i * 3.7) * 8, (kind === 'maple_red' ? 7.6 : kind === 'ginkgo_gold' ? 5.2 : 6.2) * (0.85 + (Math.sin(i * 9.1) + 1) * 0.2), i); } }
   const things = await Promise.all([...[...woods].map(([kind, places]) => createForest(kind, places)), createGrass(map.size, free, night ? { height: 0.9, colours: ['#33421f', '#93974a', '#d09a4c'] } : { colours: ['#3a5a1e', '#9dbb4a', '#dcc070'] })]);
 
   // what the wind carries, and what already lies under the trees
   const tints = night ? LEAVES : PETALS, spots = [];
-  for (const [, , x, z] of of('tree')) for (let k = 0; k < [18, 45, 90][Q.level]; k++) { const a = k * 2.4 + x, r = Math.sqrt((k + 0.5) / 90) * 40, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (!wet(px, pz) && Math.abs(px) < hw && Math.abs(pz) < hd && !track.at.some((p) => p.y > 0.3 && Math.hypot(p.x - px, p.z - pz) < track.edge + 1)) spots.push([px, clear(px, pz, 0.5) ? 0.16 : 0.24, pz]); }
+  for (const [, , x, z] of of('tree')) for (let k = 0; k < [18, 45, 90, 90][Q.level]; k++) { const a = k * 2.4 + x, r = Math.sqrt((k + 0.5) / 90) * 40, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (!wet(px, pz) && Math.abs(px) < hw && Math.abs(pz) < hd && !track.at.some((p) => p.y > 0.3 && Math.hypot(p.x - px, p.z - pz) < track.edge + 1)) spots.push([px, clear(px, pz, 0.5) ? 0.16 : 0.24, pz]); }
   const leaf = night ? 0.8 : 0.62;
   scene.add(flying(night ? 420 : 900, tints, { size: leaf }), fallen(spots, tints, leaf * 0.95));
 
@@ -99,7 +99,7 @@ export async function dress({ scene, map, track, clear, night }) {
     sun, lamps,
     look(camera, seconds, car) { blow(seconds); for (const t of things) t.update(camera, car); },
     road: night
-      ? { base: '#7a6f70', shoulder: '#9a8f8c', line: '#ffe3a6', curbs: ['#fff1d8', '#c23a22'], side: '#a82f1e', post: '#d9a441', rails: ['#c23a22', '#fff1d8'], ink: '#191624', glow: 0.4, railGlow: 0.28, rough: 0.66 }
-      : { base: '#9a8f92', shoulder: '#bfb2ac', line: '#fff6e4', curbs: ['#fff6e4', '#cf3f27'], side: '#b8341f', post: '#d9a441', rails: ['#cf3f27', '#fff6e4'], ink: '#2a2030', glow: 0, railGlow: 0, rough: 0.74 },
+      ? { wet: 0.9, base: '#7a6f70', shoulder: '#9a8f8c', line: '#ffe3a6', curbs: ['#fff1d8', '#c23a22'], side: '#a82f1e', post: '#d9a441', rails: ['#c23a22', '#fff1d8'], ink: '#191624', glow: 0.4, railGlow: 0.28, rough: 0.66 }
+      : { wet: 0.6, base: '#9a8f92', shoulder: '#bfb2ac', line: '#fff6e4', curbs: ['#fff6e4', '#cf3f27'], side: '#b8341f', post: '#d9a441', rails: ['#cf3f27', '#fff6e4'], ink: '#2a2030', glow: 0, railGlow: 0, rough: 0.74 },
   };
 }

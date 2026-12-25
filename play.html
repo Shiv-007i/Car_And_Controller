@@ -27,7 +27,7 @@
         <p id="speed"><b>0</b><span>km/h</span></p>
       </div>
       <p id="score"><b></b> <em></em></p>
-      <div class="tools"><button id="center" type="button">Set straight</button><button id="mode" type="button">Touch steer</button><button id="reset" type="button">Restart lap</button></div>
+      <div class="tools"><button id="center" type="button">Set straight</button><button id="mode" type="button">Touch steer</button><button id="reset" type="button">Back on road</button><button id="away" type="button">Hand over</button></div>
     </div>
     <div id="right">
       <div id="item" class="pedal"><img id="item-art" alt="" hidden><b>Item</b></div>
@@ -37,11 +37,12 @@
   </div>
   <div id="join">
     <h1>Tilt<i>//</i>Race</h1>
-    <p>Tap, then hold the phone sideways like a steering wheel. Gas is under your right thumb, brake and nitro under your left.</p>
+    <p id="hello">Tap, then hold the phone sideways like a steering wheel. Gas is under your right thumb, brake and nitro under your left.</p>
     <label id="ask" hidden>Type the code you see on the laptop <input id="room" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE"></label>
     <div id="who" hidden><p>Which laptop is yours?</p><div id="laptops"></div><p id="none">Open this room on your laptop first. Its name appears here.</p></div>
     <p id="wrong" role="alert"></p>
     <button id="start" type="button">Take the wheel</button>
+    <button id="share" type="button" hidden>Send a friend the link</button>
   </div>
   <p id="turn">Turn your phone sideways</p>
   <script type="module" src="/src/play.js"></script>

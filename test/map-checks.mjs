@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { help } from '../src/assist.js';
+import { Car } from '../src/car.js';
+import { Person } from '../src/driver.js';
+import { Race } from '../src/race.js';
 import { MAPS } from '../src/maps/index.js';
 import { lap } from './lap.mjs';
 
@@ -24,6 +28,16 @@ export const checkMaps = (part, parts) => Object.values(MAPS).filter((_, i) => i
     if (tight < 14) wrong.push(`bend of radius ${tight.toFixed(1)}`);
     if (Math.max(...track.at.map((p) => Math.abs(p.grade))) > 0.2) wrong.push('too steep');
     assert.deepEqual([...new Set(wrong)].slice(0, 12), []);
+  });
+  test(`${map.id}: wherever a car is put back, it can drive on`, () => {
+    const wrong = [];
+    for (let i = 20; i < track.count; i += 12) {
+      const race = new Race(track, 9), car = new Car(race.grid(), map), person = new Person({ random: () => 0.5 });
+      race.phase = 'racing'; race.mark = i; car.reset(race.rescue(solids), 2.5);
+      for (let k = 0; k < 4 * 120; k++) { const input = person.step(car, track, race.mark); car.step({ ...input, steer: help(input.steer, car, race), wheel: input.steer }, solids, 1 / 120); race.step(car, 1 / 120); if ([...car.events.splice(0), ...race.events.splice(0)].some((e) => ['fell', 'lost'].includes(e.type))) { wrong.push(`lost again from ${i}`); break; } }
+      if (race.progress < i + 40) wrong.push(`stuck at ${race.mark}, put back from ${i}`);
+    }
+    assert.deepEqual(wrong, []);
   });
   if (map.loose) test(`${map.id}: loose things stand beside the road, clear of everything`, () => {
     const wrong = [];

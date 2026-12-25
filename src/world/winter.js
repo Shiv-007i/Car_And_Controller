@@ -314,7 +314,7 @@ export function dress({ scene, map, track, night }) {
   return {
     sun, lamps,
     road: night
-      ? { base: '#8593B4', shoulder: '#A7B4D0', line: '#FFF6E4', curbs: ['#FFF6E4', '#D63248'], side: '#EAF2FF', post: '#E0B04C', rails: ['#D63248', '#FFF6E4'], ink: '#241830', glow: 0.32, railGlow: 0.22, rough: 0.55, bank: true }
-      : { base: '#8FA2C0', shoulder: '#B0C0D8', line: '#FFF6E4', curbs: ['#FFF6E4', '#D63248'], side: '#EAF2FF', post: '#E0B04C', rails: ['#D63248', '#FFF6E4'], ink: '#241830', glow: 0, railGlow: 0, rough: 0.55, bank: true },
+      ? { wet: 0.9, base: '#8593B4', shoulder: '#A7B4D0', line: '#FFF6E4', curbs: ['#FFF6E4', '#D63248'], side: '#EAF2FF', post: '#E0B04C', rails: ['#D63248', '#FFF6E4'], ink: '#241830', glow: 0.32, railGlow: 0.22, rough: 0.55, bank: true }
+      : { wet: 0.7, base: '#8FA2C0', shoulder: '#B0C0D8', line: '#FFF6E4', curbs: ['#FFF6E4', '#D63248'], side: '#EAF2FF', post: '#E0B04C', rails: ['#D63248', '#FFF6E4'], ink: '#241830', glow: 0, railGlow: 0, rough: 0.55, bank: true },
   };
 }

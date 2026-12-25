@@ -9,7 +9,7 @@ import WebSocket from 'ws';
 /** Puts four cars on the road before it, already moving. */
 const PLACE = (what) => `const {field:f,engine:e}=game, t=e.world.track, h=f.things, i=${Number(what) || 0}?Math.round(${Number(what) || 0}*t.count):'${what}'==='box'?h.boxes[0].i:'${what}'==='pins'?h.pins[0].i:h.hazards.find(x=>x.kind==='${what}').i;
   document.head.append(Object.assign(document.createElement('style'),{textContent:'#hud,#tags{display:none!important}'}));
-  const put=(r,back,lane,v)=>{const q=t.get(i-back); r.body.reset({x:q.x+q.tz*lane,z:q.z-q.tx*lane,y:t.surface(q,lane),heading:q.heading},0.05); Object.assign(r.race,{mark:i-back,was:i-back,far:i-back,phase:'racing'}); r.body.vx=q.tx*v; r.body.vz=q.tz*v; r.safeUntil=0;};
+  const put=(r,back,lane,v)=>{const q=t.get(i-back); r.body.reset({x:q.x+q.tz*lane,z:q.z-q.tx*lane,y:t.surface(q,lane),heading:q.heading},0.05); Object.assign(r.race,{mark:i-back,phase:'racing'}); r.body.vx=q.tx*v; r.body.vz=q.tz*v; r.safeUntil=0;};
   const others=f.racers.filter(r=>r!==f.me); put(f.me,30,-2.2,46); put(others[0],25,3,46); put(others[1],20,-3.8,46); put(others[2],33,4.6,46); others.slice(3).forEach((r,k)=>put(r,-20-k*8,k*3-2,46)); e.chase.reset();
   dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}));`;
 const [first, ...rest] = process.argv.slice(2), port = 9700 + (process.pid % 200), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'photos-')), wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -23,7 +23,7 @@ try {
   await say('Emulation.setDeviceMetricsOverride', { width: 960, height: 600, deviceScaleFactor: 1.5, mobile: false });
   for (const job of [first, ...rest]) {
     const [track, what] = job.split(':');
-    await say('Page.navigate', { url: `http://localhost:3210/race?track=${track}&graphics=2` });
+    await say('Page.navigate', { url: `http://localhost:3210/race?track=${track}&graphics=3` });
     await until(`window.game?.race?.phase === 'racing' && document.body.dataset.screen === 'race' && game.engine.world.map.id === '${track}'`);
     await wait(1500); await run(PLACE(what)); await wait(420);
     const png = path.join(dir, `${track}.png`); fs.writeFileSync(png, Buffer.from((await say('Page.captureScreenshot', { format: 'png' })).data, 'base64'));

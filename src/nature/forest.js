@@ -10,7 +10,7 @@ import { file, shape } from './load.js';
 import { along, gust, seconds } from './wind.js';
 
 const MIDDLE = 0.4; // the part of the leaves that the middle version has
-const REACH = [[60, 130, 230], [80, 180, 330], [110, 230, 440]]; // where near, middle and pictures end or begin, for each graphics level
+const REACH = [[60, 130, 230], [80, 180, 330], [110, 230, 440], [170, 330, 620]]; // where near, middle and pictures end or begin, for each graphics level
 
 export async function fetchTrees(kinds) { await Promise.all(kinds.flatMap((k) => [file(k), file(`${k}.far`)])); }
 
@@ -52,7 +52,7 @@ export async function createForest(name, places) {
   const crown = shape(part('leaves')), few = shape(part('leaves'));
   for (const c of [crown, few]) { c.setAttribute('card', c.attributes._card); c.deleteAttribute('_card'); }
   few.setDrawRange(0, Math.ceil(crown.index.count / 6 * Math.min(1, MIDDLE * 1.06)) * 6);
-  stages.push([many(shape(part(Q.level === 2 ? 'trunk' : 'trunk_simple')), wood, true), many(crown, leaves, true)], [many(shape(part('trunk_simple')), wood, true), many(few, leaves, true)], [many(shape(card), picture(card, { at, turned, leave }), false)]);
+  stages.push([many(shape(part(Q.level >= 2 ? 'trunk' : 'trunk_simple')), wood, true), many(crown, leaves, true)], [many(shape(part('trunk_simple')), wood, true), many(few, leaves, true)], [many(shape(card), picture(card, { at, turned, leave }), false)]);
 
   const box = new THREE.Box3().setFromObject(card), tall = box.max.y, wide = Math.max(tall, box.max.x), cone = new THREE.Frustum(), look = new THREE.Matrix4(), last = new THREE.Matrix4().makeScale(0, 0, 0), ball = new THREE.Sphere(), n = [0, 0, 0];
   const put = (stage, p) => { for (const m of stages[stage]) { m.geometry.attributes.spot.setXYZW(n[stage], p.x, p.y ?? 0, p.z, p.size); m.geometry.attributes.turned.setXY(n[stage], Math.sin(p.turn), Math.cos(p.turn)); } n[stage]++; };

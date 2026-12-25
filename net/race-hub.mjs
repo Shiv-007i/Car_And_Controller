@@ -254,10 +254,10 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
   const addressOf = (req) => (online && req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.socket.remoteAddress;
   return {
     rooms,
-    /** For a phone that only knows the room's number: the laptops in it that still need a phone. Null when there is no such private room. */
+    /** For a phone that only knows the room's number: the laptops in it, those without a phone first. Null when there is no such private room. */
     laptops(code, req) {
       const r = rooms.get(code), address = addressOf(req);
-      if (r && !r.open) return here(r).filter((s) => s.code && s.wheel !== 'phone').map(({ name, car, code: phone }) => ({ name, car, phone }));
+      if (r && !r.open) return here(r).filter((s) => s.code).map(({ name, car, code: phone, wheel }) => ({ name, car, phone, taken: wheel === 'phone' })).sort((a, b) => a.taken - b.taken);
       const from = addresses.get(address) ?? { open: 0, wrong: 0 };
       addresses.set(address, from);
       return ++from.wrong > maxWrong ? undefined : null; // undefined: guessing too much

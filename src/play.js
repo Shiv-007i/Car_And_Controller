@@ -49,7 +49,7 @@ async function whichLaptop(room) {
   if (!res.ok) { $('who').hidden = true; $('ask').hidden = $('start').hidden = false; $('wrong').textContent = res.status === 429 ? 'Too many wrong codes. Wait a minute.' : 'No room has that code. Look at the laptop and try again.'; return; }
   const { seats } = await res.json();
   $('ask').hidden = $('start').hidden = true; $('who').hidden = false; $('none').hidden = seats.length > 0;
-  $('laptops').replaceChildren(...seats.map((s) => Object.assign(document.createElement('button'), { type: 'button', textContent: s.name, onclick: () => { clearTimeout(asking); take(s.phone); } })));
+  $('laptops').replaceChildren(...seats.map((s) => Object.assign(document.createElement('button'), { type: 'button', textContent: s.taken ? `${s.name} (has a phone)` : s.name, onclick: () => { clearTimeout(asking); take(s.phone); } })));
   $('laptops').childNodes.forEach((b, i) => b.style.setProperty('--tint', CARS[seats[i].car]?.tint));
   asking = setTimeout(() => whichLaptop(room), 2000); // friends keep arriving
 }
@@ -57,17 +57,20 @@ if (/^\d{6}$/.test(code)) whichLaptop(code);
 $('room').onkeydown = (e) => { if (e.key === 'Enter') $('start').click(); };
 
 $('start').onclick = () => {
+  if (again) { const go = again; again = null; return go(); }
   const room = ($('ask').hidden ? code : $('room').value).replace(/\s/g, '').toUpperCase();
   $('wrong').textContent = '';
   $('room').blur();
   if (/^\d{6}$/.test(room)) whichLaptop(room); else take(room);
 };
-function take(room) {
-  $('join').hidden = true;
+let mine = ''; // the laptop this phone steers, or steered
+function take(room, force = false) {
+  mine = room;
+  $('join').hidden = $('share').hidden = true;
   $('pad').hidden = false;
   document.body.classList.add('playing');
   history.pushState(null, ''); // a stray back-swipe lands here instead of leaving the game
-  pad.start(room);
+  pad.start(room, force);
   setTimeout(() => {
     if (pad.tiltWorks || pad.useTouch) return;
     useTouch(true);
@@ -81,14 +84,36 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 
 pad.addEventListener('seat', (e) => line(e.detail.host ? 'Connected' : 'Waiting for the laptop'));
 pad.addEventListener('host', (e) => line(e.detail.on ? 'Connected' : 'Waiting for the laptop'));
-pad.addEventListener('noroom', () => {
-  $('wrong').textContent = 'No game has that code. Look at the laptop and try again.';
+/** Back to the first screen. */
+function out(why) {
+  $('wrong').textContent = why;
   $('who').hidden = true;
-  $('ask').hidden = $('join').hidden = $('start').hidden = false;
+  $('join').hidden = $('start').hidden = false;
   $('pad').hidden = true;
   document.body.classList.remove('playing');
-});
-pad.addEventListener('full', () => line('Another phone is driving this car'));
+}
+pad.addEventListener('noroom', () => { out('No game has that code. Look at the laptop and try again.'); $('ask').hidden = false; $('hello').hidden = false; $('start').textContent = 'Take the wheel'; again = null; });
+// One car, many hands: the next driver scans the code on the laptop, opens the link, or simply takes over.
+let again = null; // what the big button does once this phone has a laptop
+function offer(why, button, force) {
+  out(why);
+  $('ask').hidden = $('hello').hidden = true;
+  $('start').textContent = button;
+  $('share').hidden = false;
+  again = () => take(mine, force);
+}
+pad.addEventListener('full', () => offer('Another phone is driving this car. Do you want to take over?', 'Take over', true));
+pad.addEventListener('out', ({ detail: { why } }) => offer(why === 'taken' ? 'A friend has the wheel now.' : 'This phone has let go. The next driver can scan the code on the laptop.', 'Drive again', false));
+$('share').onclick = async () => {
+  const url = `${location.origin}/play?room=${mine}`;
+  try { if (navigator.share) await navigator.share({ title: 'TILT//RACE', text: 'Take the wheel of my car', url }); else { await navigator.clipboard.writeText(url); $('share').textContent = 'Link copied'; } } catch { /* they changed their mind */ }
+};
+let sure = 0;
+$('away').onclick = () => {
+  if (performance.now() < sure) { sure = 0; $('away').textContent = 'Hand over'; pad.leave(); return; }
+  sure = performance.now() + 2500; $('away').textContent = 'Tap again'; navigator.vibrate?.(20);
+  setTimeout(() => { if (performance.now() >= sure) $('away').textContent = 'Hand over'; }, 2550);
+};
 let shown = '';
 pad.addEventListener('lost', (e) => { shown = ''; line(e.detail.replaced ? 'Playing in another tab' : 'Reconnecting…'); });
 const cells = [...$('cells').children];
@@ -110,6 +135,7 @@ pad.addEventListener('tell', ({ detail: d }) => {
   $('ring').style.stroke = d.charge > 0.95 ? '#ff4fa0' : d.charge > 0.65 ? '#ffc53d' : '#9defff';
   $('score').firstElementChild.textContent = d.drift > 60 ? d.drift.toLocaleString('en') : d.place ? `${d.place}${['th', 'st', 'nd', 'rd'][d.place] ?? 'th'}` : '';
   $('score').lastElementChild.textContent = d.drift > 60 ? `× ${d.times}` : d.place ? 'place' : '';
+  $('reset').textContent = d.solo ? 'Restart lap' : 'Back on road';
   $('car').textContent = d.car ?? '';
   $('action').textContent = d.action ?? 'Start';
   if (d.text !== shown) line(shown = d.text); // leaves short messages alone until something changes

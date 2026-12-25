@@ -8,6 +8,7 @@ export function phoneCard(phones, changed = () => {}) {
   phones.addEventListener('leave', () => set(false));
   phones.addEventListener('busy', () => { $('link').textContent = 'Too many phones are connected right now. You can still drive with the keyboard.'; });
   phones.addEventListener('room', (e) => show(e.detail.room).catch(() => { $('link').textContent = 'The game server is not answering. Reload the page to try again.'; }));
+  $('free').onclick = () => phones.free(0);
   if (phones.seats.size) set(true); // a phone can be quicker than the page
 }
 

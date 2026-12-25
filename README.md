@@ -50,7 +50,7 @@ To try it locally: `npm run build`, then start with `PUBLIC=1`.
 | Drift | Gas down, tilt, tap **Brake**. Or tilt fully at speed | The same with W, A / D and S, or Space |
 | Nitro | **Nitro**, above the brake | Shift |
 | Use an item | **Item**, above the gas | E |
-| Restart the lap | Restart lap | R |
+| Back on the road (in Personal best: restart the lap) | Back on road | R |
 | Start | The big button | Enter |
 
 M turns sound off, H hides the numbers, Esc goes back.
@@ -61,7 +61,9 @@ M turns sound off, H hides the numbers, Esc goes back.
 
 **Obstacles:** wind-up toys and balls cross the road, hammers swing over it, puddles make you slide. Six bowling pins in one go is a strike and fills a nitro. After a spin nothing can touch you for two seconds. Personal best has no items and no obstacles.
 
-**Laps:** a lap only counts if you drive the whole track. Running a little wide is fine, but if you skip a piece, go back for it or the lap is void. Fall off and you start that lap again from the line.
+**Off the road:** running wide or cutting a corner is fine. If you fall off, get stuck, stay away for 5 seconds or skip a large piece, the car goes back on the road about 15 metres before the spot where it left, and the lap goes on.
+
+**Changing drivers:** tap **Hand over** twice on the phone, or press P on the laptop, and the next person scans the code. A second phone can also scan it first and tap **Take over**. In a race against others the computer drives in between.
 
 **Drifting** has no button of its own. As in the Forza Horizon games, the tail lets go when the car is upset in a turn: tap the brake with the gas down, or hold full lock at speed. Steer into the corner to tighten the slide and out to widen it. Straighten up or lift off the gas to end it. Flick the wheel hard the other way to swing straight into the next corner. A long slide gives a bigger push and more nitro: the sparks go from blue to gold to pink. Points are angle times speed, linked slides multiply them up to 5 times, and a hard crash loses the chain.
 
@@ -69,7 +71,7 @@ M turns sound off, H hides the numbers, Esc goes back.
 
 ## Slow computers
 
-The game picks Low, Medium or High by itself, and lowers it when the frame rate drops. You can also choose it on the How to play page. `?graphics=0` in the address forces Low.
+Low, Medium, High or Ultra. The game times a few pictures behind the loading screen and picks the level for this computer (`fitComputer` in `src/engine.js`, `src/quality.js`). It remembers the choice, and draws fewer pixels or goes a level down when the frame rate drops. High and Ultra have reflecting roads, Ultra adds light shafts, more scenery and sharper pictures. You can also choose on the How to play page. `?graphics=0` to `3` in the address forces a level.
 
 The toys are drawn by one hand-written shader (`src/shader.js`) with one shared texture. Lamps are baked into the models once and unmoving things are merged. In developer mode, `/test/bench.html` measures the cost of a picture.
 

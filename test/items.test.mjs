@@ -62,7 +62,7 @@ test('five computer drivers get round with everything on the road', () => {
   for (let i = 0; i < 120 * 230 && f.racers.some((r) => r.race.phase !== 'done'); i++) {
     f.time += DT;
     const bodies = f.racers.map((r) => r.body);
-    for (const r of f.racers) { const { body, race, bot } = r, w = bot.think(body, race); if (w.nitro) body.fireNitro(); body.step({ ...w, steer: help(w.steer, body, race), wheel: w.steer }, solids, DT); bump(body, bodies); race.step(body, DT); race.events.length = 0; for (const e of body.events.splice(0)) if (e.type === 'fell') { race.restartLap(); body.reset(race.grid()); } }
+    for (const r of f.racers) { const { body, race, bot } = r, w = bot.think(body, race); if (w.nitro) body.fireNitro(); body.step({ ...w, steer: help(w.steer, body, race), wheel: w.steer }, solids, DT); bump(body, bodies); race.step(body, DT); if ([...race.events.splice(0), ...body.events.splice(0)].some((e) => ['lost', 'fell'].includes(e.type))) body.reset(race.rescue(solids)); }
     things.step(DT); for (const e of things.events.splice(0)) seen[e.type] = (seen[e.type] ?? 0) + 1;
   }
   assert.ok(f.racers.every((r) => r.race.phase === 'done'), JSON.stringify(f.racers.map((r) => [r.race.lap, r.race.mark])));
