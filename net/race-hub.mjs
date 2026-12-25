@@ -151,7 +151,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
       if (!s.wheel && !r.open) s.ready = false;
     },
     kick(r, id, m) {
-      const s = r.seats[m.id];
+      const s = Number.isInteger(m.id) ? r.seats[m.id] : null;
       if (id !== r.leader || m.id === id || r.open || !s || s.bot) return 'told';
       const { ws } = s;
       if (ws) ws.room = undefined;

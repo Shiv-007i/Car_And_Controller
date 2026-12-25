@@ -104,9 +104,10 @@ test('quick race puts strangers together, never into private rooms, and starts b
 }));
 test('nonsense, guessing and flooding do no harm', () => serve({ maxWrong: 3 }, async (player, hub) => {
   const a = await player({ room: 'new' });
-  for (const m of ['x', 'null', '[]', '{"t":"constructor"}', '{"t":"__proto__"}', '{"t":"set","laps":"many"}', '{"t":"car","car":{}}', '{"t":"done","id":"a"}', '{"t":"enter"}']) a.ws.send(m);
+  for (const m of ['x', 'null', '[]', '{"t":"constructor"}', '{"t":"__proto__"}', '{"t":"set","laps":"many"}', '{"t":"car","car":{}}', '{"t":"done","id":"a"}', '{"t":"enter"}', '{"t":"kick","id":"__proto__"}', '{"t":"kick","id":"length"}', '{"t":"kick","id":0}', '{"t":"wheel","how":"__proto__","code":7}', '{"t":"item","do":"use","id":"__proto__"}']) a.ws.send(m);
   a.ws.send(pack([spot(200)])); a.say({ t: 'name', name: 'Still here' });
   await a.when(() => a.state.seats.find((s) => s.id === a.state.you).name === 'Still here', 'the new name');
+  assert.ok(!('goneAt' in Array.prototype) && a.closed === undefined);
   const g = await player(null); for (let i = 0; i < 5; i++) g.say({ t: 'enter', room: '111111' }); await g.when(() => g.closed === 4003, 'the door closing');
   const f = await player(null); for (let i = 0; i < 200; i++) f.say({ t: 'time', c: 1 }); await f.when(() => f.closed, 'the flood stopped');
   assert.equal(hub.rooms.size, 1);
