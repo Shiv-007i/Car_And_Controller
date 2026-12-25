@@ -33,8 +33,8 @@ if (what === 'shot') {
   const all = path.join(folder, 'film.mkv');
   ff([...parts.flatMap((f) => ['-i', f]), '-filter_complex', graph.join(';'), '-map', `[${last}]`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '10', '-pix_fmt', 'yuv444p', all]);
   // 4K for those who can see and play it, 1080 for everyone else (made from the 4K pictures, so it is sharp too), and a still to show first.
-  ff(['-i', all, '-c:v', 'libsvtav1', '-preset', '5', '-crf', '27', '-svtav1-params', 'tune=0', '-g', '240', '-pix_fmt', 'yuv420p10le', 'src/film-4k.webm']);
-  ff(['-i', all, '-vf', 'scale=1920:-2:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', 'src/film.mp4']);
+  ff(['-i', all, '-c:v', 'libsvtav1', '-preset', '5', '-crf', '33', '-svtav1-params', 'tune=0', '-g', '240', '-pix_fmt', 'yuv420p10le', 'src/film-4k.webm']);
+  ff(['-i', all, '-vf', 'scale=1920:-2:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-crf', '24', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', 'src/film.mp4']);
   ff(['-i', all, '-frames:v', '1', '-vf', 'scale=2560:-2:flags=lanczos', '-quality', '82', 'public/film.webp']);
   for (const f of [all, 'src/film-4k.webm', 'src/film.mp4', 'public/film.webp']) console.log(f, (fs.statSync(f).size / 1048576).toFixed(1), 'MB');
   console.log(long(all).toFixed(1), 's');

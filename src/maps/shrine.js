@@ -27,7 +27,7 @@ export const shrine = makeMap({
 
 export const maple = makeMap({
   id: 'maple', world: 'shrine', mood: 'night', name: 'Maple Moon', about: 'Autumn by lantern light. Red leaves, a full moon and two long slides round the pond.', laps: 2, exposure: 1.55,
-  size: [300, 210], walled: true, scale: 1.42, half: 9, bank: 0.2, pads: [0.025, 0.36, 0.86],
+  size: [300, 210], walled: true, scale: 1.42, half: 9, bank: 0.12, pads: [0.025, 0.36, 0.86],
   points: [
     [140, 184], [70, 182], [0, 182], [-70, 184], [-140, 178], [-196, 160], [-228, 122], [-222, 78], [-184, 52], [-140, 60], [-100, 86], [-58, 96], [-18, 78], [-8, 36], [-34, 4], [-80, -8], [-130, -4], [-178, 6], [-226, -4], [-262, -36], [-258, -82], // down the west side
     [-250, -130], [-214, -174], [-160, -186], [-100, -188], [-40, -188], [20, -186], [70, -170], [92, -130], [62, -96], [10, -94], [-40, -110], [-90, -106], [-130, -82], [-122, -46], [-72, -40], [-22, -50], [30, -44], // through the gates and back past the bamboo

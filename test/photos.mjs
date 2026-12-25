@@ -1,5 +1,5 @@
 // Dev only: takes the pictures of the tracks from the real race page: a few cars heading for something fun, the words hidden.
-// Needs `npm run dev`, Chrome and ffmpeg.   node test/photos.mjs track:what ...   what: box, pins, roller, walker, mallet or puddle
+// Needs `npm run dev`, Chrome and ffmpeg.   node test/photos.mjs track:what ...   what: box, pins, roller, walker, mallet, puddle, or a share of the lap
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -7,7 +7,7 @@ import path from 'node:path';
 import WebSocket from 'ws';
 
 /** Puts four cars on the road before it, already moving. */
-const PLACE = (what) => `const {field:f,engine:e}=game, t=e.world.track, h=f.things, i='${what}'==='box'?h.boxes[0].i:'${what}'==='pins'?h.pins[0].i:h.hazards.find(x=>x.kind==='${what}').i;
+const PLACE = (what) => `const {field:f,engine:e}=game, t=e.world.track, h=f.things, i=${Number(what) || 0}?Math.round(${Number(what) || 0}*t.count):'${what}'==='box'?h.boxes[0].i:'${what}'==='pins'?h.pins[0].i:h.hazards.find(x=>x.kind==='${what}').i;
   document.head.append(Object.assign(document.createElement('style'),{textContent:'#hud,#tags{display:none!important}'}));
   const put=(r,back,lane,v)=>{const q=t.get(i-back); r.body.reset({x:q.x+q.tz*lane,z:q.z-q.tx*lane,y:t.surface(q,lane),heading:q.heading},0.05); Object.assign(r.race,{mark:i-back,was:i-back,far:i-back,phase:'racing'}); r.body.vx=q.tx*v; r.body.vz=q.tz*v; r.safeUntil=0;};
   const others=f.racers.filter(r=>r!==f.me); put(f.me,30,-2.2,46); put(others[0],25,3,46); put(others[1],20,-3.8,46); put(others[2],33,4.6,46); others.slice(3).forEach((r,k)=>put(r,-20-k*8,k*3-2,46)); e.chase.reset();
