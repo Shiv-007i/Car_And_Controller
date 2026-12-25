@@ -48,6 +48,7 @@ export class Sound {
     o.connect(g).connect(this.out); o.start(t); o.stop(t + len);
   }
   #puff(hz, to, len, vol) {
+    const own = 0.95 + Math.random() * 0.1; hz *= own; to *= own; // never twice exactly the same
     const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.noise; f.type = 'bandpass'; f.frequency.setValueAtTime(hz, t); f.frequency.exponentialRampToValueAtTime(to, t + len);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);

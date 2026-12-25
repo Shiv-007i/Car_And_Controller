@@ -10,6 +10,7 @@ const WORLDS = { // what crosses the road in each world. puddle: colour, and how
   beach: { walker: 'crab', roller: 'beachball', puddle: '#58c7d8' },
   garden: { walker: 'ladybird', roller: 'orange', puddle: '#6aa9d8' },
   kitchen: { walker: 'mouse', roller: 'cheese', puddle: '#fff6e4' },
+  shrine: { walker: 'cat', roller: 'temari', puddle: '#9fd3dd' },
   winter: { walker: 'penguin', roller: 'bauble', puddle: '#bfe8ff' },
 };
 export const themeOf = (map) => WORLDS[map.world ?? map.id] ?? WORLDS.desk;

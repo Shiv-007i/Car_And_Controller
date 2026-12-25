@@ -1,7 +1,7 @@
 // Our own shader. It gives painted toys their look at a fraction of the cost of a physical one:
 // no environment maps, no per-pixel noise, and every paint shares one program.
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, cubeTexture, diffuseColor, dot, exp2, float, max, mix, normalView, normalWorld, normalize, positionViewDirection, positionWorld, pow, reflect, smoothstep, texture, uniform, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraPosition, cubeTexture, diffuseColor, dot, exp2, float, fract, max, mix, normalView, normalWorld, normalize, positionViewDirection, positionWorld, pow, reflect, screenCoordinate, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 
 /** What shiny things see around them. Each world sets these. */
 export const ROOM = { sky: uniform(new THREE.Color('#8E86D8')), ground: uniform(new THREE.Color('#6B4032')), glow: uniform(new THREE.Color('#FFB877')), sun: uniform(new THREE.Vector3(0, 1, 0)), rim: uniform(0.16), bounce: uniform(0.3) };
@@ -21,7 +21,7 @@ export function photograph(renderer, scene, at, size = 256) {
 export function forget() { around.target?.dispose(); around.target = null; around.value = blank.texture; seenIt.value = 0; }
 
 class ToyLight extends THREE.LightingModel {
-  constructor({ rough, metal, coat }) { super(); Object.assign(this, { rough, metal, coat }); }
+  constructor({ rough, metal, coat, baked }) { super(); Object.assign(this, { rough, metal, coat, baked }); }
 
   direct({ lightDirection, lightColor, reflectedLight }) {
     const { rough, metal, coat } = this, base = mix(vec3(0.04), diffuseColor.rgb, metal);
@@ -34,6 +34,7 @@ class ToyLight extends THREE.LightingModel {
 
   indirect(builder) {
     const { ambientOcclusion, irradiance, reflectedLight } = builder.context, { rough, metal, coat } = this;
+    if (this.baked) { reflectedLight.indirectDiffuse.addAssign(this.baked.mul(ambientOcclusion).mul(diffuseColor.rgb).mul(1 / Math.PI)); return; } // its soft light was worked out in Blender
     reflectedLight.indirectDiffuse.addAssign(irradiance.mul(ambientOcclusion).mul(diffuseColor.rgb).mul(metal.mul(0.6).oneMinus()).mul(1 / Math.PI));
     // Light bounced around the room: from above it has the colour of the sky, from below that of the floor.
     reflectedLight.indirectDiffuse.addAssign(mix(ROOM.ground, ROOM.sky, normalWorld.y.mul(0.5).add(0.5)).mul(ROOM.bounce).mul(diffuseColor.rgb).mul(ambientOcclusion));
@@ -48,15 +49,15 @@ class ToyLight extends THREE.LightingModel {
 }
 
 const node = (v) => (v?.isNode ? v : float(v));
-/** color, rough, metal, coat, glow: numbers, colours or shader nodes. glow is added light. */
+/** color, rough, metal, coat, glow: numbers, colours or shader nodes. glow is added light. baked: soft light from a lightmap, instead of that of the room. */
 export class ToyMaterial extends THREE.NodeMaterial {
-  constructor({ color, rough = 0.6, metal = 0, coat = 0, glow = null, side = THREE.FrontSide, ...rest } = {}) {
+  constructor({ color, rough = 0.6, metal = 0, coat = 0, glow = null, baked = null, side = THREE.FrontSide, ...rest } = {}) {
     super();
     this.lights = true;
     this.side = side;
     if (color !== undefined) this.colorNode = color?.isNode ? color : uniform(new THREE.Color(color));
     if (glow) this.emissiveNode = glow;
-    this.surface = { rough: node(rough), metal: node(metal), coat: node(coat) };
+    this.surface = { rough: node(rough), metal: node(metal), coat: node(coat), baked };
     Object.assign(this, rest);
   }
   setupLightingModel() { return new ToyLight(this.surface); }
@@ -65,8 +66,15 @@ export class ToyMaterial extends THREE.NodeMaterial {
 const tone = attribute('tone', 'vec4'), skin = attribute('skin', 'vec4'), paintColor = pow(tone.rgb, vec3(2.2));
 // skin.w is shade baked into a model's creases: it holds back light from all around, and a little of the direct light.
 const vertexPaint = (side) => new ToyMaterial({ side, aoNode: skin.w, color: vec4(paintColor.mul(skin.w.mul(0.3).add(0.7)), 1), rough: skin.x, metal: skin.y, coat: skin.z, glow: paintColor.mul(tone.a.mul(8)).add(paintColor.mul(attribute('lit', 'vec4').rgb).mul(4)) });
+/** An even scatter of dots over the screen, 0 to 1: things dissolve through it. */
+export const speckle = (p) => fract(fract(dot(p, vec2(0.06711056, 0.00583715))).mul(52.9829189));
+/** Scenery between the lens and the car melts away instead of filling the screen. */
+export const apart = () => speckle(screenCoordinate.xy).lessThanEqual(smoothstep(6.5, 12.5, positionWorld.distance(cameraPosition)));
 /** Baked models: colour, shine and lamp light are stored in their points, so one material paints them all. */
 export const PAINTED = { [THREE.FrontSide]: vertexPaint(THREE.FrontSide), [THREE.DoubleSide]: vertexPaint(THREE.DoubleSide) };
+export const shy = (m) => Object.assign(m, { maskNode: apart(), maskShadowNode: float(1).greaterThan(0) }), PAINTED_FAR = { [THREE.FrontSide]: shy(vertexPaint(THREE.FrontSide)), [THREE.DoubleSide]: shy(vertexPaint(THREE.DoubleSide)) };
+/** The version of a material for scenery. Cars and items use the shared paint too, and must not melt away. */
+export const isPaint = (m) => m === PAINTED[m.side], scenery = (m) => PAINTED_FAR[m.side];
 
 // Four kinds of natural noise in one small repeating picture, made once. Reading it costs almost nothing.
 const N = 256;

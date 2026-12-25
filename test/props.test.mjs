@@ -24,6 +24,7 @@ for (const map of Object.values(MAPS)) if (map.world) test(`${map.id}: every pro
   for (const [name, args, shape] of models) {
     const key = name + JSON.stringify(args);
     if (seen.has(key)) continue;
+    if (name.startsWith('asset.')) continue; // models of the 3D Engine, checked below
     const make = mod[name.split('.')[1]];
     if (!make) { wrong.push(`${name} does not exist`); seen.set(key); continue; }
     const box = new THREE.Box3().setFromObject(make(...args), true), size = box.getSize(new THREE.Vector3());
@@ -45,6 +46,15 @@ test('every world has its toys, and obstacles are as big as what you bump into',
     assert.ok(Math.abs(w.min.y) < 0.15 && w.max.y < 6 && w.max.x < 2.6 && w.min.x > -2.6, `${walker} ${JSON.stringify(w)}`); assert.ok(r.max.x > 1.9 && r.max.x < 2.3 && r.min.y > -2.3, `${roller} ${JSON.stringify(r)}`);
   }
 });
+test('the garden has its trees and houses, and every gate is wider than the road', async () => {
+  const facts = async (n) => { const b = await fs.readFile(new URL(`../public/models/nature/${n}.glb`, import.meta.url)); return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))); };
+  for (const map of [MAPS.shrine, MAPS.maple]) {
+    const track = map.track(), used = new Set(map.placed(track).filter(([m]) => m.startsWith('asset.')).map(([m, [kind]]) => (m === 'asset.tree' ? kind : m.slice(6))));
+    for (const n of used) for (const f of [n, `${n}.far`]) assert.ok((await facts(f)).meshes.length, f);
+    const post = Math.min(...(await facts('torii_01')).asset.extras.solid.boxes.filter((b) => b[1] < 0.5 && b[3] > 0).map((b) => b[0]));
+    for (const [m, [size], , , , shapes] of map.placed(track)) if (m === 'asset.torii_01') { assert.ok(post * size > track.edge + 0.4, `gate ${post * size}`); for (const s of shapes) assert.ok(Math.abs(s.dx) - s.w / 2 > track.edge && Math.abs(Math.abs(s.dx) - s.w / 2 - post * size) < 1.2); }
+  }
+});
 for (const id in CARS) for (const far of ['', '.far']) test(`${id}${far} fits the shared chassis`, () => {
   const shape = model(`cars/${id}${far}`), car = shape.userData.facts, box = new THREE.Box3().setFromObject(shape, true);
   assert.ok(box.min.x > -1.45 && box.max.x < 1.45 && box.min.z > -2.6 && box.max.z < 2.6 && box.min.y > 0.05 && box.max.y < 4.2, JSON.stringify(box));
@@ -58,7 +68,7 @@ for (const level of [0, 1, 2]) test(`no broken shapes at graphics level ${level}
   for (const id in CARS) look(id, buildCar(id).root);
   for (const map of Object.values(MAPS)) if (map.world) {
     const mod = await import(`../src/props/${map.world}.js`), seen = new Set();
-    for (const [name, args] of [...map.placed(map.track()), ...map.loose(map.track())]) { const key = name + JSON.stringify(args); if (!seen.has(key)) { seen.add(key); look(key, mod[name.split('.')[1]](...args)); } }
+    for (const [name, args] of [...map.placed(map.track()), ...map.loose(map.track())]) { const key = name + JSON.stringify(args); if (!name.startsWith('asset.') && !seen.has(key)) { seen.add(key); look(key, mod[name.split('.')[1]](...args)); } }
   }
   setLevel(1);
   assert.deepEqual([...new Set(wrong)], []);

@@ -3,7 +3,9 @@ import * as THREE from 'three/webgpu';
 import { abs, color, dot, float, floor as down, fract, hash, length, max, mix, normalize, positionLocal, positionWorld, pow, sin, smoothstep, time, uv, vec2, vec3 } from 'three/tsl';
 import { bake, box, cyl, mesh, paint, slab } from '../shapes.js';
 import { grain } from '../shader.js';
-import { beams, blades, dome, dots, drift, floor, light } from './stage.js';
+import { createGrass } from '../nature/grass.js';
+import { blow } from '../nature/wind.js';
+import { beams, dome, dots, drift, floor, light } from './stage.js';
 
 const PUDDLE_X = 0, PUDDLE_Z = -60, PUDDLE_RX = 85, PUDDLE_RZ = 42;
 const inPuddle = (x, z) => ((x - PUDDLE_X) / PUDDLE_RX) ** 2 + ((z - PUDDLE_Z) / PUDDLE_RZ) ** 2 < 1.06;
@@ -195,7 +197,7 @@ function lampPools(lamps) {
   return g;
 }
 
-export function dress({ scene, map, track, clear, night }) {
+export async function dress({ scene, map, track, clear, night }) {
   const [hw, hd] = map.size;
   const from = night ? [-0.28, 0.32, -0.90] : [-0.24, 0.28, -0.93];
   const sun = light(scene, night
@@ -207,10 +209,10 @@ export function dress({ scene, map, track, clear, night }) {
     floor(map.size, lawn(night)),
     dome(sky(from, night)),
     surroundings(map.size, night),
-    blades(7000, [hw - 4, hd - 4], free, { height: 2.6, width: 0.48, low: night ? '#173A34' : '#2C6A44', high: night ? '#488A6A' : '#8CCF5A', wind: 1, seed: 3 }),
-    blades(1800, [hw - 5, hd - 5], free, { height: 4.8, width: 0.56, low: night ? '#245245' : '#4E8E4A', high: night ? '#6EB086' : '#BCE87A', wind: 1.3, seed: 11 }),
   );
 
+  const grass = await createGrass(map.size, (x, z) => (free(x, z) ? (clear(x, z, 7) ? 1 : 0.6) * (0.8 + 0.3 * Math.sin(x * 0.06) * Math.cos(z * 0.05)) : 0), night ? { size: 4.4, colours: ['#16352e', '#4f9470', '#7fb58a'] } : { size: 4.4, colours: ['#2c6a44', '#86c957', '#cfe07a'] });
+  scene.add(grass.group);
   const lamps = night ? collectLamps(map.placed(track)) : [];
   if (night) {
     const stars = [], starTints = ['#DFF6FF', '#B8FFE8', '#FFF0C8'];
@@ -232,6 +234,7 @@ export function dress({ scene, map, track, clear, night }) {
 
   return {
     sun, lamps,
+    look(camera, seconds, car) { blow(seconds); grass.update(camera, car); },
     road: night
       ? { base: '#7B8C8E', shoulder: '#9DB0B0', line: '#FFE69E', curbs: ['#FFF0C8', '#FF784E'], side: '#4E372C', post: '#D9A84E', rails: ['#FF8F4C', '#FFF0C8'], ink: '#131E22', glow: 0.42, railGlow: 0.3, rough: 0.74 }
       : { base: '#9E988C', shoulder: '#C5BEB0', line: '#FFF7DF', curbs: ['#FFF7DF', '#D96045'], side: '#8C5D3C', post: '#D49E48', rails: ['#D96045', '#FFF7DF'], ink: '#242B28', glow: 0, railGlow: 0, rough: 0.78 },

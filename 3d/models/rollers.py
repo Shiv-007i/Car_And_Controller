@@ -373,3 +373,23 @@ def cheese():
             pos = u_dir * d + Vector((0.0, hy, 0.0)) - n_in * 0.03
             cut(body, ball(r_h, hole_paint, tuple(pos), fine=20))
     return dict(finish=dict(floor=None))
+
+
+def temari():
+    """A Japanese ball wound with silk: a star of threads in red, white and gold on deep blue."""
+    ball(2.0, '#24346e .55 0 .3 0', fine=48)
+    def at(la, lo, r=2.02): return (r * math.cos(la) * math.cos(lo), r * math.sin(la), r * math.cos(la) * math.sin(lo))
+    for k, (paint, half) in enumerate((('#e0a93a .4 .3 .4 0', 0.0), ('#d8321f .5 0 .4 0', 0.09), ('#fff1dc .5 0 .4 0', 0.17), ('#ff9fb6 .5 0 .4 0', 0.25))):
+        for pole in (1, -1):
+            for off in ((half, -half) if half else (0,)):
+                pts = []
+                for i in range(97): # a flower of eight petals round each pole
+                    lo = 2 * math.pi * i / 96; la = pole * (0.98 - 0.36 * (0.5 + 0.5 * math.cos(8 * lo + (0 if pole > 0 else math.pi))) - off * 0.9)
+                    pts.append(at(la, lo))
+                tube(pts[:-1], 0.05, paint, True, sides=6, steps=0)
+    for la, paint in ((0, '#d8321f .5 0 .4 0'), (0.07, '#fff1dc .5 0 .4 0'), (-0.07, '#fff1dc .5 0 .4 0'), (0.14, '#e0a93a .4 .3 .4 0'), (-0.14, '#e0a93a .4 .3 .4 0')):
+        tube([at(la, 2 * math.pi * i / 72) for i in range(72)], 0.06, paint, True, sides=6, steps=0)
+    for i in range(8):
+        lo = 2 * math.pi * i / 8; tube([at(-1.5 + 3.0 * j / 24, lo) for j in range(25)], 0.028, '#e0a93a .4 .3 .4 0', sides=5, steps=0)
+    for p in (1, -1): cyl(0.2, 0.1, '#d8321f .5 0 .4 0', (0, p * 2.02, 0), bevel=0.04, sides=20)
+    return dict(finish=dict(floor=None))

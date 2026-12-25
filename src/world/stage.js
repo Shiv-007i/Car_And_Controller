@@ -1,7 +1,7 @@
 // Light, air and little things every world needs. Written to be cheap: one real light, shadows kept
 // until the car has moved on, everything else painted on or done by the graphics card.
 import * as THREE from 'three/webgpu';
-import { color, cos, float, fract, hash, instanceIndex, length, mix, positionLocal, sin, smoothstep, time, uv, vec3 } from 'three/tsl';
+import { color, cos, fract, hash, instanceIndex, length, sin, smoothstep, time, uv, vec3 } from 'three/tsl';
 import { Q } from '../quality.js';
 import { ROOM, ToyMaterial, grain } from '../shader.js';
 
@@ -110,28 +110,4 @@ export function beams(places, from, { tint = '#FFB066', strength = 0.085, length
     g.add(new THREE.Mesh(b, m));
   }
   return g;
-}
-
-/** Blades standing up everywhere the road is not. free(x, z): may one grow here? */
-export function blades(count, [hw, hd], free, { height = 3, width = 0.5, low = '#2F6B4F', high = '#9BD36A', wind = 1, seed = 3 } = {}) {
-  const n = Math.round(count * Q.bits), g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute([-width / 2, 0, 0, width / 2, 0, 0, 0, height, 0], 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0.5, 1], 2));
-  const v = uv().y, r = hash(instanceIndex);
-  const m = new ToyMaterial({ side: THREE.DoubleSide, rough: 0.8, color: mix(color(low), color(high), v.mul(0.8).add(r.mul(0.25))) });
-  m.positionNode = positionLocal.add(vec3(sin(time.mul(1.6).add(r.mul(40))).mul(v).mul(0.35 * wind), 0, cos(time.mul(1.1).add(r.mul(70))).mul(v).mul(0.25 * wind)));
-  const out = new THREE.InstancedMesh(g, m, n), M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
-  let s = seed * 9973, k = 0;
-  const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let tries = 0; k < n && tries < n * 6; tries++) {
-    const x = (rand() * 2 - 1) * hw, z = (rand() * 2 - 1) * hd;
-    if (!free(x, z)) continue;
-    const h = 0.6 + rand() * 0.8;
-    out.setMatrixAt(k++, M.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(Y, rand() * 6.28), new THREE.Vector3(1 + rand(), h, 1)));
-  }
-  out.count = k;
-  out.receiveShadow = true;
-  out.frustumCulled = false;
-  return out;
 }

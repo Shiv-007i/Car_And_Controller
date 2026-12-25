@@ -65,7 +65,13 @@ In the game they use one shared material, so a car is one draw.
 
 Left out on purpose: screen space reflections and light shafts through fog (4 to 12 ms on a laptop chip), and ray marching of any kind.
 
-## 5. Ideas for later
+## 5. What the 3D Engine gave us
+
+Read again on 25 December 2026, after its update. Used: forests that thin out with distance, the meadow, one wind for everything, petals, the shrine,
+gates, lanterns and house with their baked evening light, and the rule that a failed build may never pass as a good one. Not used: characters, cloth and
+sword movement, which a racing game has no place for. The engine has no vehicles, water or sound yet; this game has its own (`3d/kit.py`, `3d/models/cars.py`).
+
+## 6. Ideas for later
 
 - A vote for the next track, a team mode, and watching the others while you wait for the next race.
 - A battle arena, as in Smash Karts, with the same items.

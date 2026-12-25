@@ -48,6 +48,7 @@ export class Engine {
     // Stand a little above the start line, beside the road, and look all around.
     const p = world.track.get(6), out = world.track.half + 3;
     world.sun.follow(p.x, p.z);
+    world.look?.({ position: new THREE.Vector3(p.x, 6, p.z) }, 0);
     photograph(this.renderer, world.scene, new THREE.Vector3(p.x + p.tz * out, p.y + 5, p.z - p.tx * out), Q.level ? 256 : 96);
     if (old) dropWorld(old);
     return world;
@@ -65,6 +66,8 @@ export class Engine {
   draw(now, focusX, focusZ, cars) {
     this.world.sun.follow(focusX, focusZ);
     this.blobs?.update(cars);
+    this.camera.updateMatrixWorld();
+    this.world.look?.(this.camera, now / 1000, cars.reduce((a, b) => (a && Math.hypot(a.x - focusX, a.z - focusZ) < Math.hypot(b.x - focusX, b.z - focusZ) ? a : b), null));
     this.lens.pipeline.render();
     this.#frames++;
     if (now - this.#since < 1000) return false;
