@@ -15,7 +15,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-ac
 #gas { --face: #ff6b4a; --side: #cf4527; --mark: #fff6e6; background: repeating-linear-gradient(180deg, #0000 0 34px, #0000001c 34px 44px), var(--face); } #gas b { font-size: clamp(54px, 10.5vw, 118px); }
 #brake { --face: #fff1d6; --side: #d3b98c; --mark: #14204a; }
 #nitro { --face: #14306b; --side: #0b1d47; --mark: #8fb0e8; } .ready-nitro #nitro { --face: #35d6ff; --side: #1592bb; --mark: #08294a; } .boost #nitro { --face: #ff4fa0; --side: #c02c73; --mark: #fff; }
-#item { --face: #14306b; --side: #0b1d47; --mark: #8fb0e8; grid-auto-flow: column; align-items: center; gap: 14px; } #item:not([data-kind=""])[data-kind] { --face: #ffc53d; --side: #c98f12; --mark: #14204a; } #item img { height: min(17vh, 84px); } #item b { font-size: clamp(24px, 4.4vw, 46px); }
+#item { --face: #14306b; --side: #0b1d47; --mark: #8fb0e8; grid-auto-flow: column; align-items: center; gap: 14px; } #item:not([data-kind=""])[data-kind] { --face: #ffc53d; --side: #c98f12; --mark: #14204a; } #item img { height: min(21vh, 90px); margin: -8px 0 -4px -8px; } #item b { font-size: clamp(20px, 3.3vw, 38px); }
 #cells { display: flex; gap: 6px; } #cells i { width: clamp(28px, 4.6vw, 46px); height: 11px; border-radius: 3px; transform: skewX(-14deg); background: linear-gradient(90deg, #fff var(--full, 0%), #0004 var(--full, 0%)); }
 #middle { display: flex; flex-direction: column; align-items: center; justify-content: space-between; touch-action: none; min-width: 0; }
 #dial { position: relative; width: min(50vh, 27vw); } #dial svg { display: block; width: 100%; } #wheel { will-change: transform; }

@@ -1,6 +1,6 @@
 # The party update: plan and reference book
 
-What we are building, why, and which games taught us so. Tick things off here as they land.
+What we built, why, and which games taught us so. All of it is done; the ideas at the end are not.
 
 ## 1. Playing with friends (the selling point)
 
@@ -64,3 +64,9 @@ In the game they use one shared material, so a car is one draw.
 5. More detail in roads and floors.
 
 Left out on purpose: screen space reflections and light shafts through fog (4 to 12 ms on a laptop chip), and ray marching of any kind.
+
+## 5. Ideas for later
+
+- A vote for the next track, a team mode, and watching the others while you wait for the next race.
+- A battle arena, as in Smash Karts, with the same items.
+- Props modelled in Blender too. Today only cars, items and obstacles are.

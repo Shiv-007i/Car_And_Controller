@@ -11,13 +11,16 @@ export function phoneCard(phones, changed = () => {}) {
   if (phones.seats.size) set(true); // a phone can be quicker than the page
 }
 
+/** In a room of friends its code works on the phone too, so nobody has to deal with two. */
+export function roomCode(code) { $('code-name').textContent = 'type'; $('code').textContent = `${code.slice(0, 3)} ${code.slice(3)}`; $('code').dataset.room = 'yes'; }
+
 async function show(code) {
   const { online, links } = await (await fetch(`/api/join?room=${code}`)).json();
   let i = 0;
   const put = () => { $('qr').innerHTML = links[i].qr; $('link').textContent = online ? '' : links[i].link; };
   if (!links.length) { $('link').textContent = 'This computer is not on a network. Connect to Wi-Fi and reload.'; return; }
   $('warning').hidden = online; $('typed').hidden = !online;
-  $('site').textContent = `${location.host}/play`; $('code').textContent = code;
+  $('site').textContent = `${location.host}/play`; if (!$('code').dataset.room) $('code').textContent = code;
   $('other').hidden = links.length < 2;
   $('other').onclick = () => { i = (i + 1) % links.length; put(); };
   put();

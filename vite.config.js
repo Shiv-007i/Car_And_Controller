@@ -10,5 +10,6 @@ const parts = {
 
 export default defineConfig({
   plugins: [parts],
+  define: { BUILD: JSON.stringify(Date.now().toString(36)) }, // goes behind the address of a model, so browsers may keep it for good
   build: { target: 'esnext', chunkSizeWarningLimit: 2000, rollupOptions: { input: PAGES.map((p) => `${p}.html`) } },
 });

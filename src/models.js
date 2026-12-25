@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Q } from './quality.js';
 import { bake, paint } from './shapes.js';
 
+/* global BUILD */
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), ready = new Map(), asked = new Map();
 
 /** bytes: a GLB file. */
@@ -28,7 +29,7 @@ export async function addModel(name, bytes) {
   ready.set(name, model);
 }
 async function fetchOne(name) {
-  const res = await fetch(`/models/${name}.glb`);
+  const res = await fetch(`/models/${name}.glb?v=${BUILD}`);
   if (!res.ok) throw new Error(`model ${name}: ${res.status}`);
   await addModel(name, await res.arrayBuffer());
 }

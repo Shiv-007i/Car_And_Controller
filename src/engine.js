@@ -4,6 +4,8 @@ import { fetchCars } from './cars/index.js';
 import { ChaseCamera } from './chase-camera.js';
 import { Blobs, Particles, Skids, buildLens } from './effects.js';
 import { Q, restore, setLevel } from './quality.js';
+import { fetchThings } from './items/show.js';
+import { MAPS } from './maps/index.js';
 import { photograph } from './shader.js';
 import { dropWorld, loadWorld } from './world/index.js';
 
@@ -34,7 +36,7 @@ export class Engine {
   }
 
   async load(id) {
-    const [world] = await Promise.all([loadWorld(id), fetchCars()]), old = this.world;
+    const [world] = await Promise.all([loadWorld(id), fetchCars(), fetchThings(MAPS[id])]), old = this.world;
     this.world = world;
     this.renderer.toneMappingExposure = world.map.exposure ?? 0.82;
     this.particles = new Particles(world.scene);

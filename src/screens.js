@@ -30,7 +30,7 @@ export function showSetup({ map, car, laps, rivals }) {
 
 /** Who the room is waiting for. The same rule as in net/race-hub.mjs: a wheel for everyone, and everyone but the host ready. */
 const waitingFor = (s) => s.seats.filter((p) => !p.bot && p.here && (!p.wheel || (!p.ready && p.id !== s.leader)));
-const stateOf = (p, s) => (!p.here ? ['off', 'Lost connection'] : p.bot ? ['bot', 'Computer'] : !p.wheel ? ['wait', 'Connecting a phone…'] : p.ready || p.id === s.leader ? ['set', 'Ready'] : [p.wheel === 'phone' ? 'phone' : 'keys', p.wheel === 'phone' ? 'Phone connected' : 'Keyboard']);
+const stateOf = (p, s) => (!p.here ? ['off', 'Lost connection'] : p.bot ? ['bot', 'Computer'] : !p.wheel ? ['wait', 'Needs a phone'] : p.ready || p.id === s.leader ? ['set', 'Ready'] : [p.wheel === 'phone' ? 'phone' : 'keys', p.wheel === 'phone' ? 'Phone connected' : 'Keyboard']);
 
 /** do: { car(by), kick(id) }: what the buttons on the cards do. */
 export function showLobby(room, leads, now, act) {

@@ -172,7 +172,7 @@ export function dress({ scene, map, track, solids, night }) {
   const from = night ? [-0.15, 0.72, -0.68] : [0.85, 0.36, -0.38];
   const sun = light(scene, night
     ? { tint: '#D2DCFF', power: 3.0, from, sky: '#7A84B4', ground: '#7A5038', soft: 1.35, air: '#2A2C48', near: 300, far: 1450, reach: 260, mirror: { sky: '#6E88E0', ground: '#342B48', glow: '#FFE5B4' } }
-    : { tint: '#FFD699', power: 5.4, from, sky: '#C8E6FF', ground: '#C48E5E', soft: 1.65, air: '#F2DBC4', near: 360, far: 1650, reach: 280, mirror: { sky: '#D6ECFF', ground: '#B07B52', glow: '#FFF0C2' } });
+    : { tint: '#FFD08C', power: 4.3, from, sky: '#B8DCFF', ground: '#B98456', soft: 1.25, air: '#F2DBC4', near: 360, far: 1650, reach: 280, mirror: { sky: '#D6ECFF', ground: '#B07B52', glow: '#FFF0C2' } });
 
   // Solid back counter ledge and wall at z = -hd - 12 so cars only fall off the front and ends.
   solids?.box(0, -hd - 6, hw * 2, 12, 0);

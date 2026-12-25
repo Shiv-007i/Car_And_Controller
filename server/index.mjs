@@ -16,7 +16,7 @@ const DEV = process.argv.includes('--dev');
 const PUBLIC = process.env.PUBLIC === '1';
 const PORT = Number(process.env.PORT) || 3210; // this laptop: plain http, localhost counts as secure
 const PHONE_PORT = Number(process.env.PHONE_PORT) || 8443; // phones: https, or tilt stays silent
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.webm': 'video/webm', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.webm': 'video/webm', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.glb': 'model/gltf-binary' };
 const PAGES = { '/': '/index.html', ...Object.fromEntries(['tracks', 'multiplayer', 'records', 'garage', 'how-to-play', 'race', 'play', 'test'].map((p) => [`/${p}`, `/${p}.html`])) };
 
 const vite = DEV && await (await import('vite')).createServer({ root: ROOT, appType: 'mpa', server: { middlewareMode: true, hmr: false, ws: false, allowedHosts: true, fs: { deny: ['.certs/**', '.env*', '.git/**', '.gemini-team/**'] } } });
@@ -68,8 +68,8 @@ async function handle(req, res, isPhone) {
     if (!err && page === '/index.html' && process.env.RENDER_EXTERNAL_URL) body = Buffer.from(body.toString().replace('content="/share.jpg"', `content="${process.env.RENDER_EXTERNAL_URL}/share.jpg"`));
     const type = TYPES[path.extname(file)] ?? 'application/octet-stream';
     if (err) return res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
-    const head = { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', Vary: 'Accept-Encoding', 'Cache-Control': page.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' }; // assets carry a fingerprint in their name
-    const zip = /^text|json|svg/.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+    const head = { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', Vary: 'Accept-Encoding', 'Cache-Control': page.startsWith('/assets/') || (page.startsWith('/models/') && url.searchParams.has('v')) ? 'public, max-age=31536000, immutable' : 'no-cache' }; // assets carry a fingerprint in their name
+    const zip = /^text|json|svg|gltf/.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
     if (zip) { head['Content-Encoding'] = 'gzip'; body = squeeze(file, body); }
     res.writeHead(200, head).end(body);
   });

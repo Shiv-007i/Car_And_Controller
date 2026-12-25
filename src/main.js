@@ -7,14 +7,14 @@ import { choose as keep, pick } from './choice.js';
 import { DriftScore } from './drift-score.js';
 import { Engine } from './engine.js';
 import { ITEMS, KINDS } from './items/list.js';
-import { Show, fetchThings } from './items/show.js';
+import { Show } from './items/show.js';
 import { Things } from './items/things.js';
 import { Field } from './field.js';
 import { Recorder, loadBest, saveBest } from './ghost.js';
 import { KeyboardInput } from './keyboard-input.js';
 import { MAPS } from './maps/index.js';
 import { Room } from './net/room.js';
-import { phoneCard } from './phone-card.js';
+import { phoneCard, roomCode } from './phone-card.js';
 import { Q, choose } from './quality.js';
 import { clockText } from './race.js';
 import { $, MiniMap, Tags, goTo, lightsGo, lightsOut, lightsUp, screen, showDrift, showHud, showLaps, showLobby, showSetup, showSpeed, showTable, toast } from './screens.js';
@@ -41,7 +41,7 @@ function loadTrack(id, again = false) {
     busy++;
     $('busy').textContent = engine.world ? `Setting up ${MAPS[id].name}…` : '';
     await new Promise((r) => setTimeout(r, 30)); // let the words appear before the hard work
-    try { await Promise.all([engine.load(id), mode !== 'best' && fetchThings(MAPS[id])]); field = null; party?.dispose(); party = null; minimap = new MiniMap(engine.world.track); } finally { busy--; $('busy').textContent = ''; }
+    try { await engine.load(id); field = null; party?.dispose(); party = null; minimap = new MiniMap(engine.world.track); } finally { busy--; $('busy').textContent = ''; }
   });
   return loading;
 }
@@ -348,6 +348,7 @@ function follow(was) {
   if (screen() !== 'lobby') goTo('lobby');
   setup();
   showLobby(room, room.leads, room.now(), CARDS);
+  if (!s.open) roomCode(s.code);
   tellWheel();
   const cars = (r) => r?.seats.map((p) => `${p.id}${p.car}`).join();
   if (was?.map !== s.map || (s.phase === 'lobby' && was.phase !== 'lobby') || cars(was) !== cars(s)) { clearTimeout(soon); soon = setTimeout(preview, was?.map !== s.map ? 350 : 0); }
