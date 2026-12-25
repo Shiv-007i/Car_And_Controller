@@ -105,19 +105,32 @@ export function taper(g, topW, topD, shiftBack = 0) {
   return g;
 }
 
-/** A round race number for the side of a car. side: 1 or -1, the way it faces along x. */
-export function roundel(number, side, x, y, z, r = 0.36) {
-  const g = new THREE.Group(), k = r / 0.36, ink = paint('#1B2036', { rough: 0.4 });
-  const plate = mesh(cyl(r, r, 0.04, 26), paint('#FFF1D6', { rough: 0.35, coat: 0.8 }));
-  plate.rotation.z = Math.PI / 2;
-  g.add(plate);
-  // Seven bars, like an old clock: top, middle, bottom, then the four uprights.
-  const bars = { 1: 'cf', 2: 'acdeg', 3: 'acdfg', 4: 'bcdf', 5: 'abdfg', 6: 'abdefg', 7: 'acf', 8: 'abcdefg' }[number];
-  const at = { a: [0, 0.2], d: [0, 0], g: [0, -0.2], b: [-0.11, 0.1], c: [0.11, 0.1], e: [-0.11, -0.1], f: [0.11, -0.1] };
-  for (const b of bars) {
-    const flat = 'adg'.includes(b), [across, up] = at[b];
-    g.add(mesh(box(0.03, (flat ? 0.065 : 0.21) * k, (flat ? 0.25 : 0.065) * k, 0.01), ink, side * 0.03, up * k, -side * across * k));
+/** Corner points for slab(): a rectangle with round corners, and a star. */
+export function roundedRectOutline(w, h, r, segs = 2) {
+  const hw = w / 2;
+  const hh = h / 2;
+  const cr = Math.min(r, hw * 0.45, hh * 0.45);
+  const pts = [];
+  const corners = [
+    [hw - cr, hh - cr, 0],
+    [-hw + cr, hh - cr, Math.PI / 2],
+    [-hw + cr, -hh + cr, Math.PI],
+    [hw - cr, -hh + cr, Math.PI * 1.5],
+  ];
+  for (const [cx, cy, start] of corners) {
+    for (let i = 0; i <= segs; i++) {
+      const a = start + (i / segs) * (Math.PI / 2);
+      pts.push([cx + Math.cos(a) * cr, cy + Math.sin(a) * cr]);
+    }
   }
-  g.position.set(x, y, z);
-  return g;
+  return pts;
+}
+export function starOutline(outerR, innerR, points = 5) {
+  const pts = [];
+  for (let i = 0; i < points * 2; i++) {
+    const a = (i / (points * 2)) * Math.PI * 2 + Math.PI / 2;
+    const r = i % 2 === 0 ? outerR : innerR;
+    pts.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  return pts;
 }

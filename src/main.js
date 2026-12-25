@@ -17,7 +17,7 @@ import { Room } from './net/room.js';
 import { phoneCard, roomCode } from './phone-card.js';
 import { Q, choose } from './quality.js';
 import { clockText } from './race.js';
-import { $, MiniMap, Tags, goTo, lightsGo, lightsOut, lightsUp, screen, showDrift, showHud, showLaps, showLobby, showSetup, showSpeed, showTable, toast } from './screens.js';
+import { $, MiniMap, Tags, goTo, lightsGo, lightsOut, lightsUp, nth, screen, showDrift, showHud, showLaps, showLobby, showSetup, showSpeed, showTable, toast } from './screens.js';
 import { Sound } from './sound.js';
 import { KMH } from './track-facts.js';
 
@@ -27,7 +27,7 @@ const phones = new PhoneHost({ players: 1 }), engine = new Engine(), keys = new 
 if (Object.hasOwn(MAPS, asked.get('track') ?? '')) keep({ map: asked.get('track') });
 let mode = asked.has('room') ? 'online' : asked.has('best') ? 'best' : 'demo';
 let field = null, room = null, minimap = null, ghost = null, recorder = new Recorder(), best = null;
-let clock = 0, doneFor = 0, input = {}, busy = 0, weaker = false, finished = [], lastRecord = null, score = new DriftScore();
+let clock = 0, doneFor = 0, input = {}, busy = 0, weaker = false, finished = [], score = new DriftScore();
 const racing = () => screen() === 'race';
 
 // ---------- worlds ----------
@@ -36,7 +36,7 @@ let wanted = null, loading = Promise.resolve();
 /** Load a track, one at a time. Asking for another one while loading skips those in between. */
 function loadTrack(id, again = false) {
   wanted = id;
-  loading = loading.then(async () => {
+  loading = loading.catch(() => {}).then(async () => { // one failed download must not stop the next track
     if (wanted !== id || (!again && engine.world?.map.id === id)) return;
     busy++;
     $('busy').textContent = engine.world ? `Setting up ${MAPS[id].name}…` : '';
@@ -68,7 +68,7 @@ async function preview() { if (!room?.state) return; await loadTrack(room.state.
 
 // ---------- racing ----------
 
-function show() { score = new DriftScore(); document.body.classList.toggle('alone', field.racers.filter((r) => r.kind !== 'ghost').length < 2); lightsOut(); finished = []; lastRecord = null; doneFor = 0; engine.chase.reset(); engine.skids.lift(); goTo('race'); handOver(document.body.classList.contains('handover')); }
+function show() { score = new DriftScore(); document.body.classList.toggle('alone', field.racers.filter((r) => r.kind !== 'ghost').length < 2); lightsOut(); finished = []; doneFor = 0; engine.chase.reset(); engine.skids.lift(); goTo('race'); handOver(document.body.classList.contains('handover')); }
 
 async function driveAlone() {
   await loadTrack(pick.map);
@@ -128,11 +128,11 @@ function raceNews(r, e) {
   if (e.type === 'lost') { if (racing() && r.race.phase === 'racing') { sound.play('miss'); landed(e.cut ? 'You missed a part. Back to where you left' : 'Back on the road'); } return; }
   buzz([40, 40, 40]);
   sound.play(e.type);
-  // Only laps without help from others' slipstream can become your ghost.
-  const alone = field.racers.every((x) => x === r || x.kind === 'ghost'), old = best?.time ?? Infinity, record = alone && e.time < old;
-  if (record) { const b = recorder.best(e.time, r.car); saveBest(engine.world.map.id, b); best = loadBest(engine.world.map.id) ?? best; lastRecord = e.time; if (mode === 'best') { if (ghost) field.drop(ghost); ghost = field.add({ id: 99, name: 'Ghost', car: r.car, kind: 'ghost' }); } }
+  // Only laps without items or somebody's slipstream can become your ghost.
+  const old = best?.time ?? Infinity, record = mode === 'best' && e.time < old;
+  if (record) { const b = recorder.best(e.time, r.car); saveBest(engine.world.map.id, b); best = loadBest(engine.world.map.id) ?? best; if (ghost) field.drop(ghost); ghost = field.add({ id: 99, name: 'Ghost', car: r.car, kind: 'ghost' }); }
   recorder.start();
-  if (e.type === 'lap') toast(mode === 'best' ? (record ? (old < Infinity ? `New best! ${clockText(e.time)}` : `First time set: ${clockText(e.time)}`) : `${clockText(e.time)}, ${(e.time - old).toFixed(2)} s behind`) : record ? `Best lap! ${clockText(e.time)}` : e.left === 1 ? 'Last lap' : `${e.left} laps to go`, 1900);
+  if (e.type === 'lap') toast(mode === 'best' ? (record ? (old < Infinity ? `New best! ${clockText(e.time)}` : `First time set: ${clockText(e.time)}`) : `${clockText(e.time)}, ${(e.time - old).toFixed(2)} s behind`) : e.left === 1 ? 'Last lap' : `${e.left} laps to go`, 1900);
   else home(r);
 }
 /** Someone driven on this computer crossed the line for the last time. */
@@ -140,7 +140,7 @@ function home(r) {
   if (r.done) return;
   r.done = true;
   if (mode === 'online') room.say({ t: 'done', id: r.id, time: r.race.clock, best: Math.min(...r.race.times) }); else finished.push(r.id);
-  if (r === field.me) { doneFor = 0; const n = field.order(mode === 'online' ? room.state.results.map((x) => x.id) : finished).indexOf(r) + 1; toast(field.racers.length > 1 ? `Finished ${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'}!` : 'Finished!', 2200); }
+  if (r === field.me) { doneFor = 0; const n = field.order(mode === 'online' ? room.state.results.map((x) => x.id) : finished).indexOf(r) + 1; toast(field.racers.length > 1 ? `Finished ${nth(n)}!` : 'Finished!', 2200); }
 }
 function results() {
   const { me } = field;
@@ -152,9 +152,9 @@ function results() {
     $('again').hidden = !room.leads; $('again').textContent = 'Back to the room'; $('next').hidden = true; $('leave').textContent = 'Leave room';
   } else {
     const order = field.order(finished), rows = order.map((r) => ({ name: r.name, car: r.car, mine: r === me, time: r.done ? r.race.clock : null, best: r.race.times.length ? Math.min(...r.race.times) : null }));
-    $('results-title').textContent = order.length > 1 ? (order[0] === me ? 'You win!' : `You came ${order.indexOf(me) + 1}${['th', 'st', 'nd', 'rd'][order.indexOf(me) + 1] ?? 'th'}`) : clockText(me.race.clock);
-    if (order.length > 1) showTable(rows); else showLaps(me.race.times, lastRecord);
-    $('results-news').textContent = [lastRecord && 'New record. Your ghost is waiting in Personal best.', score.total && `Drift points: ${score.total.toLocaleString('en')}`].filter(Boolean).join(' ');
+    $('results-title').textContent = order.length > 1 ? (order[0] === me ? 'You win!' : `You came ${nth(order.indexOf(me) + 1)}`) : clockText(me.race.clock);
+    if (order.length > 1) showTable(rows); else showLaps(me.race.times);
+    $('results-news').textContent = score.total ? `Drift points: ${score.total.toLocaleString('en')}` : '';
     $('again').hidden = false; $('again').textContent = 'Race again';
   }
   goTo('results');
@@ -348,6 +348,8 @@ function follow(was) {
     finished = s.results.map((r) => r.id);
     // The host left: this laptop now drives the computers.
     if (inRace && room.leads) for (const r of field.racers) if (r.kind === 'far' && s.seats.find((p) => p.id === r.id)?.bot && !finished.includes(r.id)) field.adopt(r, s.laps);
+    // And back, for a host who lost the line for a moment: someone else drives them now.
+    if (inRace && !room.leads) for (const r of field.racers) if (r.kind === 'bot') field.release(r, room.rivals.get(r.id));
     if (inRace) return;
   }
   if (s.phase === 'results' && inRace) { finished = s.results.map((r) => r.id); results(); return; }

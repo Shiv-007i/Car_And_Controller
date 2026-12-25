@@ -43,6 +43,8 @@ export class Field {
     Object.assign(r.body, { x: s.x, y: s.y, z: s.z, heading: s.heading, vx: s.vx, vz: s.vz, grounded: true });
     Object.assign(r.race, { lap: Math.min(laps, Math.max(1, s.lap)), mark: s.mark });
   }
+  /** The other way round: this car is driven by another laptop from now on. rival: where news of it arrives. */
+  release(r, rival) { Object.assign(r, { kind: 'far', rival, race: null, body: null, bot: null }); }
   /** Back on the road, a little before the spot where the car left it. */
   putBack(r) { r.body.reset(r.race.rescue(this.world.solids), 2.5); }
   drop(r) { r.model.dispose(); this.racers.splice(this.racers.indexOf(r), 1); }

@@ -13,24 +13,11 @@ async function canSharp() {
     return can.supported && can.smooth && can.powerEfficient;
   } catch { return false; }
 }
-const once = (el, type) => new Promise((done) => el.addEventListener(type, done, { once: true }));
-/** The light film starts at once. The 4K one loads out of sight and takes over at the same moment of the story, so a slow line never freezes the page. */
+const PATIENCE = 12_000; // how long the 4K film may take before it can play without a stop
+/** One film for each visitor: the still picture stays until it can play without a stop. If the line is too slow for 4K, the light one comes instead. */
 async function show() {
-  const now = $('film');
-  now.src = light;
-  await now.play();
-  if (!await canSharp()) return;
-  const next = now.cloneNode();
-  next.removeAttribute('poster');
-  next.preload = 'auto';
-  next.style.opacity = 0;
-  next.src = sharp;
-  now.after(next);
-  await once(next, 'canplaythrough');
-  next.currentTime = (now.currentTime + 0.15) % next.duration;
-  await once(next, 'seeked');
-  await next.play();
-  next.style.opacity = '';
-  setTimeout(() => { now.remove(); now.removeAttribute('src'); now.load(); }, 700);
+  const film = $('film'), ready = (src) => new Promise((done) => { film.preload = 'auto'; film.src = src; film.addEventListener('canplaythrough', () => done(true), { once: true }); if (src === sharp) setTimeout(done, PATIENCE, false); });
+  if (!await canSharp() || !await ready(sharp)) await ready(light);
+  await film.play();
 }
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData) show().catch(() => { /* what is on screen stays */ });

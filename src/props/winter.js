@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { paint, mesh, box, cyl, lathe, wire, slab, taper } from '../shapes.js';
+import { paint, mesh, box, cyl, lathe, wire, slab, taper, roundedRectOutline, starOutline } from '../shapes.js';
 
 const PALETTE = {
   gingerbread: '#B5713C',
@@ -16,38 +16,6 @@ const PALETTE = {
 };
 
 const GOLD_OPTS = { metal: 0.8, rough: 0.3 };
-
-/** Closed rounded-corner rectangle outline centred at (0, 0). */
-function roundedRectOutline(w, h, r, segs = 2) {
-  const hw = w / 2;
-  const hh = h / 2;
-  const cr = Math.min(r, hw * 0.45, hh * 0.45);
-  const pts = [];
-  const corners = [
-    [hw - cr, hh - cr, 0],
-    [-hw + cr, hh - cr, Math.PI / 2],
-    [-hw + cr, -hh + cr, Math.PI],
-    [hw - cr, -hh + cr, Math.PI * 1.5],
-  ];
-  for (const [cx, cy, start] of corners) {
-    for (let i = 0; i <= segs; i++) {
-      const a = start + (i / segs) * (Math.PI / 2);
-      pts.push([cx + Math.cos(a) * cr, cy + Math.sin(a) * cr]);
-    }
-  }
-  return pts;
-}
-
-/** 2D 5-pointed star outline centred at (0, 0). */
-function starOutline(outerR, innerR) {
-  const pts = [];
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
-    const r = i % 2 === 0 ? outerR : innerR;
-    pts.push([Math.cos(a) * r, Math.sin(a) * r]);
-  }
-  return pts;
-}
 
 /** Closed hemisphere cap oriented along `dir` at `pos`. */
 function capEnd(group, pos, dir, radius, material, sides = 20) {
@@ -1322,42 +1290,6 @@ export function pretzel() {
     s.rotation.set(0.2 * (i % 3), i * 0.7, 0.15 * ((i + 1) % 3));
     g.add(s);
   });
-
-  return g;
-}
-
-export function icicleFringe(length = 60) {
-  const g = new THREE.Group();
-  const iceMat = paint(PALETTE.ice, { rough: 0.1, coat: 0.85 });
-  const snowMat = paint(PALETTE.icing, { rough: 0.72 });
-
-  // Top snowy cornice bar running along x from y = 0 down to y = -1.2
-  const bar = mesh(slab(roundedRectOutline(length, 2.4, 0.7, 2), 1.0, 0.12), snowMat, 0, -0.12, 0);
-  bar.rotation.x = Math.PI / 2;
-  g.add(bar);
-
-  // Hanging row of icicles from y = -0.4 down to at most y = -9.0
-  const count = Math.max(4, Math.round(length / 2.65));
-  const step = (length - 2.0) / Math.max(1, count - 1);
-
-  for (let i = 0; i < count; i++) {
-    const ix = -length / 2 + 1.0 + i * step;
-    const iz = ((i % 3) - 1) * 0.35;
-    // Varied lengths between 3.6 and 8.8 (always >= -9.0)
-    const pattern = [8.7, 4.8, 7.1, 3.8, 8.9, 5.6, 6.4, 4.2];
-    const drop = pattern[i % pattern.length];
-    const r = 0.55 + (drop / 9.0) * 0.55;
-
-    const icicleProfile = [
-      [0, -drop],
-      [r * 0.25, -drop * 0.65],
-      [r * 0.58, -drop * 0.35],
-      [r * 0.88, -1.2],
-      [r, -0.4],
-      [0, -0.4],
-    ];
-    g.add(mesh(lathe(icicleProfile, 20), iceMat, ix, 0, iz));
-  }
 
   return g;
 }

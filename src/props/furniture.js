@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { paint, mesh, box, cyl, lathe, wire, slab } from '../shapes.js';
+import { paint, mesh, box, cyl, lathe, wire, slab, roundedRectOutline } from '../shapes.js';
 
 const PALETTE = {
   honey: '#F6C66D',
@@ -51,27 +51,6 @@ function makeSpring(a, b, coilR, wireR, turns, material) {
   capWireEnd(group, a, dirArr, wireR * 1.1, material);
   capWireEnd(group, b, dirArr, wireR * 1.1, material);
   return group;
-}
-
-/** Closed rounded-corner rectangle outline centred at (0, 0). */
-function roundedRectOutline(w, h, r, segs = 2) {
-  const hw = w / 2;
-  const hh = h / 2;
-  const cr = Math.min(r, hw * 0.45, hh * 0.45);
-  const pts = [];
-  const corners = [
-    [hw - cr, hh - cr, 0],
-    [-hw + cr, hh - cr, Math.PI / 2],
-    [-hw + cr, -hh + cr, Math.PI],
-    [hw - cr, -hh + cr, Math.PI * 1.5],
-  ];
-  for (const [cx, cy, start] of corners) {
-    for (let i = 0; i <= segs; i++) {
-      const a = start + (i / segs) * (Math.PI / 2);
-      pts.push([cx + Math.cos(a) * cr, cy + Math.sin(a) * cr]);
-    }
-  }
-  return pts;
 }
 
 /** Faceted 8-ribbed dome/cylinder geometry by pulling alternating radial columns inward. */

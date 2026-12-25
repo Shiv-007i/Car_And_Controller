@@ -2,6 +2,7 @@
 // and passes positions along. Each laptop drives its own car, so steering never waits for the network.
 import { randomBytes, randomInt } from 'node:crypto';
 import { WebSocketServer } from 'ws';
+import { addressOf } from '../kit/hub.mjs';
 import { CAR_IDS } from '../src/cars/list.js';
 import { Bot } from '../src/driver.js';
 import { KINDS } from '../src/items/list.js';
@@ -68,7 +69,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
         return say(ws, { t: 'no', why: 'room' });
       }
       if (typeof msg.key === 'string') seat = room.seats.findIndex((s) => s && !s.bot && s.key === msg.key); // back after a lost line
-    } else if (msg.room === 'quick') room = [...rooms.values()].filter((r) => r.open && people(r).length < SEATS).sort((a, b) => (a.phase === 'lobby' ? 0 : 1) - (b.phase === 'lobby' ? 0 : 1) || people(b).length - people(a).length)[0] ?? open(true);
+    } else if (msg.room === 'quick') room = [...rooms.values()].filter((r) => r.open && (r.seats.includes(null) || (r.phase === 'lobby' && people(r).length < SEATS))).sort((a, b) => (a.phase === 'lobby' ? 0 : 1) - (b.phase === 'lobby' ? 0 : 1) || people(b).length - people(a).length)[0] ?? open(true);
     else room = open(false);
     if (!room) return say(ws, { t: 'no', why: 'busy' });
     if (seat < 0) {
@@ -251,12 +252,11 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
   const minute = setInterval(() => { for (const [a, n] of addresses) { n.wrong = 0; if (n.open <= 0) addresses.delete(a); } }, 60_000);
   for (const timer of [beat, second, pulse, minute]) timer.unref();
 
-  const addressOf = (req) => (online && req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.socket.remoteAddress;
   return {
     rooms,
     /** For a phone that only knows the room's number: the laptops in it, those without a phone first. Null when there is no such private room. */
     laptops(code, req) {
-      const r = rooms.get(code), address = addressOf(req);
+      const r = rooms.get(code), address = addressOf(req, online);
       if (r && !r.open) return here(r).filter((s) => s.code).map(({ name, car, code: phone, wheel }) => ({ name, car, phone, taken: wheel === 'phone' })).sort((a, b) => a.taken - b.taken);
       const from = addresses.get(address) ?? { open: 0, wrong: 0 };
       addresses.set(address, from);
@@ -265,7 +265,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     upgrade(req, socket, head) {
       let origin;
       try { origin = new URL(req.headers.origin).host; } catch { /* not a browser page */ }
-      const address = addressOf(req), from = addresses.get(address) ?? { open: 0, wrong: 0 };
+      const address = addressOf(req, online), from = addresses.get(address) ?? { open: 0, wrong: 0 };
       if (origin !== req.headers.host || from.open >= maxPerAddress) return socket.destroy();
       from.open++;
       addresses.set(address, from);

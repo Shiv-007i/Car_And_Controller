@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import test from 'node:test';
 import WebSocket from 'ws';
-import { createHub } from '../kit/hub.mjs';
+import { addressOf, createHub } from '../kit/hub.mjs';
 
 async function serve(options, use) {
   const hub = createHub(options), server = http.createServer();
@@ -114,3 +114,9 @@ test('one phone hands the wheel to the next: by letting go, by being sent away, 
   game.say({ t: 'free', seat: 7 }); game.say({ t: 'free', seat: '__proto__' }); game.say({ t: 'free' });
   await (await phone()).until('seat'); await game.until('join'); assert.equal(game.inbox.length, 0, JSON.stringify(game.inbox));
 }));
+test('a visitor is known by the address the hosting company gives, whatever else they claim', () => {
+  const from = (headers) => ({ headers, socket: { remoteAddress: '10.0.0.1' } });
+  assert.equal(addressOf(from({ 'cf-connecting-ip': '8.8.8.8', 'x-forwarded-for': 'made-up, 8.8.8.8' }), true), '8.8.8.8');
+  assert.equal(addressOf(from({ 'x-forwarded-for': '9.9.9.9, 10.0.0.1' }), true), '9.9.9.9'); assert.equal(addressOf(from({}), true), '10.0.0.1');
+  assert.equal(addressOf(from({ 'cf-connecting-ip': '8.8.8.8' }), false), '10.0.0.1'); // at home nobody stands in between
+});

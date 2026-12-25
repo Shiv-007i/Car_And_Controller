@@ -8,6 +8,12 @@ const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // none that look alike
 const CODE = /^[A-HJKMNP-Z2-9]{5}$/, SECRET = /^[0-9a-f]{32}$/;
 const RELAYED = new Set(['in', 'pong', 'rtc']); // all a phone may say to its game
 
+/**
+ * Who is calling. Online every visitor comes in through the hosting company, which writes their address in cf-connecting-ip (Render
+ * sits behind Cloudflare). The older x-forwarded-for may start with anything a visitor made up, so it only serves where the other is missing.
+ */
+export const addressOf = (req, online) => (online && (req.headers['cf-connecting-ip'] ?? req.headers['x-forwarded-for']?.split(',')[0])?.trim()) || req.socket.remoteAddress;
+
 /** online: strangers share this server, so a phone must always bring a code. */
 export function createHub({ online = false, maxRooms = 500, maxPerAddress = 200, maxWrongCodes = 120 } = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 8192 });
@@ -135,7 +141,7 @@ export function createHub({ online = false, maxRooms = 500, maxPerAddress = 200,
       // Only pages we served may connect, not any other website.
       let origin;
       try { origin = new URL(req.headers.origin).host; } catch { /* no origin: not a browser page */ }
-      const address = (online && req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.socket.remoteAddress;
+      const address = addressOf(req, online);
       const from = addresses.get(address) ?? { open: 0, wrong: 0 };
       if (origin !== req.headers.host || from.open >= maxPerAddress) return socket.destroy();
       from.open++;

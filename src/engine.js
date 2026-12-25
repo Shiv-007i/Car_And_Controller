@@ -12,7 +12,7 @@ import { dropWorld, loadWorld } from './world/index.js';
 const MOST_CARS = 9, SMOOTH = 10; // SMOOTH: milliseconds for a picture that we aim for, enough for 100 a second
 
 export class Engine {
-  world = null; fps = 60; #scale = 1; #most = 1; #slow = 0; #fast = 0; #frames = 0; #since = 0; #settled = 0;
+  world = null; fps = 60; #scale = 1; #most = 1; #slow = 0; #busy = 0; #fast = 0; #frames = 0; #since = 0; #settled = 0;
 
   async init(canvas) {
     restore();
@@ -104,6 +104,7 @@ export class Engine {
     this.camera.updateMatrixWorld();
     this.world.look?.(this.camera, now / 1000, cars.reduce((a, b) => (a && Math.hypot(a.x - focusX, a.z - focusZ) < Math.hypot(b.x - focusX, b.z - focusZ) ? a : b), null));
     this.lens.pipeline.render();
+    if (this.#slow && !this.#frames) { const from = performance.now(); this.#idle().then(() => { this.#busy = performance.now() - from; }); } // slow: how long does the graphics card work on a picture?
     this.#frames++;
     if (now - this.#since < 1000) return false;
     this.fps = Math.round(this.#frames * 1000 / (now - this.#since));
@@ -113,6 +114,7 @@ export class Engine {
     if (this.fps < 50) { this.#slow++; this.#fast = 0; } else { this.#slow = 0; this.#fast = this.fps >= 58 ? this.#fast + 1 : 0; }
     if (this.#slow >= 3) {
       this.#slow = 0;
+      if (this.#busy < 600 / this.fps) return false; // it mostly waits, so something else holds the pictures back, such as a browser that saves the battery
       if (this.#scale > 0.7) { this.#scale *= 0.84; this.fit(); } else if (Q.auto && Q.level > 0) { learn(Q.level - 1, Q.level - 1); return true; }
       else if (this.#scale > 0.5) { this.#scale *= 0.88; this.fit(); }
     } else if (this.#fast >= 12 && this.#scale < this.#most) { this.#fast = 0; this.#scale = Math.min(this.#most, this.#scale * 1.08); this.fit(); }

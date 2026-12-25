@@ -8,7 +8,7 @@ export const $ = (id) => document.getElementById(id);
 const all = (q) => [...document.querySelectorAll(q)];
 const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const tint = (el, car) => { el.style.setProperty('--tint', CARS[car].tint); return el; };
-const nth = (n) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;
+export const nth = (n) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;
 
 export function goTo(screen) { document.body.dataset.screen = screen; document.activeElement?.blur(); }
 export const screen = () => document.body.dataset.screen;
@@ -75,9 +75,9 @@ export function showTable(rows) {
   $('table').className = '';
   $('table').replaceChildren(...rows.map((r, i) => line(i + 1, { ...r, top: r.best === top })));
 }
-export function showLaps(times, record) {
+export function showLaps(times) {
   $('table').className = 'lapse';
-  $('table').replaceChildren(...times.map((t, i) => make('li', { className: t === Math.min(...times) ? 'me' : '' }, make('span', { textContent: `Lap ${i + 1}${t === record ? ', new record' : ''}` }), make('span', { textContent: clockText(t) }))));
+  $('table').replaceChildren(...times.map((t, i) => make('li', { className: t === Math.min(...times) ? 'me' : '' }, make('span', { textContent: `Lap ${i + 1}` }), make('span', { textContent: clockText(t) }))));
 }
 
 const cells = [...$('cells').children], lights = [...$('lights').children];

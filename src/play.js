@@ -41,15 +41,16 @@ const code = new URLSearchParams(location.search).get('room') ?? '';
 $('ask').hidden = !!code;
 
 // Two kinds of code. Five letters lead straight to one laptop. Six digits are a room full of friends: ask which laptop is yours.
-let asking = 0;
+let asking = 0, question = 0; // question: counts up, so an answer that comes too late is recognised
 async function whichLaptop(room) {
   clearTimeout(asking);
-  let res;
-  try { res = await fetch(`/api/room?code=${room}`); } catch { asking = setTimeout(() => whichLaptop(room), 2000); return; }
+  const now = ++question;
+  let res, seats;
+  try { res = await fetch(`/api/room?code=${room}`); ({ seats } = await res.json()); } catch { if (now === question) asking = setTimeout(() => whichLaptop(room), 2000); return; }
+  if (now !== question) return;
   if (!res.ok) { $('who').hidden = true; $('ask').hidden = $('start').hidden = false; $('wrong').textContent = res.status === 429 ? 'Too many wrong codes. Wait a minute.' : 'No room has that code. Look at the laptop and try again.'; return; }
-  const { seats } = await res.json();
   $('ask').hidden = $('start').hidden = true; $('who').hidden = false; $('none').hidden = seats.length > 0;
-  $('laptops').replaceChildren(...seats.map((s) => Object.assign(document.createElement('button'), { type: 'button', textContent: s.taken ? `${s.name} (has a phone)` : s.name, onclick: () => { clearTimeout(asking); take(s.phone); } })));
+  $('laptops').replaceChildren(...seats.map((s) => Object.assign(document.createElement('button'), { type: 'button', textContent: s.taken ? `${s.name} (has a phone)` : s.name, onclick: () => take(s.phone) })));
   $('laptops').childNodes.forEach((b, i) => b.style.setProperty('--tint', CARS[seats[i].car]?.tint));
   asking = setTimeout(() => whichLaptop(room), 2000); // friends keep arriving
 }
@@ -66,6 +67,7 @@ $('start').onclick = () => {
 let mine = ''; // the laptop this phone steers, or steered
 function take(room, force = false) {
   mine = room;
+  clearTimeout(asking); question++;
   $('join').hidden = $('share').hidden = true;
   $('pad').hidden = false;
   document.body.classList.add('playing');

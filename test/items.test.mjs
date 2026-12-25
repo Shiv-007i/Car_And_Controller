@@ -69,3 +69,8 @@ test('five computer drivers get round with everything on the road', () => {
   assert.ok(seen.got > 8 && seen.used > 6, JSON.stringify(seen)); assert.ok((seen.hit ?? 0) < 45, JSON.stringify(seen));
   console.log(JSON.stringify(seen), f.racers.map((r) => r.race.times.map((x) => x.toFixed(1)).join('/')).join('  '));
 });
+test('a paper plane goes for the first car that is still racing, not for one that is home', () => {
+  const f = field(MAPS.desk, desk, 3), [a, b, c] = f.racers, things = new Things(f); f.time = 1; f.order = () => [a, b, c]; f.home = [0];
+  const throwIt = (r) => { r.item = 'plane'; r.itemAt = 0; r.race.phase = 'racing'; assert.ok(things.use(r)); return [...things.thrown.values()].at(-1).to; };
+  assert.equal(throwIt(c), 1); assert.equal(throwIt(b), 2); f.home = [0, 1]; assert.equal(throwIt(c), null);
+});

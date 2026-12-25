@@ -12,8 +12,6 @@ import { along, gust, seconds } from './wind.js';
 const MIDDLE = 0.4; // the part of the leaves that the middle version has
 const REACH = [[60, 130, 230], [80, 180, 330], [110, 230, 440], [170, 330, 620]]; // where near, middle and pictures end or begin, for each graphics level
 
-export async function fetchTrees(kinds) { await Promise.all(kinds.flatMap((k) => [file(k), file(`${k}.far`)])); }
-
 /** places: [{ x, y, z, turn, size }], size in units for a metre of the model. */
 export async function createForest(name, places) {
   const [near, far] = await Promise.all([file(name), file(`${name}.far`)]), part = (n) => near.scene.getObjectByName(n), card = far.scene.getObjectByName('far');

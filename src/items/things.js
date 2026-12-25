@@ -59,7 +59,7 @@ export class Things {
     const t = this.field.time;
     if (!r.item || t < r.itemAt || r.race.phase !== 'racing' || r.body.dizzy > 0) return false;
     const kind = r.item, m = { do: 'use', id: r.id, kind, mark: this.far(r), lane: laneOf(this.track, r.race.mark, r.body), to: null };
-    if (kind === 'plane') { const order = this.field.order(this.field.home); m.to = (order[0] === r ? order[1] : order[0])?.id ?? null; }
+    if (kind === 'plane') { const { home } = this.field, order = this.field.order(home).filter((o) => !home.includes(o.id)); m.to = (order[0] === r ? order[1] : order[0])?.id ?? null; }
     if (kind === 'spring' && !r.body.hop()) return false;
     if (kind === 'fizz') { r.body.fizz(RULES.fizz); r.fizzUntil = t + RULES.fizz; }
     if (kind === 'bubble') r.bubbleUntil = t + RULES.bubble;

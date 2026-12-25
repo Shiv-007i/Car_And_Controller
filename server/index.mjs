@@ -22,7 +22,11 @@ const PAGES = { '/': '/index.html', ...Object.fromEntries(['tracks', 'multiplaye
 const vite = DEV && await (await import('vite')).createServer({ root: ROOT, appType: 'mpa', server: { middlewareMode: true, hmr: false, ws: false, allowedHosts: true, fs: { deny: ['.certs/**', '.env*', '.git/**', '.gemini-team/**'] } } });
 
 const small = new Map(); // squeezed copies of our own files, made once
-function squeeze(file, body) { if (!small.has(file)) small.set(file, gzipSync(body)); return small.get(file); }
+function squeeze(file, body) {
+  if (file.endsWith('.html')) return gzipSync(body); // keeps its name when the game is built again, and then points to other files
+  if (!small.has(file)) small.set(file, gzipSync(body));
+  return small.get(file);
+}
 
 /** Films are big, so they are never held in memory: they flow from the disk, or just the piece a browser asks for. */
 function film(req, res, file, page) {

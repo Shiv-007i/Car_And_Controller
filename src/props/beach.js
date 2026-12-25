@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { paint, mesh, cyl, lathe, wire, slab, taper } from '../shapes.js';
+import { paint, mesh, cyl, lathe, wire, slab, taper, starOutline } from '../shapes.js';
 
 const PALETTE = {
   sand: '#F2D6A2',
@@ -36,17 +36,6 @@ function roundedRectOutline(w, h, r, segs = 2) {
       const a = start + (i / segs) * (Math.PI / 2);
       pts.push([cx + Math.cos(a) * cr, cy + Math.sin(a) * cr]);
     }
-  }
-  return pts;
-}
-
-/** 2D star outline centred at (0, 0). */
-function starOutline(outerR, innerR, points = 5) {
-  const pts = [];
-  for (let i = 0; i < points * 2; i++) {
-    const a = (i / (points * 2)) * Math.PI * 2 + Math.PI / 2;
-    const r = i % 2 === 0 ? outerR : innerR;
-    pts.push([Math.cos(a) * r, Math.sin(a) * r]);
   }
   return pts;
 }
@@ -1365,89 +1354,5 @@ export function lighthouse() {
   g.add(mesh(cyl(1.3, 1.3, 1.4, 16), navyMat, 0, 125.0, 0));
   g.add(mesh(cyl(0.16, 0.45, 4.4, 10), navyMat, 0, 127.8, 0));
 
-  return g;
-}
-
-export function sunglasses() {
-  const g = new THREE.Group();
-  const frameMat = paint(PALETTE.coral, { rough: 0.2, coat: 0.8 });
-  const accentMat = paint(PALETTE.white, { rough: 0.35, coat: 0.5 });
-  const armMat = paint(PALETTE.navy, { rough: 0.25, coat: 0.7 });
-
-  // Double gate standing upright along z: 54 wide (x = -27..+27), 22 tall (y = 0..22)
-  // Each opening 21 wide x 18 tall, completely open along z!
-  const frame = new THREE.Group();
-  frame.position.set(0, 0, 2.0);
-
-  const ringLoop = (cx, mirrorSign) => {
-    // Inner opening spans [cx - 10.5, cx + 10.5] x [2.0, 20.0] with tube r = 1.0
-    const hw = 11.5;
-    const yBot = 1.0;
-    const yTop = 21.0;
-    const pts = [
-      [cx - hw + 2.4, yBot, 0],
-      [cx + hw - 2.4, yBot, 0],
-      [cx + hw, yBot + 2.4, 0],
-      [cx + hw, yTop - 2.0, 0],
-      [cx + hw - 2.0, yTop, 0],
-      [cx - hw + 2.0, yTop, 0],
-      [cx - hw, yTop - 2.0, 0],
-      [cx - hw, yBot + 2.4, 0],
-    ];
-    if (mirrorSign < 0) pts.reverse();
-    const ring = mesh(wire(pts, 1.0, 44, 12, true), frameMat);
-    ring.scale.set(1, 1, 0.75);
-    return ring;
-  };
-
-  frame.add(ringLoop(-14.5, -1));
-  frame.add(ringLoop(14.5, 1));
-
-  // Nose bridge connecting left (-4..0) and right (0..+4) frame rings above the car height
-  const bridgePts = [
-    [-3.4, 19.6, 0],
-    [-1.4, 20.4, 0.15],
-    [1.4, 20.4, 0.15],
-    [3.4, 19.6, 0],
-  ];
-  const bridge = mesh(wire(bridgePts, 1.05, 12, 10), frameMat);
-  bridge.scale.set(1, 0.85, 0.75);
-  frame.add(bridge);
-
-  // Subtle brow wings & white corner rivets on upper outer corners
-  const rivetGeo = cyl(0.45, 0.45, 0.25, 12);
-  for (const sx of [-1, 1]) {
-    const wing = mesh(slab([[-1.5, -1.0], [1.5, -1.0], [1.7, 1.0], [-1.3, 1.0]], 1.4, 0.15), frameMat, sx * 25.0, 20.8, -0.7);
-    frame.add(wing);
-    const rivet = mesh(rivetGeo, accentMat, sx * 25.3, 20.9, 0.85);
-    rivet.rotation.x = Math.PI / 2;
-    frame.add(rivet);
-  }
-
-  // Arms folded back behind the top brow (y = 19.8..21.2, z = -1..-4.2) so gates stay 100% clear
-  const leftArmPts = [
-    [-26.0, 20.8, -0.6],
-    [-25.6, 20.8, -2.5],
-    [-16.0, 20.6, -2.6],
-    [-4.0, 20.2, -2.6],
-    [6.0, 19.7, -2.6],
-  ];
-  const rightArmPts = [
-    [26.0, 20.8, -0.6],
-    [25.6, 20.8, -4.1],
-    [16.0, 20.6, -4.2],
-    [4.0, 20.2, -4.2],
-    [-6.0, 19.7, -4.2],
-  ];
-  for (const armPts of [leftArmPts, rightArmPts]) {
-    const hinge = mesh(cyl(0.65, 0.65, 1.6, 10), accentMat, armPts[0][0] * 0.98, 20.8, -0.8);
-    frame.add(hinge);
-    const temple = mesh(wire(armPts, 0.72, 20, 10), armMat);
-    temple.scale.set(1, 1.25, 0.7);
-    frame.add(temple);
-    capWireEnd(frame, armPts[armPts.length - 1], [armPts[0][0] < 0 ? 1 : -1, 0, 0], 0.72, armMat);
-  }
-
-  g.add(frame);
   return g;
 }

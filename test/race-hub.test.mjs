@@ -152,3 +152,10 @@ test('what is thrown reaches everybody once, with a number and a time', () => se
   assert.deepEqual(b.items.map((m) => [m.do, m.id, m.n]), [['use', me, 1], ['hit', bot, 1], ['box', b.state.you, 3]]);
   assert.ok(b.items[0].at > 0 && !('extra' in b.items[0])); assert.equal(a.items.length, 3);
 }));
+test('Quick race never says full: with every seat of a running race taken, the next stranger gets a new room', () => serve({}, async (player, hub) => {
+  const three = []; for (const name of ['A', 'B', 'C']) three.push(await player({ room: 'quick', name }));
+  for (const p of three) p.say({ t: 'ready', on: true });
+  await three[0].when(() => three[0].state.phase === 'loading', 'the race'); assert.equal(three[0].state.seats.length, 8);
+  const d = await player({ room: 'quick', name: 'D' }); assert.equal(d.no, null); assert.notEqual(d.state.code, three[0].state.code); assert.equal(hub.rooms.size, 2);
+  const e = await player({ room: 'quick', name: 'E' }); assert.equal(e.state.code, d.state.code); // and the one after that joins there
+}));

@@ -13,9 +13,6 @@ body:is([data-screen=race], [data-screen=wait], [data-screen=lobby])::before { o
 body[data-screen=results] #results { translate: 0 -50%; opacity: 1; visibility: visible; transition: translate .5s var(--out), opacity .3s, visibility 0s; }
 .back { background: none; box-shadow: none; color: var(--paper); padding: 4px 8px 4px 0; opacity: .85; } .back:hover { background: none; opacity: 1; }
 
-.car-pick { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; gap: 8px; margin: 8px 0 14px; }
-.car-pick b { text-align: center; font: italic 700 32px/1 var(--tape); padding: 11px 8px; border-radius: 9px; background: var(--tint, var(--blue)); color: #fff; text-shadow: 0 2px 0 #0005; transition: background .25s; }
-.car-pick button { height: 52px; padding: 0; font-size: 21px; }
 .rows { display: grid; gap: 7px; margin-top: 14px; }
 .row { display: flex; align-items: center; justify-content: space-between; font-size: 21px; text-shadow: 0 1px 8px var(--night); }
 
@@ -76,6 +73,6 @@ body:is([data-screen=race]:not(.handover), [data-screen=wait]) #phone, body:is([
 .help { left: 22px; bottom: 16px; font-size: 15px; text-shadow: 0 1px 8px var(--night); } .help kbd { margin-left: 9px; } .help kbd:first-child { margin-left: 0; } .with-phone .help kbd:not(.change), .with-phone .help span, .handover .help { display: none; } .help .change, .help .change + span { display: none; } .with-phone .help .change, .with-phone .help .change + span { display: inline; }
 #tags { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; } body:not([data-screen=race]) #tags { visibility: hidden; } #tags span { position: absolute; left: 0; top: 0; will-change: transform; background: var(--tint); color: #fff; font: 600 17px/1 var(--tape); padding: 3px 8px 4px; border-radius: 5px; text-shadow: 0 1px 0 #0006; white-space: nowrap; }
 #busy { position: fixed; z-index: 3; left: 50%; top: 18px; translate: -50% 0; background: #1f2440e6; padding: 8px 18px; border-radius: 8px; font-size: 20px; } #busy:empty { display: none; }
-@media (max-height: 760px) { h1 { font-size: 62px; } .pitch { margin: 10px 0; } .door { padding: 9px 18px 10px; } .door b { font-size: 29px; } .track span { font-size: 13.5px; min-height: 33px; } .rows { margin-top: 9px; gap: 5px; } .step button { height: 34px; } .big { font-size: 31px; padding: 6px; } .car-pick { margin: 5px 0 9px; } .car-pick b { font-size: 26px; padding: 9px; } .car-pick button { height: 44px; } }
+@media (max-height: 760px) { h1 { font-size: 62px; } .pitch { margin: 10px 0; } .door { padding: 9px 18px 10px; } .door b { font-size: 29px; } .track span { font-size: 13.5px; min-height: 33px; } .rows { margin-top: 9px; gap: 5px; } .step button { height: 34px; } .big { font-size: 31px; padding: 6px; } }
 @media (max-width: 1000px) { body:not([data-screen=lobby]) .card { display: none; } }
 @media (prefers-reduced-motion: reduce) { .panel { transition: none !important; } #toast.on { animation-timing-function: linear; } }
