@@ -202,8 +202,17 @@ def loft(stations, paint, ends=(0.35, 0.35), square=(0.55, 0.5), steps=64, aroun
     return obj(bm, paint, keep)
 
 
+def outwards(o):
+    """A closed body whose faces all look out, or cutting does the opposite of what it should."""
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if bm.calc_volume(signed=True) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    bm.to_mesh(o.data); bm.free()
+
+
 def cut(target, cutter):
     """Take one shape out of another. The cutter's paint colours the inside."""
+    outwards(target); outwards(cutter)
     for m in cutter.data.materials:
         if m.name not in target.data.materials: target.data.materials.append(m)
     mod = target.modifiers.new('cut', 'BOOLEAN')
@@ -211,6 +220,7 @@ def cut(target, cutter):
     if hasattr(mod, 'material_mode'): mod.material_mode = 'TRANSFER'
     bpy.context.view_layer.objects.active = target
     bpy.ops.object.modifier_apply(modifier=mod.name)
+    outwards(target)
     if cutter in parts: parts.remove(cutter)
     bpy.data.objects.remove(cutter)
 

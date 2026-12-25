@@ -1,10 +1,24 @@
 // Our own shader. It gives painted toys their look at a fraction of the cost of a physical one:
 // no environment maps, no per-pixel noise, and every paint shares one program.
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, diffuseColor, dot, exp2, float, max, mix, normalView, normalWorld, normalize, positionViewDirection, positionWorld, pow, reflect, smoothstep, texture, uniform, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraPosition, cubeTexture, diffuseColor, dot, exp2, float, max, mix, normalView, normalWorld, normalize, positionViewDirection, positionWorld, pow, reflect, smoothstep, texture, uniform, vec3, vec4 } from 'three/tsl';
 
 /** What shiny things see around them. Each world sets these. */
 export const ROOM = { sky: uniform(new THREE.Color('#8E86D8')), ground: uniform(new THREE.Color('#6B4032')), glow: uniform(new THREE.Color('#FFB877')), sun: uniform(new THREE.Vector3(0, 1, 0)), rim: uniform(0.16), bounce: uniform(0.3) };
+
+// A photograph of the world in all directions, taken once when it loads. Shiny things mirror it, rough things a blurred copy.
+const blank = new THREE.CubeRenderTarget(4, { type: THREE.HalfFloatType });
+const around = cubeTexture(blank.texture), seenIt = uniform(0);
+/** scene: without cars. at: where to stand. */
+export function photograph(renderer, scene, at, size = 256) {
+  forget();
+  const target = new THREE.CubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), eye = new THREE.CubeCamera(1, 1600, target);
+  eye.position.copy(at);
+  eye.update(renderer, scene);
+  around.value = target.texture; around.target = target; seenIt.value = 1;
+}
+/** Before a photograph the mirrors go blank: a picture cannot show itself. */
+export function forget() { around.target?.dispose(); around.target = null; around.value = blank.texture; seenIt.value = 0; }
 
 class ToyLight extends THREE.LightingModel {
   constructor({ rough, metal, coat }) { super(); Object.assign(this, { rough, metal, coat }); }
@@ -25,9 +39,10 @@ class ToyLight extends THREE.LightingModel {
     reflectedLight.indirectDiffuse.addAssign(mix(ROOM.ground, ROOM.sky, normalWorld.y.mul(0.5).add(0.5)).mul(ROOM.bounce).mul(diffuseColor.rgb).mul(ambientOcclusion));
     const eye = normalize(positionWorld.sub(cameraPosition)), away = reflect(eye, normalWorld);
     const graze = pow(dot(normalWorld, eye).negate().clamp(0, 1).oneMinus(), 4);
-    const seen = mix(ROOM.ground, ROOM.sky, smoothstep(-0.3, 0.4, away.y)).add(ROOM.glow.mul(pow(max(dot(away, ROOM.sun), 0), 14).mul(1.6)));
+    const guess = mix(ROOM.ground, ROOM.sky, smoothstep(-0.3, 0.4, away.y)), glow = ROOM.glow.mul(pow(max(dot(away, ROOM.sun), 0), 14).mul(1.6));
+    const seen = mix(guess, around.sample(away).level(rough.mul(5.5)).rgb.min(6).mul(1.15), seenIt).add(glow), coated = mix(guess, around.sample(away).level(0.6).rgb.min(6).mul(1.15), seenIt).add(glow);
     const base = mix(vec3(0.05), diffuseColor.rgb, metal), smooth = rough.oneMinus();
-    reflectedLight.indirectSpecular.addAssign(seen.mul(base.add(graze.mul(smooth).mul(0.55))).mul(smooth.mul(0.8).add(0.1)).add(seen.mul(coat).mul(graze.mul(0.5).add(0.05))).mul(ambientOcclusion));
+    reflectedLight.indirectSpecular.addAssign(seen.mul(base.add(graze.mul(smooth).mul(0.55))).mul(smooth.mul(0.8).add(0.1)).add(coated.mul(coat).mul(graze.mul(0.75).add(0.075))).mul(ambientOcclusion));
     reflectedLight.indirectDiffuse.addAssign(ROOM.sky.mul(graze).mul(ROOM.rim).mul(diffuseColor.rgb.add(0.15)));
   }
 }

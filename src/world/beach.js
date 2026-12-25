@@ -235,7 +235,7 @@ export function dress({ scene, map, track, night }) {
   const from = night ? [-0.08, 0.16, -0.98] : [0.42, 0.84, -0.34];
   const sun = light(scene, night
     ? { tint: '#FF7D48', power: 4.6, from, sky: '#8E63C8', ground: '#73364C', soft: 1.55, air: '#88466E', near: 380, far: 1700, mirror: { sky: '#9A6AE0', ground: '#5E2B48', glow: '#FF8A3D' } }
-    : { tint: '#FFF0D2', power: 5.8, from, sky: '#9EDBFF', ground: '#E6BC82', soft: 1.8, air: '#D4EEFA', near: 380, far: 1700, mirror: { sky: '#BAE6FF', ground: '#D4AC74', glow: '#FFF6DB' } });
+    : { tint: '#FFEAC4', power: 4.7, from, sky: '#8FD0FF', ground: '#D9A868', soft: 1.4, air: '#D4EEFA', near: 380, far: 1700, mirror: { sky: '#BAE6FF', ground: '#D4AC74', glow: '#FFF6DB' } });
 
   scene.add(floor(map.size, sand(map.size, night), 8, night ? '#584440' : '#B99262'), sea(map.size, night), sky(night), background(map.size, night));
 

@@ -4,6 +4,7 @@ import { fetchCars } from './cars/index.js';
 import { ChaseCamera } from './chase-camera.js';
 import { Blobs, Particles, Skids, buildLens } from './effects.js';
 import { Q, restore, setLevel } from './quality.js';
+import { photograph } from './shader.js';
 import { dropWorld, loadWorld } from './world/index.js';
 
 const MOST_CARS = 9;
@@ -42,6 +43,10 @@ export class Engine {
     this.chase = new ChaseCamera(this.camera, world.solids, world.screens);
     this.lens?.pipeline.dispose();
     this.lens = buildLens(this.renderer, world.scene, this.camera);
+    // Stand a little above the start line, beside the road, and look all around.
+    const p = world.track.get(6), out = world.track.half + 3;
+    world.sun.follow(p.x, p.z);
+    photograph(this.renderer, world.scene, new THREE.Vector3(p.x + p.tz * out, p.y + 5, p.z - p.tx * out), Q.level ? 256 : 96);
     if (old) dropWorld(old);
     return world;
   }

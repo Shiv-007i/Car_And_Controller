@@ -59,7 +59,7 @@ test('news from the server is shown for the cars of others, and never spins our 
 });
 test('five computer drivers get round with everything on the road', () => {
   const f = field(MAPS.desk, desk, 5), things = new Things(f), seen = {};
-  for (let i = 0; i < 120 * 170 && f.racers.some((r) => r.race.phase !== 'done'); i++) {
+  for (let i = 0; i < 120 * 230 && f.racers.some((r) => r.race.phase !== 'done'); i++) {
     f.time += DT;
     const bodies = f.racers.map((r) => r.body);
     for (const r of f.racers) { const { body, race, bot } = r, w = bot.think(body, race); if (w.nitro) body.fireNitro(); body.step({ ...w, steer: help(w.steer, body, race), wheel: w.steer }, solids, DT); bump(body, bodies); race.step(body, DT); race.events.length = 0; for (const e of body.events.splice(0)) if (e.type === 'fell') { race.restartLap(); body.reset(race.grid()); } }

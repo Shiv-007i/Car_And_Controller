@@ -1,0 +1,12 @@
+<!doctype html><title>Dev only: every car side by side, ?graphics=0..2</title><style>body{margin:0;overflow:hidden}</style><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three/webgpu'; import { buildCar } from '/src/car-model.js'; import { CARS, fetchCars } from '/src/cars/index.js'; import { restore } from '/src/quality.js'; import { light } from '/src/world/stage.js';
+restore();
+const renderer = new THREE.WebGPURenderer({ canvas: document.getElementById('c'), antialias: true }); await Promise.all([renderer.init(), fetchCars()]);
+renderer.setSize(innerWidth, innerHeight); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, innerWidth / innerHeight, 0.1, 300), sun = light(scene, { tint: '#FFE0BC', power: 4.5, from: [-0.4, 0.8, 0.6], sky: '#D9D4FF', ground: '#9A5A3A', soft: 2.2, reach: 30, behind: '#8d84a8' });
+scene.fog = null; cam.position.set(6, 9, 27); cam.lookAt(0, 0.6, 0);
+const still = { x: 0, y: 0, z: 0, heading: 0.75, pitch: 0, roll: 0, speed: 0, side: 0, steer: 0.4, slip: 0, lateral: 0, forward: 0, boost: 0, yaw: 0, grounded: true };
+Object.keys(CARS).forEach((id, i) => { const m = buildCar(id, { mine: false }); scene.add(m.root); for (let k = 0; k < 60; k++) m.update({ ...still, x: (i % 4 - 1.5) * 6.4, z: i < 4 ? -4 : 4 }, {}, 0.016); });
+sun.follow(0, 0); renderer.setAnimationLoop(() => renderer.render(scene, cam)); setTimeout(() => { window.ready = true; }, 1500);
+</script>

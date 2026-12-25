@@ -8,7 +8,7 @@ import { beams, dots, drift, floor, light, pool } from './stage.js';
 function terrazzo([hw, hd], night) {
   const p = positionWorld.xz;
   const g1 = grain(p.mul(0.06)), g2 = grain(p.mul(0.14).add(vec2(0.37, 0.71))), g3 = grain(p.mul(0.035).add(vec2(0.61, 0.19)));
-  let k = mix(color(night ? '#75809C' : '#E8DAC2'), color(night ? '#8A95B2' : '#FAF1E2'), g1.r);
+  let k = mix(color(night ? '#8B8890' : '#E8DAC2'), color(night ? '#A09CA4' : '#FAF1E2'), g1.r);
   k = mix(k, mix(color(night ? '#9D5D3A' : '#BA6A37'), color(night ? '#BD744A' : '#D9864E'), g1.r), smoothstep(0.19, 0.14, g1.b)); // copper chips
   k = mix(k, mix(color(night ? '#4E7064' : '#6A8B66'), color(night ? '#638879' : '#8BA985'), g2.r), smoothstep(0.18, 0.13, g2.b)); // sage chips
   k = mix(k, color(night ? '#222838' : '#2C323B'), smoothstep(0.16, 0.11, g3.b)); // dark chips
@@ -171,7 +171,7 @@ export function dress({ scene, map, track, solids, night }) {
   const [hw, hd] = map.size;
   const from = night ? [-0.15, 0.72, -0.68] : [0.85, 0.36, -0.38];
   const sun = light(scene, night
-    ? { tint: '#9DBBFF', power: 3.1, from, sky: '#5C74C9', ground: '#3A3250', soft: 1.45, air: '#262E58', near: 300, far: 1450, reach: 260, mirror: { sky: '#6E88E0', ground: '#342B48', glow: '#FFE5B4' } }
+    ? { tint: '#D2DCFF', power: 3.0, from, sky: '#7A84B4', ground: '#7A5038', soft: 1.35, air: '#2A2C48', near: 300, far: 1450, reach: 260, mirror: { sky: '#6E88E0', ground: '#342B48', glow: '#FFE5B4' } }
     : { tint: '#FFD699', power: 5.4, from, sky: '#C8E6FF', ground: '#C48E5E', soft: 1.65, air: '#F2DBC4', near: 360, far: 1650, reach: 280, mirror: { sky: '#D6ECFF', ground: '#B07B52', glow: '#FFF0C2' } });
 
   // Solid back counter ledge and wall at z = -hd - 12 so cars only fall off the front and ends.
@@ -191,7 +191,7 @@ export function dress({ scene, map, track, solids, night }) {
     for (const lx of [-345, -230, 230, 345]) {
       const strip = { x: lx, y: 148, z: -hd + 2, color: '#FFB966', power: 2.2, reach: 210 };
       lamps.push(strip); roomLamps.push(strip);
-      scene.add(pool(lx, -hd + 34, 74, '#FFB966', 0.24));
+      scene.add(pool(lx, -hd + 34, 96, '#FFA94E', 0.62));
     }
   }
 
@@ -216,7 +216,7 @@ export function dress({ scene, map, track, solids, night }) {
   return {
     sun, lamps,
     road: night
-      ? { base: '#716A8A', shoulder: '#938BAE', line: '#FFE08A', curbs: ['#FFEBD0', '#FF6B42'], side: '#8F5A36', post: '#333C52', rails: ['#FFB347', '#FFEBD0'], ink: '#121622', glow: 0.45, railGlow: 0.35, rough: 0.68 }
+      ? { base: '#6B6670', shoulder: '#8E8894', line: '#FFE08A', curbs: ['#FFEBD0', '#FF6B42'], side: '#8F5A36', post: '#333C52', rails: ['#FFB347', '#FFEBD0'], ink: '#121622', glow: 0.45, railGlow: 0.35, rough: 0.68 }
       : { base: '#747A8E', shoulder: '#9AA0B2', line: '#FFF4DC', curbs: ['#FFF4DC', '#D9472F'], side: '#B97B45', post: '#4C5562', rails: ['#D9472F', '#FFF4DC'], ink: '#1B2028', glow: 0, railGlow: 0, rough: 0.72 },
   };
 }

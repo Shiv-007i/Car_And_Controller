@@ -248,8 +248,9 @@ def comet():
     for ax in ('x', '-x'):
         wing = smooth_path([(-2.0, 0.98), (-1.0, 0.94), (0.1, 0.84), (1.8, 0.86)], 6); under = smooth_path([(1.8, 0.8), (0.1, 0.76), (-1.0, 0.72), (-2.0, 0.7)], 6)
         k.patch([tuple(p) for p in wing + under], ax, W, 0.008, 0.08); k.line([tuple(p) for p in wing], ax, CHROME, 0.018); k.line([tuple(p) for p in under], ax, CHROME, 0.018); k.line([(-0.62, 0.42), (0.62, 0.42)], ax, CHROME, 0.045)
-    k.line([(0, 0.9), (0, 2.0)], 'y', CHROME, 0.018); roundel(k, 6, 0.1, 0.62 + 0.18, 0.25); arches(body, k, CHROME, thick=0.028)
+    k.line([(0, 0.9), (0, 2.0)], 'y', CHROME, 0.018); roundel(k, 6, 0.1, 0.62 + 0.18, 0.25)
     cut(body, box(1.3, 0.7, 1.4, SEAT, (0, 1.16, -0.2), r=0.16, seg=4))
+    arches(body, k, CHROME, thick=0.028)
     for z in (-0.62,): box(1.2, 0.42, 0.24, SEAT, (0, 1.12, z - 0.12), (-10, 0, 0), 0.1, 4); [box(0.02, 0.36, 0.03, W, (x, 1.14, z + 0.01), (-10, 0, 0), 0.008) for x in (-0.4, -0.2, 0, 0.2, 0.4)]
     tube([(-0.68, 1.12, 0.52), (0, 1.13, 0.56), (0.68, 1.12, 0.52)], 0.05, P, sides=10); ring(0.17, 0.018, W, (0.3, 1.18, 0.2), (62, 0, 0), 24)
     driver(0.3, 0.86, -0.4, '#fff1d6 .2 0 1 0', '#7a3ff2 .7 0 0 0', 1.12)

@@ -1,6 +1,6 @@
 // Dust, sparks, skid marks and the camera's glass: glow, contact shadows, soft focus, speed blur.
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, builtinAOContext, color, convertToTexture, instancedDynamicBufferAttribute, length, mrt, normalView, packNormalToRGB, pass, renderOutput, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, builtinAOContext, color, convertToTexture, dot, instancedDynamicBufferAttribute, length, mix, mrt, normalView, packNormalToRGB, pass, pow, renderOutput, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { Q } from './quality.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -130,7 +130,10 @@ export function buildLens(renderer, scene, camera) {
   let lit = picture.rgb;
   let glow = null;
   if (Q.bloom) { glow = bloom(sharp, 0.32, 0.55, 1.15); if (!Q.dof) glow.setResolutionScale(0.25); lit = lit.add(glow.rgb); }
-  const pipeline = new THREE.RenderPipeline(renderer, vec4(lit.mul(vignette), 1));
-  if (!Q.samples) { pipeline.outputColorTransform = false; pipeline.outputNode = fxaa(renderOutput(vec4(lit.mul(vignette), 1))); }
+  // Grading, like film: a little more contrast and colour, cool shadows against warm light.
+  const bright = dot(lit, vec3(0.2126, 0.7152, 0.0722)), rich = mix(vec3(bright), lit, 1.1).max(0), graded = pow(rich.div(0.2), vec3(1.1)).mul(0.2);
+  const toned = graded.mul(mix(vec3(0.95, 0.98, 1.08), vec3(1.04, 1.0, 0.95), smoothstep(0.02, 0.7, bright)));
+  const pipeline = new THREE.RenderPipeline(renderer, vec4(toned.mul(vignette), 1));
+  if (!Q.samples) { pipeline.outputColorTransform = false; pipeline.outputNode = fxaa(renderOutput(vec4(toned.mul(vignette), 1))); }
   return { pipeline, focus, rush, depth, glow };
 }

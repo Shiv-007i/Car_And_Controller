@@ -14,14 +14,17 @@ function roadPaint(track, look) {
   const pulp = grain(positionWorld.xz.mul(0.011)).r.sub(0.5).mul(0.3).add(grain(positionWorld.xz.mul(0.13)).a.sub(0.5).mul(0.09));
   const stripe = (at, w) => smoothstep(w + 0.05, w, abs(a.sub(at)));
   const lines = stripe(half.sub(0.75), 0.22).mul(0.9).max(step(a, float(0.2)).mul(step(fract(s.div(9)), float(0.5))).mul(0.8));
-  let c = mix(color(look.base).mul(pulp.add(1)), line, lines);
+  // Tyres polish two tracks into the road, dirt gathers at its edges, and a fine speckle catches the eye up close.
+  const patchy = grain(positionWorld.xz.mul(0.031)).r, worn = smoothstep(half.mul(0.3), 0, abs(a.sub(half.mul(0.42)))).mul(patchy.mul(0.9).add(0.25)), dirt = smoothstep(half.mul(0.72), half, a).mul(grain(positionWorld.xz.mul(0.05)).g);
+  const speck = smoothstep(0.86, 0.96, grain(positionWorld.xz.mul(0.37)).a).mul(0.22), scuffed = smoothstep(0.35, 0.62, grain(positionWorld.xz.mul(0.09)).g.add(patchy.mul(0.25)));
+  let c = mix(color(look.base).mul(pulp.add(1.02).sub(worn.mul(0.2)).sub(dirt.mul(0.26)).add(speck)), line, lines.mul(scuffed.mul(0.45).add(0.55)));
   // Corners get striped curbs, straights get plain edges.
   const curved = step(float(0.014), attribute('bend', 'float'));
   const curb = mix(color(look.curbs[0]), color(look.curbs[1]), step(0.5, fract(s.div(5))));
   c = mix(c, mix(color(look.shoulder), curb, curved), step(half, a));
   const q = floor(vec2(attribute('across', 'float').div(1.25), s.div(1.25)));
   const check = fract(q.x.add(q.y).mul(0.5)).mul(2);
-  return new ToyMaterial({ color: mix(c, mix(line, color(look.ink), check), step(s, float(3.75)).mul(step(a, half))), rough: look.rough, glow: look.glow ? line.mul(lines).mul(look.glow) : null, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  return new ToyMaterial({ color: mix(c, mix(line, color(look.ink), check), step(s, float(3.75)).mul(step(a, half))), rough: float(look.rough).sub(worn.mul(0.3)), glow: look.glow ? line.mul(lines).mul(look.glow) : null, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 }
 
 const strip = (attributes, index) => {

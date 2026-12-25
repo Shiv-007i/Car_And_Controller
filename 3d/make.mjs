@@ -22,8 +22,8 @@ async function make(name) {
   const bad = log.match(/Traceback[\s\S]{0,1200}/);
   if (bad) return `${name} FAILED\n${bad[0]}`;
   const doc = await io.read(path.join(work, `${name}.glb`)), facts = JSON.parse(fs.readFileSync(path.join(work, `${name}.facts.json`)));
-  doc.getRoot().getAsset().extras = facts;
   const pack = async (doc, file, ratio, error) => {
+    doc.getRoot().getAsset().extras = facts;
     await doc.transform(dedup(), prune(), weld(), simplify({ simplifier: MeshoptSimplifier, ratio, error }), reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeColor: 8 }));
     doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
     await io.write(path.join(out, file), doc);

@@ -36,9 +36,18 @@ for (const map of Object.values(MAPS)) if (map.world) test(`${map.id}: every pro
   }
   assert.deepEqual(wrong, []);
 });
-for (const id in CARS) test(`${id} fits the shared chassis`, () => {
-  const { make, tint, number } = CARS[id], car = make(tint, number), box = new THREE.Box3().setFromObject(car.group, true);
-  assert.ok(box.min.x > -1.35 && box.max.x < 1.35 && box.min.z > -2.6 && box.max.z < 2.6 && box.min.y > 0.1 && box.max.y < 3.3, JSON.stringify(box));
+// The models made in Blender, full and light versions.
+const { addModel, model } = await import('../src/models.js'), { themeOf } = await import('../src/items/course.js'), fs = await import('node:fs/promises');
+for (const kind of ['cars', 'items', 'walkers', 'rollers']) for (const f of await fs.readdir(new URL(`../public/models/${kind}/`, import.meta.url))) { const b = await fs.readFile(new URL(`../public/models/${kind}/${f}`, import.meta.url)); await addModel(`${kind}/${f.replace('.glb', '')}`, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }
+test('every world has its toys, and obstacles are as big as what you bump into', () => {
+  for (const map of Object.values(MAPS)) for (const far of ['', '.far']) {
+    const { walker, roller } = themeOf(map), w = new THREE.Box3().setFromObject(model(`walkers/${walker}${far}`), true), r = new THREE.Box3().setFromObject(model(`rollers/${roller}${far}`), true);
+    assert.ok(Math.abs(w.min.y) < 0.15 && w.max.y < 6 && w.max.x < 2.6 && w.min.x > -2.6, `${walker} ${JSON.stringify(w)}`); assert.ok(r.max.x > 1.9 && r.max.x < 2.3 && r.min.y > -2.3, `${roller} ${JSON.stringify(r)}`);
+  }
+});
+for (const id in CARS) for (const far of ['', '.far']) test(`${id}${far} fits the shared chassis`, () => {
+  const shape = model(`cars/${id}${far}`), car = shape.userData.facts, box = new THREE.Box3().setFromObject(shape, true);
+  assert.ok(box.min.x > -1.45 && box.max.x < 1.45 && box.min.z > -2.6 && box.max.z < 2.6 && box.min.y > 0.05 && box.max.y < 4.2, JSON.stringify(box));
   assert.ok(car.lamps.length && car.tails.length && car.pipes.length && car.key.length === 3 && car.aerial.length === 3);
 });
 

@@ -5,7 +5,7 @@ const CYCLE = ['box', 'roller', 'pins', 'box', 'walker', 'puddle', 'box', 'malle
 export const HANG = 11, ARM = 9.4, SWING = 0.95; // the hammer: height it hangs at, length of the arm, widest angle
 
 const WORLDS = { // what crosses the road in each world. puddle: colour, and how shiny
-  desk: { walker: 'robot', roller: 'marbleball', puddle: '#1c2f8f' },
+  desk: { walker: 'robot', roller: 'marbleball', puddle: '#0a0c24' },
   playroom: { walker: 'duck', roller: 'toyball', puddle: '#e8462f' },
   beach: { walker: 'crab', roller: 'beachball', puddle: '#58c7d8' },
   garden: { walker: 'ladybird', roller: 'orange', puddle: '#6aa9d8' },
