@@ -51,7 +51,7 @@ export class Race {
     const { track } = this, edge = track.half + WIDE;
     const level = car.grounded ? car.y : undefined;
     let { i, off } = track.near(car.x, car.z, this.mark, 12, 26, level);
-    if (off > edge) { // not near where it was: has it come back to the road somewhere else?
+    if (off > edge && car.grounded !== false) { // not near where it was: has it come back to the road somewhere else?
       const half = Math.floor(track.count / 2), any = track.near(car.x, car.z, this.mark, half, half, level);
       if (any.off <= track.half) ({ i, off } = any);
     }
@@ -62,7 +62,8 @@ export class Race {
       if (off > track.half + FAR || this.lost > LOST || this.still > STUCK) this.events.push({ type: 'lost' });
       return;
     }
-    if (i - this.mark > SKIP) { this.events.push({ type: 'lost', cut: true }); return; }
+    if (Math.abs(i - this.mark) > SKIP) { // further on or further back, such as down from a bridge onto another part of the road
+      this.events.push({ type: 'lost', cut: true }); return; }
     this.mark = i;
     this.lost = Math.max(0, this.lost - dt * 0.5); // forgotten slowly, or touching the road now and then would be a way to drive beside it
     this.still = 0;

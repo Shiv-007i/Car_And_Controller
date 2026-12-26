@@ -139,3 +139,7 @@ test('a guardrail lets a car outside come back to the road, and keeps one on the
   assert.ok(run(-8) > 5, `from outside: ${run(-8)}`);
   assert.ok(run(8) > 1, `from the road: ${run(8)}`);
 });
+test('a car that slid to a halt can back away', () => {
+  const car = new Car({ x: 0, z: 0, heading: 1.2 }), flat = { height: () => 0, *walls() {} }; Object.assign(car, { y: 0, grounded: true, sliding: true, slip: 0.4, vx: 0, vz: 0 });
+  for (let i = 0; i < 120; i++) car.step({ steer: 0.6, brake: true }, flat, 1 / 120); assert.ok(car.speed < -5, String(car.speed)); assert.ok(Math.abs(car.heading - 1.2) < 1.6);
+});

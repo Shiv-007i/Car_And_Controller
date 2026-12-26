@@ -78,3 +78,8 @@ test('a bumper throws the car back the way it came, without spinning it', () => 
   const f = field(MAPS.desk, desk, 1), [a] = f.racers, things = new Things(f), h = things.hazards.find((x) => x.kind === 'bumper'); f.time = 5; at(f, a, h.i, h.lane); const p = desk.get(h.i); a.body.x -= p.tx * 2; a.body.z -= p.tz * 2; a.body.vx = p.tx * 40; a.body.vz = p.tz * 40;
   things.step(DT); assert.ok(a.body.vx * p.tx + a.body.vz * p.tz < -5); assert.ok(!(a.body.dizzy > 0)); assert.equal(things.events.at(-1).type, 'boing');
 });
+test('a plane thrown by the leader flies back and gives a warning, and one jam catches one car', () => {
+  const f = field(MAPS.desk, desk, 3), [a, b, c] = f.racers, things = new Things(f); things.hazards = []; things.boxes = []; f.time = 1; at(f, a, 400); at(f, b, 200); at(f, c, 100);
+  a.item = 'plane'; a.itemAt = 0; assert.ok(things.use(a)); things.step(DT); assert.ok(!(b.body.dizzy > 0)); assert.ok(things.danger(b) > 100); for (let i = 0; i < 400 && !(b.body.dizzy > 0); i++) { f.time += DT; things.step(DT); } assert.ok(b.body.dizzy > 0);
+  const net = new Things(f, () => {}); net.hazards = []; net.boxes = []; f.time = 50; for (const r of [b, c]) { r.safeUntil = 0; r.body.dizzy = r.body.sticky = 0; at(f, r, 97); } at(f, a, 700); net.hear({ do: 'use', id: 0, kind: 'jam', n: 1, mark: 100, lane: 0 }, 40); net.step(DT); assert.equal([b, c].filter((r) => r.body.sticky > 0).length, 1);
+});

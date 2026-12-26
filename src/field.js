@@ -38,10 +38,10 @@ export class Field {
     const s = r.rival?.shown;
     r.kind = 'bot';
     this.#drive(r, r.place, false);
-    r.race.start(); r.race.phase = 'racing';
+    if (this.time < 0) { r.race.start(); r.race.clock = this.time + 2.89; } else r.race.resume(this.time, Math.min(laps, Math.max(1, s?.lap ?? 1)), s?.mark ?? r.race.behind);
     if (!s) return;
     Object.assign(r.body, { x: s.x, y: s.y, z: s.z, heading: s.heading, vx: s.vx, vz: s.vz, grounded: true });
-    Object.assign(r.race, { lap: Math.min(laps, Math.max(1, s.lap)), mark: s.mark });
+    r.was = pose(r.body);
   }
   /** The other way round: this car is driven by another laptop from now on. rival: where news of it arrives. */
   release(r, rival) { Object.assign(r, { kind: 'far', rival, race: null, body: null, bot: null }); }

@@ -110,6 +110,7 @@ export class Car {
   #slide(input, pulled, wheel, dt) {
     const T = TUNE;
     let course = Math.atan2(this.vx, this.vz), v = Math.hypot(this.vx, this.vz);
+    if (v < 0.5) { this.#endDrift(true); this.sliding = false; this.slip = this.slipRate = 0; return this.#grip(input, dt); } // a car that stands has no course to slide along, and must be able to back out
     this.slip = this.#slipNow(); // walls may have changed it
     const into = this.steer * this.drift; // + = steering into the drift, - = countersteering
     let want = 0, curve;

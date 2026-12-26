@@ -30,8 +30,9 @@ export class Things {
     if (m.do === 'box') { const b = this.boxes[m.n]; if (b) b.goneAt = t; return; }
     if (!r) return;
     if (m.do === 'use') {
-      if (m.kind === 'bubble') r.bubbleUntil = t + RULES.bubble;
-      if (m.kind === 'fizz') r.fizzUntil = t + RULES.fizz;
+      // Our own cars know already, and may have lost the bubble since.
+      if (m.kind === 'bubble' && !r.body) r.bubbleUntil = t + RULES.bubble;
+      if (m.kind === 'fizz' && !r.body) r.fizzUntil = t + RULES.fizz;
       if (['jam', 'marble', 'plane'].includes(m.kind)) this.thrown.set(m.n, { n: m.n, kind: m.kind, by: m.id, t, mark: m.mark, lane: m.lane, to: m.to });
       this.emit('used', r, { kind: m.kind });
     } else {
@@ -48,8 +49,9 @@ export class Things {
     const age = Math.max(0, t - o.t), { gap, half } = this.track, lane = Math.max(1.4 - half, Math.min(half - 1.4, o.lane));
     if (o.kind === 'jam') return age > RULES.jamLife ? null : { ...spot(this.track, o.mark - 3, lane), mark: o.mark - 3 };
     if (o.kind === 'marble') { const mark = o.mark + 4 + age * RULES.marble / gap; return age > RULES.marbleLife ? null : { ...spot(this.track, mark, lane, 1.3), mark, roll: age * RULES.marble / 1.3 }; }
-    const to = this.#racer(o.to), goal = to ? this.far(to) : Infinity, mark = Math.min(o.mark + 3 + age * RULES.plane / gap, goal), left = goal - mark;
+    const to = this.#racer(o.to), goal = to ? this.far(to) : Infinity;
     if (age > RULES.planeLife || !to) return null;
+    const way = o.way ??= goal >= o.mark ? 1 : -1, fly = o.mark + way * (3 + age * RULES.plane / gap), mark = way > 0 ? Math.min(fly, goal) : Math.max(fly, goal), left = Math.abs(goal - mark); // from the front it flies back to whoever comes second
     const near = 1 - Math.min(1, left / 45), seen = to.body ?? to.seen, at = spot(this.track, mark, lane * (1 - near), 7);
     return { ...at, x: at.x + ((seen.x ?? at.x) - at.x) * near ** 2, z: at.z + ((seen.z ?? at.z) - at.z) * near ** 2, y: at.y + ((seen.y ?? 0) + 1 - at.y) * near ** 2, mark, left, near };
   }
@@ -96,8 +98,10 @@ export class Things {
         const [x, z] = hit.push, into = Math.min(0, body.vx * x + body.vz * z);
         body.vx += x * (13 - 1.7 * into); body.vz += z * (13 - 1.7 * into); hit.bumper.hitAt = t; r.safeUntil = t + 0.25; this.emit('boing', r); continue;
       }
+      const spent = this.thrown.get(hit.n); // used up here and now, not when the server says so
+      if (spent && hit.soft !== 'slick') spent.used = true;
       if (hit.soft) { body[hit.soft] = hit.soft === 'sticky' ? RULES.sticky : 0.7; if (hit.soft === 'sticky') { r.safeUntil = t + 1; this.#tell({ do: 'splash', id: r.id, n: hit.n }); } else if (!(r.wetAt > t - 1)) { r.wetAt = t; this.emit('wet', r); } continue; }
-      if (hit.dodged) { this.thrown.delete(hit.n); this.#tell({ do: 'dodge', id: r.id, n: hit.n }); r.safeUntil = t + 0.5; continue; }
+      if (hit.dodged) { this.#tell({ do: 'dodge', id: r.id, n: hit.n }); r.safeUntil = t + 0.5; continue; }
       if (t < (r.bubbleUntil ?? 0)) { r.bubbleUntil = 0; r.safeUntil = t + 0.8; this.#tell({ do: 'pop', id: r.id, n: hit.n }); continue; }
       r.spunAt = t; r.safeUntil = t + RULES.spin + RULES.safe;
       body.spinOut(RULES.spin, hit.push);
@@ -110,7 +114,7 @@ export class Things {
     const { body, race } = r, { track } = this, i = race.mark;
     for (const o of this.thrown.values()) {
       const p = o.now;
-      if (!p) continue;
+      if (!p || o.used) continue;
       if (o.kind === 'plane') {
         if (o.to !== r.id || p.left > 1.5) continue;
         return body.boost > 0 ? { n: o.n, dodged: true } : { n: o.n };
@@ -140,7 +144,7 @@ export class Things {
   }
 
   /** A plane on its way to this racer: how far off it still is, in samples, or null. */
-  danger(r) { let near = null; for (const o of this.thrown.values()) if (o.to === r.id && o.now?.left < RULES.warn) near = Math.min(near ?? Infinity, o.now.left); return near; }
+  danger(r) { let near = null; for (const o of this.thrown.values()) if (o.to === r.id && !o.used && o.now?.left < RULES.warn) near = Math.min(near ?? Infinity, o.now.left); return near; }
 
   /** For drawing. How far a car has turned in its spin, in radians. */
   twirl(r) { const k = (this.field.time - (r.spunAt ?? -99)) / RULES.spin; return k >= 0 && k < 1 ? Math.PI * 4 * (1 - (1 - k) ** 2) : 0; }

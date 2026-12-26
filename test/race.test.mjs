@@ -146,3 +146,6 @@ test('a race can be joined again where it was left', () => {
   const race = new Race(track, 3); race.start(); race.resume(70, 2, 400); assert.deepEqual([race.phase, race.lap, race.mark, race.clock, race.lapStart], ['racing', 2, 400, 70, 70]);
   const late = new Race(track, 3); late.start(); late.resume(4); assert.deepEqual([late.lap, late.mark, late.lapStart], [1, late.behind, 0]);
 });
+test('down from a bridge onto another part of the road, further back or further on: put back on the bridge', () => {
+  for (const [from, to] of [[900, 300], [300, 900]]) { const race = begin(); race.mark = from; race.step(away, 0.02); names(race); const p = track.get(to); race.step({ x: p.x, z: p.z, y: 0, grounded: true, vx: 1, vz: 1 }, 0.02); assert.equal(names(race).at(-1), 'lost'); race.rescue(solids); assert.equal(race.mark, from - 10); }
+});
