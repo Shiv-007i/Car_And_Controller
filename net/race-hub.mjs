@@ -13,12 +13,16 @@ const SEATS = 8, MAP_IDS = Object.keys(MAPS), POINTS = [10, 8, 6, 5, 4, 3, 2, 1]
 const PHONE = /^[A-HJKMNP-Z2-9]{5}$/; // a laptop's code in the phone hub
 const clean = (name) => (typeof name === 'string' ? name.normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14).trim() : '') || 'Racer';
 
-export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPerAddress = 60, maxWrong = 60, loadMs = 25_000, leadMs = 4500, lateMs = 45_000, keepMs = 180_000, autoMs = 25_000 } = {}) {
+export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPerAddress = 60, maxWrong = 60, loadMs = 25_000, leadMs = 4500, lateMs = 45_000, keepMs = 180_000, graceMs = 30_000, lapMs = 180_000, autoMs = 25_000 } = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
   const rooms = new Map(), addresses = new Map(), now = () => Math.round(performance.now());
   const say = (ws, msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); };
   const people = (r) => r.seats.filter((s) => s && !s.bot), here = (r) => people(r).filter((s) => s.ws);
 
+  /** How long a lost player's seat waits. Among strangers not long. */
+  const keep = (r) => (r.open ? Math.min(20_000, keepMs) : keepMs);
+  /** Is somebody in this race, or gone for so short a time that they may be back in a moment? */
+  const underway = (r) => people(r).some((s) => s.racing && (s.ws || now() - s.goneAt < graceMs));
   function open(isPublic) {
     if (rooms.size >= maxRooms) return null;
     let code;
@@ -44,9 +48,10 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     for (let i = 0; i < SEATS && have < want; i++) if (!r.seats[i]) { r.seats[i] = { bot: true, name: Bot.name(Number(r.code) + i), car: freeCar(r), ready: true, loaded: true, racing: false }; have++; }
   }
   function lead(r) {
-    if (r.seats[r.leader]?.ws) return;
     // During a race the leader's laptop also drives the computers, so it has to be someone in that race.
-    const racing = r.phase === 'lobby' ? -1 : r.seats.findIndex((s) => s?.ws && s.racing), next = racing < 0 ? r.seats.findIndex((s) => s?.ws) : racing;
+    const racing = r.phase === 'lobby' ? -1 : r.seats.findIndex((s) => s?.ws && s.racing);
+    if (r.seats[r.leader]?.ws && (racing < 0 || r.seats[r.leader].racing)) return;
+    const next = racing < 0 ? r.seats.findIndex((s) => s?.ws) : racing;
     r.leader = next < 0 ? null : next;
   }
   /** Friends race when everyone has a wheel and is ready. The leader is ready by pressing Start. */
@@ -85,7 +90,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     // Back in a race that is on: how far everybody had come, so they carry on from there.
     const far = room.phase === 'racing' ? Object.fromEntries(room.seats.flatMap((p, id) => (p?.racing && p.last ? [[id, [p.last.data[21], p.last.data.readInt16BE(22)]]] : []))) : undefined;
     say(ws, { t: 'in', key: s.key, now: now(), far });
-    if (room.phase !== 'lobby' && !here(room).some((p) => p.racing)) { room.phase = 'results'; return lobby(room); } // everyone left that race: start afresh
+    if (room.phase !== 'lobby' && !underway(room)) { room.phase = 'results'; return lobby(room); } // everyone left that race: start afresh
     lead(room);
     fill(room);
     clockwork(room);
@@ -105,6 +110,8 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     if (r.phase !== 'loading') return;
     clearTimeout(r.timer);
     Object.assign(r, { phase: 'racing', startAt: now() + leadMs });
+    r.timer = setTimeout(() => finish(r), leadMs + r.laps * lapMs); // even if nobody ever gets home
+    r.timer.unref();
     tell(r);
   }
   function finish(r) {
@@ -124,7 +131,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     clearTimeout(r.timer);
     r.phase = 'lobby';
     if (r.open) r.map = MAP_IDS[(MAP_IDS.indexOf(r.map) + 1 + randomInt(MAP_IDS.length - 1)) % MAP_IDS.length];
-    r.seats.forEach((s, i) => { if (!s) return; if (!s.bot && !s.ws) r.seats[i] = null; else Object.assign(s, { racing: false, loaded: !!s.bot, ready: !!s.bot, done: false }); });
+    r.seats.forEach((s, i) => { if (!s) return; if (!s.bot && !s.ws && now() - s.goneAt > keep(r)) r.seats[i] = null; else Object.assign(s, { racing: false, loaded: !!s.bot, ready: !!s.bot, done: false }); });
     lead(r); fill(r); clockwork(r); tell(r);
   }
   const waiting = (r) => r.seats.some((s) => s?.racing && s.ws && !s.loaded);
@@ -190,10 +197,10 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
   function gone(r, id, forGood) {
     const s = r.seats[id];
     Object.assign(s, { ws: null, goneAt: now(), ready: false });
-    if (forGood && r.phase !== 'racing') r.seats[id] = null; else if (forGood) s.goneAt = -1e9;
+    if (forGood && r.phase !== 'racing') r.seats[id] = null; else if (forGood) Object.assign(s, { key: null, racing: false, goneAt: -1e9 });
     lead(r);
     if (r.phase === 'loading' && !waiting(r)) grid(r);
-    if (r.phase === 'racing' && here(r).length && !driving(r)) finish(r);
+    if (r.phase === 'racing' && here(r).length && !driving(r) && (here(r).some((s) => s.racing) || !underway(r))) finish(r);
     fill(r); clockwork(r); tell(r);
   }
 
@@ -246,7 +253,8 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     for (const ws of wss.clients) ws.said = 0;
     for (const r of rooms.values()) {
       if (r.autoAt && t >= r.autoAt) begin(r);
-      r.seats.forEach((s, id) => { if (s && !s.bot && !s.ws && t - s.goneAt > keepMs && r.phase !== 'racing') { r.seats[id] = null; fill(r); tell(r); } });
+      r.seats.forEach((s, id) => { if (s && !s.bot && !s.ws && t - s.goneAt > keep(r) && r.phase !== 'racing') { r.seats[id] = null; fill(r); tell(r); } });
+      if (r.phase === 'racing' && here(r).length && !underway(r)) finish(r);
       if (!here(r).length) { r.emptyAt ||= t; if (t - r.emptyAt > keepMs) { clearTimeout(r.timer); rooms.delete(r.code); } } else r.emptyAt = 0;
     }
   }, 1000);

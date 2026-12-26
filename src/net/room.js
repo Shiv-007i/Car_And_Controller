@@ -26,7 +26,7 @@ export class Room extends EventTarget {
     const ws = this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/race`);
     ws.binaryType = 'arraybuffer';
     this.#heard = performance.now();
-    ws.onopen = () => { this.#tries = this.#down = 0; ws.send(JSON.stringify(this.#asked)); this.#sync(); setTimeout(() => this.#sync(), 250); setTimeout(() => this.#sync(), 600); };
+    ws.onopen = () => { this.#heard = performance.now(); ws.send(JSON.stringify(this.#asked)); for (const ms of [0, 250, 600]) setTimeout(() => { if (ws === this.ws) this.#sync(); }, ms); };
     ws.onmessage = (e) => { this.#heard = performance.now(); if (ws === this.ws) (typeof e.data === 'string' ? this.#read(JSON.parse(e.data)) : this.#cars(e.data)); };
     ws.onclose = (e) => {
       if (this.#closed || ws !== this.ws) return;
@@ -47,7 +47,7 @@ export class Room extends EventTarget {
       if (this.#samples.length > 12) this.#samples.shift();
       const best = this.#samples.reduce((a, b) => (b.rtt < a.rtt ? b : a)); // the quickest answer had the least chance to be delayed
       this.offset = best.offset; this.delay = best.rtt;
-    } else if (m.t === 'in') { this.#asked.key = m.key; this.far = m.far; if (!this.#samples.length) this.offset = m.now - performance.now(); this.#emit('line', { up: true }); }
+    } else if (m.t === 'in') { this.#tries = this.#down = 0; this.#asked.key = m.key; this.far = m.far; if (!this.#samples.length) this.offset = m.now - performance.now(); this.#emit('line', { up: true }); }
     else if (m.t === 'item') this.#emit('item', m);
     else if (m.t === 'no') this.#end(m.why);
     else if (m.t === 'room') {
@@ -63,7 +63,7 @@ export class Room extends EventTarget {
   }
   #cars(data) { for (const n of unpack(data)) this.rivals.get(n.id)?.hear(n); }
   #sync() {
-    if (this.state) lastRoom.set({ room: this.#asked.room, key: this.#asked.key }); // still here
+    if (this.state && !this.#down) lastRoom.set({ room: this.#asked.room, key: this.#asked.key }); // still here
     // Without Wi-Fi a browser can take a minute to notice that the line is dead. Do not wait for it.
     if (this.ws.readyState < 2 && performance.now() - this.#heard > 7000) { const old = this.ws; this.#down ||= performance.now(); this.#emit('line', { up: false }); this.#open(); old.close(); return; }
     if (this.ws.readyState === 1) this.ws.send(JSON.stringify({ t: 'time', c: performance.now() }));

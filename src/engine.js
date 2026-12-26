@@ -60,6 +60,7 @@ export class Engine {
     await this.lens.ready();
     for (const o of hidden) o.frustumCulled = true;
     if (old) dropWorld(old);
+    this.#slow = this.#fast = this.#frames = this.#settled = this.#busy = 0; this.#since = performance.now(); // the time spent loading says nothing about speed
     return world;
   }
 

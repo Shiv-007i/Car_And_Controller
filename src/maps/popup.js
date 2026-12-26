@@ -17,7 +17,7 @@ const row = (from, to, n, out, name, kinds, shape) => Array.from({ length: n }, 
 
 export const popup = makeMap({
   id: 'popup', world: 'popup', mood: 'day', name: 'Pop-Up Land', about: 'A cartoon picture book comes to life: flat houses, smiling clouds and a cat as big as a tower.', laps: 2, exposure: 0.66,
-  size: [300, 210], walled: true, scale: SCALE, half: HALF, bank: 0.14, pads: [0.03, 0.42, 0.77],
+  size: [300, 210], walled: true, scale: SCALE, half: HALF, bank: 0.14, pads: [0.03, 0.4, 0.675],
   points,
   gates: [['toontown.arch', [], 0.012, [-1, 1].map((s) => ({ w: 8, d: 3, h: 26, dx: s * 18 }))], ['toontown.arch', [], 0.53, [-1, 1].map((s) => ({ w: 8, d: 3, h: 26, dx: s * 18 }))]],
   props: [

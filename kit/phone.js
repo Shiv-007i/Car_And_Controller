@@ -12,21 +12,21 @@ const store = { // private tabs can refuse storage; the seat then simply is not 
 export class PhonePad extends EventTarget {
   x = 0; buttons = 0; shakes = 0; seat = null; room = ''; tiltWorks = false; useTouch = false;
   useShake = true; // set to false in games where quick tilting is normal: a fast turn and a shake look alike
-  #n = 0; #center = 0; #bank = 0; #lastSend = 0; #started = false; #retries = 0; #lost = false; #direct = null; #heard = 0; // heard: the last word from the game
+  #n = 0; #center = 0; #bank = 0; #lastSend = 0; #started = false; #retries = 0; #lost = false; #direct = null; #heard = 0; #directHeard = 0; // the last word from the game, and the last on the direct line
   #filter = new OneEuro(); #shake = new ShakeDetector();
 
   /** Call from a tap: fullscreen, wake lock and vibration all need one. room: the code on the game's screen. take: also when another phone has the seat. */
   async start(room = '', take = false) {
     Object.assign(this, { room, take });
-    if (this.#started) { this.#direct?.close(); return this.#open(); } // trying another code
+    if (this.#started) { this.#goodbye(); this.seat = null; this.buttons = this.#retries = 0; this.#direct?.close(); return this.#open(); } // trying another code
     this.#started = true;
     // iPhones ask the player first, and only listen during the tap itself.
     const asked = [globalThis.DeviceOrientationEvent, this.useShake && globalThis.DeviceMotionEvent].map((e) => e && e.requestPermission?.().catch(() => {}));
     this.#open(); // before asking for fullscreen: some browsers never answer that
     setInterval(() => this.#check(), 500);
     setInterval(() => this.#send(), 16); // keeps held buttons alive even if the sensor pauses
-    try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* still playable */ }
-    try { await screen.orientation.lock('landscape'); } catch { /* the page asks them to turn it */ }
+    // Not waited for: some browsers never answer. Turning the page needs the full screen first.
+    (async () => { try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* still playable */ } try { await screen.orientation.lock('landscape'); } catch { /* the page asks them to turn it */ } })();
     this.#stayAwake();
     await Promise.all(asked);
     addEventListener('deviceorientation', (e) => this.#onTilt(e));
@@ -44,9 +44,10 @@ export class PhonePad extends EventTarget {
   /** Only for a button the player presses on purpose: the way they hold it now is straight. */
   centerHere() { this.#center = this.#bank; this.#filter.reset(); }
 
+  #goodbye() { if (this.seat === null) return; const bye = { t: 'bye' }; if (this.#direct?.open) this.#direct.send(bye); if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(bye)); }
   /** Give the seat up, for good or for the next player. */
   leave(why = 'left') {
-    if (this.seat !== null && why === 'left') { const bye = { t: 'bye' }; if (this.#direct?.open) this.#direct.send(bye); if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(bye)); }
+    if (why === 'left') this.#goodbye();
     this.seat = null; this.buttons = 0; this.#lost = true; this.#retries = 0;
     const { ws } = this, line = this.#direct;
     this.ws = this.#direct = null;
@@ -96,7 +97,7 @@ export class PhonePad extends EventTarget {
     ws.onclose = (e) => {
       if (ws !== this.ws) return;
       const replaced = e.code === 4001;
-      if (replaced) this.#direct?.close();
+      if (replaced) { this.#lost = true; this.#direct?.close(); }
       if (!this.#direct?.open) this.#gone(replaced); // on a direct line the game goes on without the server
       if (!replaced && !this.#lost) setTimeout(() => { if (ws === this.ws) this.#open(); }, 1000);
     };
@@ -107,12 +108,13 @@ export class PhonePad extends EventTarget {
   #check() {
     if (this.seat === null || document.visibilityState !== 'visible') return;
     const silent = performance.now() - this.#heard;
-    if (silent > 2500 && this.#direct?.open) this.#direct.close();
+    if (this.#direct?.open && performance.now() - this.#directHeard > 2500) this.#direct.close(); // the server's line may be fine while this one is dead
     if (silent > 5000) { this.#heard = performance.now(); this.#emit('lost', { replaced: false }); this.#open(); }
   }
 
-  #read(msg) {
+  #read(msg, direct = false) {
     this.#heard = performance.now();
+    if (direct) this.#directHeard = this.#heard;
     if (msg.t === 'ping') this.#out({ t: 'pong', id: msg.id });
     else if (msg.t === 'rtc') this.#meet(msg.d);
     else if (msg.t === 'buzz') navigator.vibrate?.(msg.p);
@@ -124,11 +126,11 @@ export class PhonePad extends EventTarget {
       this.room = msg.room;
       this.#retries = RETRIES;
       this.#emit('seat', msg);
-    } else if (msg.t === 'out') { if (this.seat !== null) this.leave(msg.why); } else if (msg.t === 'full') { this.#lost = true; this.#emit('full'); } else if (msg.t === 'noroom') {
+    } else if (msg.t === 'out') { if (this.seat !== null) this.leave(msg.why); } else if (msg.t === 'full') { this.seat = null; this.#lost = true; this.#direct?.close(); this.#emit('full'); } else if (msg.t === 'noroom') {
       // The game may only be reloading, so a phone that was playing keeps asking for a while.
       const playing = this.#direct?.open; // the server restarted and the game is not back yet: play on
       if (!playing) this.seat = null;
-      if (playing || this.#retries-- > 0) { if (!playing) this.#gone(); setTimeout(() => this.#open(), 3000); }
+      if (playing || this.#retries-- > 0) { if (!playing) this.#gone(); const { ws } = this; setTimeout(() => { if (!this.#lost && ws === this.ws) this.#open(); }, 3000); }
       else { this.#lost = true; this.#retries = 0; this.#emit('noroom'); }
     } else this.#emit(msg.t, msg);
   }
@@ -140,8 +142,8 @@ export class PhonePad extends EventTarget {
       const link = this.#direct = new Direct({
         id: d.id, offers: false,
         signal: (back) => { if (this.ws.readyState === 1) this.ws.send(JSON.stringify({ t: 'rtc', d: back })); },
-        message: (msg) => this.#read(msg),
-        change: (open) => { if (!open && link === this.#direct && this.ws.readyState !== 1) this.#gone(); },
+        message: (msg) => this.#read(msg, true),
+        change: (open) => { if (open) this.#directHeard = performance.now(); if (!open && link === this.#direct && this.ws?.readyState !== 1) this.#gone(); },
       });
     }
     if (d.id === this.#direct?.id) this.#direct.hear(d);

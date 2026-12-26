@@ -44,7 +44,7 @@ export class PhoneHost extends EventTarget {
     s.direct = new Direct({
       id, offers: true,
       signal: (d) => this.#send({ t: 'rtc', to: seat, d }),
-      message: (msg) => this.#read({ ...msg, seat }),
+      message: (msg) => { s.tries = 0; this.#read({ ...msg, seat }); }, // only a line that really carries something deserves new tries
       change: (open) => {
         s.rtts.length = 0;
         s.sent.clear();
@@ -65,9 +65,9 @@ export class PhoneHost extends EventTarget {
     else if (msg.t === 'join') {
       const known = this.seats.get(msg.seat);
       if (msg.direct && known?.direct?.open) { known.gone = false; return; } // never really left
-      known?.direct?.close();
       const s = { n: -1, x: 0, buttons: 0, shakes: null, at: -1e9, rtts: [], sent: new Map(), rate: 0, count: 0, tries: 0, gone: false, since: performance.now(), quiet: false };
       this.seats.set(msg.seat, s);
+      known?.direct?.close(); // after the new one took its place, or its end would look like a phone leaving
       this.#link(msg.seat, s);
       this.#emit('join', { seat: msg.seat, back: msg.back });
     }

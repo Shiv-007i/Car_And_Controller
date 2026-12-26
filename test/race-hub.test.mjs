@@ -112,7 +112,7 @@ test('nonsense, guessing and flooding do no harm', () => serve({ maxWrong: 3 }, 
   const f = await player(null); for (let i = 0; i < 200; i++) f.say({ t: 'time', c: 1 }); await f.when(() => f.closed, 'the flood stopped');
   assert.equal(hub.rooms.size, 1);
 }));
-test('someone arriving during a race never leads it, and never waits for a race everybody left', () => serve({}, async (player) => {
+test('someone arriving during a race never leads it, and never waits for a race everybody left', () => serve({ graceMs: 0 }, async (player) => {
   const a = await player({ room: 'new', name: 'A' }), b = await player({ room: a.state.code, name: 'B' });
   await wheel(a, b); a.say({ t: 'go' }); await b.when(() => b.state.phase === 'loading', 'loading');
   a.say({ t: 'loaded' }); b.say({ t: 'loaded' }); await b.when(() => b.state.phase === 'racing', 'racing');
@@ -121,7 +121,7 @@ test('someone arriving during a race never leads it, and never waits for a race 
   assert.equal(c.state.phase, 'racing'); assert.equal(c.state.leader, b.state.you);
   b.ws.close(); c.ws.close(); await wait(40);
   const d = await player({ room: b.state.code, name: 'D' });
-  assert.equal(d.state.phase, 'lobby'); assert.equal(d.state.leader, d.state.you); assert.equal(d.state.seats.filter((s) => !s.bot).length, 1);
+  assert.equal(d.state.phase, 'lobby'); assert.equal(d.state.leader, d.state.you); assert.equal(d.state.seats.filter((s) => !s.bot && s.here).length, 1);
 }));
 test('the host waits for every phone, and one code finds every laptop', () => serve({ maxWrong: 3 }, async (player, hub) => {
   const req = { headers: {}, socket: { remoteAddress: '9.9.9.9' } }, a = await player({ room: 'new', name: 'A' }), b = await player({ room: a.state.code, name: 'B' }), seat = (p, name) => p.state.seats.find((s) => s.name === name);
@@ -158,4 +158,16 @@ test('Quick race never says full: with every seat of a running race taken, the n
   await three[0].when(() => three[0].state.phase === 'loading', 'the race'); assert.equal(three[0].state.seats.length, 8);
   const d = await player({ room: 'quick', name: 'D' }); assert.equal(d.no, null); assert.notEqual(d.state.code, three[0].state.code); assert.equal(hub.rooms.size, 2);
   const e = await player({ room: 'quick', name: 'E' }); assert.equal(e.state.code, d.state.code); // and the one after that joins there
+}));
+test('a race waits for a driver who lost the line for a moment, also when somebody else is watching', () => serve({ graceMs: 400, keepMs: 2000 }, async (player) => {
+  const a = await player({ room: 'new', name: 'A' }); a.say({ t: 'wheel', how: 'keys' }); a.say({ t: 'go' }); await a.when(() => a.state.phase === 'loading', 'loading'); a.say({ t: 'loaded' }); await a.when(() => a.state.phase === 'racing', 'racing');
+  const { code, you } = a.state, { key } = a, b = await player({ room: code, name: 'B' });
+  a.ws.terminate(); await b.when(() => !b.state.seats.find((s) => s.id === you).here, 'A gone'); await wait(80); assert.equal(b.state.phase, 'racing');
+  const back = await player({ room: code, key, name: 'A' }); assert.deepEqual([back.state.you, back.state.phase, back.state.leader], [you, 'racing', you]); // and drives the computers again, not the one who watches
+  back.ws.terminate(); await b.when(() => b.state.phase !== 'racing', 'the end of a race without drivers');
+}));
+test('who left or was removed during a race cannot take the seat back, and a race cannot last for ever', () => serve({ lapMs: 150 }, async (player) => {
+  const a = await player({ room: 'new', name: 'A' }), b = await player({ room: a.state.code, name: 'B' }); await wheel(a, b); a.say({ t: 'set', laps: 1 }); a.say({ t: 'go' }); await a.when(() => a.state.phase === 'loading', 'loading'); a.say({ t: 'loaded' }); b.say({ t: 'loaded' }); await b.when(() => b.state.phase === 'racing', 'racing');
+  const { you } = b.state; b.say({ t: 'leave' }); await wait(30); const again = await player({ room: a.state.code, key: b.key, name: 'B' }); assert.notEqual(again.state?.you, you);
+  await a.when(() => a.state.phase === 'results', 'the results although nobody got home');
 }));

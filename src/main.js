@@ -10,12 +10,12 @@ import { ITEMS, KINDS } from './items/list.js';
 import { Show } from './items/show.js';
 import { Things } from './items/things.js';
 import { Field } from './field.js';
-import { Recorder, loadBest, saveBest } from './ghost.js';
+import { Ghost, Recorder, loadBest, saveBest } from './ghost.js';
 import { KeyboardInput } from './keyboard-input.js';
 import { MAPS } from './maps/index.js';
 import { Room } from './net/room.js';
 import { phoneCard, roomCode } from './phone-card.js';
-import { Q, choose, startAgain } from './quality.js';
+import { Q, choose, setLevel, startAgain } from './quality.js';
 import { clockText } from './race.js';
 import { $, MiniMap, Tags, goTo, lightsGo, lightsOut, lightsUp, nth, screen, showDrift, showHud, showLaps, showLobby, showSetup, showSpeed, showTable, toast } from './screens.js';
 import { Sound } from './sound.js';
@@ -87,9 +87,12 @@ async function driveAlone() {
   if (mode === 'best') toast(best ? `Beat ${clockText(best.time)}` : 'Set your first lap', 1800);
 }
 
+let joining = false;
 async function driveOnline(s) {
-  if (!s.seats.some((p) => p.id === s.you && p.racing)) return; // came too late for this one
-  await loadTrack(s.map);
+  if (joining || !s.seats.some((p) => p.id === s.you && p.racing)) return; // came too late for this one
+  joining = true;
+  field?.clear(); field = null; party?.dispose(); party = null; // nothing of the lobby or of the last race may be mistaken for this one
+  try { await loadTrack(s.map); } finally { joining = false; }
   if (room?.state?.phase !== 'loading' && room?.state?.phase !== 'racing') return;
   const f = newField(s.laps);
   best = null; ghost = null;
@@ -109,6 +112,7 @@ function lineUp() {
   if (wait < 0) field.resume(-wait, room.far);
   room.far = undefined;
   show();
+  finished = room.state.results.map((r) => r.id);
   if (wait < -5) toast('Welcome back! You carry on where you were', 2200);
 }
 
@@ -134,7 +138,7 @@ function raceNews(r, e) {
   sound.play(e.type);
   // Only laps without items or somebody's slipstream can become your ghost.
   const old = best?.time ?? Infinity, record = mode === 'best' && e.time < old;
-  if (record) { const b = recorder.best(e.time, r.car); saveBest(engine.world.map.id, b); best = loadBest(engine.world.map.id) ?? best; if (ghost) field.drop(ghost); ghost = field.add({ id: 99, name: 'Ghost', car: r.car, kind: 'ghost' }); }
+  if (record) { const b = recorder.best(e.time, r.car); saveBest(engine.world.map.id, b); best = new Ghost(b); if (ghost) field.drop(ghost); ghost = field.add({ id: 99, name: 'Ghost', car: r.car, kind: 'ghost' }); }
   recorder.start();
   if (e.type === 'lap') toast(mode === 'best' ? (record ? (old < Infinity ? `New best! ${clockText(e.time)}` : `First time set: ${clockText(e.time)}`) : `${clockText(e.time)}, ${(e.time - old).toFixed(2)} s behind`) : e.left === 1 ? 'Last lap' : `${e.left} laps to go`, 1900);
   else home(r);
@@ -303,7 +307,7 @@ function tellWheel() {
 }
 phones.addEventListener('room', tellWheel);
 $('use-keys').hidden = false;
-$('use-keys').onclick = () => { byKeys = true; tellWheel(); };
+$('use-keys').onclick = () => { byKeys = true; phoneLost = false; handOver(false); tellWheel(); };
 const CARDS = { car: (by) => changeCar(by), kick: (id) => room.say({ t: 'kick', id }) };
 /** Between two drivers: the code shows, and in a race against others the computer keeps the car going. */
 function handOver(on) { document.body.classList.toggle('handover', on); if (field) field.auto = on && racing() && mode !== 'best' && field.racers.length > 1; }
@@ -329,7 +333,7 @@ const steps = (what, change) => { for (const b of document.querySelectorAll(`[da
 steps('laps', (by) => { room?.say({ t: 'set', laps: room.state.laps + by }); });
 steps('rivals', (by) => { room?.say({ t: 'set', bots: room.state.bots + by }); });
 steps('map', (by) => room?.say({ t: 'set', map: TRACKS[(TRACKS.indexOf(room.state.map) + by + TRACKS.length) % TRACKS.length] }));
-$('graphics').onchange = async () => { choose($('graphics').value === 'auto' ? 'auto' : Number($('graphics').value)); nameLevel(); await loadTrack(engine.world.map.id, true); parade(); };
+$('graphics').onchange = async () => { choose($('graphics').value === 'auto' ? 'auto' : Number($('graphics').value)); nameLevel(); rebuild(); };
 /** Shows which level "Auto" picked. */
 function nameLevel() { $('graphics').options[0].textContent = Q.auto ? `Auto (${Q.name})` : 'Auto'; $('faster').hidden = !Q.auto || Q.level > 1; }
 
@@ -350,8 +354,8 @@ function follow(was) {
   const s = room.state, inRace = field?.me && racing();
   if (!was) { history.replaceState(null, '', `/race?room=${s.code}`); $('busy').textContent = ''; }
   // Back after a reload or a lost line, while the race is on.
-  const missed = s.phase === 'racing' && !field?.things && room.me?.racing && !s.results.some((r) => r.id === s.you);
-  if ((s.phase === 'loading' && was?.phase !== 'loading') || (missed && !was)) { goTo('lobby'); $('lobby-news').textContent = 'Getting everyone ready…'; $('ready').hidden = true; driveOnline(s); return; }
+  const missed = s.phase === 'racing' && (!field?.things || (field.lined && field.lined !== s.startAt)) && room.me?.racing && !s.results.some((r) => r.id === s.you);
+  if ((s.phase === 'loading' && was?.phase !== 'loading') || missed) { goTo('lobby'); $('lobby-news').textContent = 'Getting everyone ready…'; $('ready').hidden = true; driveOnline(s); return; }
   if (s.phase === 'racing' && field?.me && s.seats.some((p) => p.id === s.you && p.racing) && field.racers.length > 1) {
     if (!inRace && field.lined !== s.startAt) lineUp();
     finished = s.results.map((r) => r.id);
@@ -404,7 +408,7 @@ function frame(now) {
   sound.update(me.body, me.input.gas, !racing());
   const cars = field.racers.filter((r) => r.kind !== 'ghost' && r.seen.x !== undefined && r.model.root.visible).map((r) => r.seen);
   if (engine.draw(now, me.seen.x + Math.sin(me.seen.heading) * 55, me.seen.z + Math.cos(me.seen.heading) * 55, cars)) weaker = true;
-  if (weaker && !racing() && !busy) { weaker = false; loadLower(); }
+  if (weaker && !busy && !raceOn()) { weaker = false; setLevel(Q.level - 1); rebuild(); }
 
   if (room && now - sent > 50 && racing() && room.state.phase === 'racing') {
     sent = now;
@@ -436,7 +440,17 @@ function numbers(body) {
   const rows = [['Phone', p ? (phones.input(SEAT)?.live ? 'live' : 'silent') : 'none'], ['There and back', ms(p?.rtt)], ['Worst', ms(p?.worst)], ['Route', p ? (p.direct ? 'direct' : 'via server') : '–'], ['Race server', ms(room?.delay)], ['Steering', input.steer.toFixed(2)], ['Slip angle', `${(Math.abs(body.slip) * 57.3).toFixed(0)}°`], ['Game', `${engine.fps} fps`], ['Graphics', `${Q.name}, ${engine.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL'}`], ['Drawings', info.drawCalls]];
   $('debug').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
 }
-async function loadLower() { busy++; const id = engine.world.map.id; field?.clear(); field = null; await engine.setQuality(Q.level - 1); nameLevel(); minimap = new MiniMap(engine.world.track); busy--; wanted = id; parade(); }
+/** A race is on, or being set up: its cars must be left alone. */
+const raceOn = () => racing() || (mode === 'online' && !!room?.me?.racing && room.state.phase !== 'lobby');
+/** The same world again, at the level that Q says now. In line with the tracks being loaded. */
+function rebuild() {
+  loading = loading.catch(() => {}).then(async () => {
+    if (raceOn()) return; // takes effect with the next track
+    busy++; $('busy').textContent = 'Setting up the picture…';
+    try { field?.clear(); field = null; party?.dispose(); party = null; await engine.setQuality(Q.level); minimap = new MiniMap(engine.world.track); } finally { busy--; $('busy').textContent = ''; }
+    nameLevel(); parade();
+  });
+}
 
 // ---------- the beginning ----------
 
@@ -460,7 +474,7 @@ async function begin() {
   last = performance.now();
   for (let i = 0; i < 6; i++) { await new Promise((r) => requestAnimationFrame(r)); frame(performance.now()); }
   // Then see how fast this computer really is, and give it the picture it deserves.
-  loading = loading.then(async () => { if (field?.me) for (let i = 0; i < 3 && await engine.fitComputer(() => frame(performance.now())); i++) { $('loading-tip').textContent = `Tuning the picture for this computer: ${Q.name}`; minimap = new MiniMap(engine.world.track); field = null; if (mode === 'online') parade(); else stand(); } });
+  loading = loading.then(async () => { if (field?.me) for (let i = 0; i < 3 && !raceOn() && await engine.fitComputer(() => frame(performance.now())); i++) { $('loading-tip').textContent = `Tuning the picture for this computer: ${Q.name}`; minimap = new MiniMap(engine.world.track); if (raceOn()) break; field?.clear(); field = null; party?.dispose(); party = null; if (mode === 'online') parade(); else stand(); } });
   await loading;
   nameLevel();
   engine.renderer.setAnimationLoop(frame);
