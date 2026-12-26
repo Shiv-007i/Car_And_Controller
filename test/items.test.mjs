@@ -21,8 +21,8 @@ const at = (f, r, i, lane = 0) => { const p = spot(f.world.track, i, lane); Obje
 
 test('every track gets enough boxes and obstacles, on straight flat road, never too close together', () => {
   for (const map of Object.values(MAPS)) {
-    const track = map.track(), rock = map.solids(track), c = course(track, rock), all = [...new Set(c.boxes.map((b) => b.i)), ...c.hazards.map((h) => h.i), ...c.pins.map((p) => p.i)].sort((a, b) => a - b);
-    assert.ok(new Set(c.boxes.map((b) => b.i)).size >= 3 && c.hazards.length >= 3 && c.pins.length >= 1, `${map.id}: ${c.boxes.length / 4} rows, ${c.hazards.length} obstacles, ${c.pins.length} pins`);
+    const track = map.track(), rock = map.solids(track), c = course(track, rock), all = [...new Set(c.boxes.map((b) => b.i)), ...new Set(c.hazards.map((h) => h.i)), ...c.pins.map((p) => p.i), ...c.stacks.map((p) => p.i)].sort((a, b) => a - b);
+    assert.ok(new Set(c.boxes.map((b) => b.i)).size >= 3 && c.hazards.length >= 3 && c.pins.length >= 1 && c.stacks.length >= 1 && c.hazards.some((h) => h.kind === 'bumper'), `${map.id}: ${c.boxes.length / 4} rows, ${c.hazards.length} obstacles, ${c.pins.length} pins`);
     all.forEach((i, k) => { const next = all[k + 1] ?? all[0] + track.count; assert.ok(next - i >= 70, `${map.id}: ${i} and ${next}`); assert.ok(track.get(i).y < 4 && track.pads.every((p) => Math.abs(p - i) > 20), `${map.id}: ${i}`); });
     assert.deepEqual(course(track, rock), c); // the same on every computer
   }
@@ -73,4 +73,8 @@ test('a paper plane goes for the first car that is still racing, not for one tha
   const f = field(MAPS.desk, desk, 3), [a, b, c] = f.racers, things = new Things(f); f.time = 1; f.order = () => [a, b, c]; f.home = [0];
   const throwIt = (r) => { r.item = 'plane'; r.itemAt = 0; r.race.phase = 'racing'; assert.ok(things.use(r)); return [...things.thrown.values()].at(-1).to; };
   assert.equal(throwIt(c), 1); assert.equal(throwIt(b), 2); f.home = [0, 1]; assert.equal(throwIt(c), null);
+});
+test('a bumper throws the car back the way it came, without spinning it', () => {
+  const f = field(MAPS.desk, desk, 1), [a] = f.racers, things = new Things(f), h = things.hazards.find((x) => x.kind === 'bumper'); f.time = 5; at(f, a, h.i, h.lane); const p = desk.get(h.i); a.body.x -= p.tx * 2; a.body.z -= p.tz * 2; a.body.vx = p.tx * 40; a.body.vz = p.tz * 40;
+  things.step(DT); assert.ok(a.body.vx * p.tx + a.body.vz * p.tz < -5); assert.ok(!(a.body.dizzy > 0)); assert.equal(things.events.at(-1).type, 'boing');
 });

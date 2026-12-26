@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { fetchCars } from './cars/index.js';
 import { ChaseCamera } from './chase-camera.js';
-import { AIR, Blobs, Particles, Skids, buildLens } from './effects.js';
+import { AIR, Blobs, Headlights, Particles, Skids, buildLens } from './effects.js';
 import { Q, fitting, highest, learn, restore, setLevel } from './quality.js';
 import { fetchThings } from './items/show.js';
 import { MAPS } from './maps/index.js';
@@ -43,6 +43,7 @@ export class Engine {
     AIR.value.set(s.r, s.g, s.b).multiplyScalar(0.35).addScalar(day * 0.75).min(new THREE.Vector3(1, 1, 1));
     this.particles = new Particles(world.scene);
     this.skids = new Skids(world.scene);
+    this.beams = world.map.mood === 'night' && Q.level ? new Headlights(world.scene, MOST_CARS) : null;
     this.blobs = Q.live ? null : new Blobs(world.scene, MOST_CARS);
     this.chase = new ChaseCamera(this.camera, world.solids, world.screens);
     this.lens?.pipeline.dispose();
@@ -100,7 +101,7 @@ export class Engine {
   draw(now, focusX, focusZ, cars) {
     if (cars.length) this.world.wet?.(cars.reduce((a, c) => (Math.hypot(c.x - focusX, c.z - focusZ) < Math.hypot(a.x - focusX, a.z - focusZ) ? c : a), cars[0]));
     this.world.sun.follow(focusX, focusZ);
-    this.blobs?.update(cars);
+    this.blobs?.update(cars); this.beams?.update(cars);
     this.camera.updateMatrixWorld();
     this.world.look?.(this.camera, now / 1000, cars.reduce((a, b) => (a && Math.hypot(a.x - focusX, a.z - focusZ) < Math.hypot(b.x - focusX, b.z - focusZ) ? a : b), null));
     this.lens.pipeline.render();

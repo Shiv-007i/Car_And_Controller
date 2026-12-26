@@ -1,7 +1,7 @@
 // What stands on the road: rows of item boxes and obstacles. Worked out from the track, the same on every computer.
 // Everything that moves is a function of the race clock, so nothing about it ever has to be sent.
-const STEP = 150; // samples between two things (225 units): about three and a half seconds at full speed
-const CYCLE = ['box', 'roller', 'pins', 'box', 'walker', 'puddle', 'box', 'mallet', 'pins', 'box', 'puddle', 'roller'];
+const STEP = 120; // samples between two things (180 units): about three seconds at full speed
+const CYCLE = ['box', 'roller', 'pins', 'bumper', 'box', 'walker', 'stack', 'puddle', 'box', 'mallet', 'pins', 'roller', 'box', 'bumper', 'stack', 'walker'];
 export const HANG = 11, ARM = 9.4, SWING = 0.95; // the hammer: height it hangs at, length of the arm, widest angle
 
 const WORLDS = { // what crosses the road in each world. puddle: colour, and how shiny
@@ -15,9 +15,9 @@ const WORLDS = { // what crosses the road in each world. puddle: colour, and how
 };
 export const themeOf = (map) => WORLDS[map.world ?? map.id] ?? WORLDS.desk;
 
-/** { boxes: [{ n, i, lane }], hazards: [{ kind, i, lane, phase, period }], pins: [{ i, lane }] } with i in track samples. */
+/** { boxes: [{ n, i, lane }], hazards: [{ kind, i, lane, phase, period }], pins: [{ i, lane }], stacks: [{ i, lane }] } with i in track samples. */
 export function course(track, solids) {
-  const out = { boxes: [], hazards: [], pins: [] }, { count } = track;
+  const out = { boxes: [], hazards: [], pins: [], stacks: [] }, { count } = track;
   const near = (a, b) => Math.abs(((a - b) % count + count * 1.5) % count - count / 2);
   const kicks = solids.list.filter((s) => s.tag === 'kick' || s.tag === 'book').map((k) => track.at.reduce((best, p, i) => (Math.hypot(p.x - k.x, p.z - k.z) < Math.hypot(track.at[best].x - k.x, track.at[best].z - k.z) ? i : best), 0));
   const busy = [...track.pads.map((i) => [i, 22]), ...kicks.map((i) => [i, 45]), [0, 55]]; // [where, how much room it needs]
@@ -38,6 +38,8 @@ export function course(track, solids) {
     busy.push([best, 70]);
     if (kind === 'box') for (let b = 0; b < 4; b++) out.boxes.push({ n: out.boxes.length, i: best, lane: (b - 1.5) * track.half * 0.5 });
     else if (kind === 'pins') out.pins.push({ i: best, lane: side * track.half * 0.42 });
+    else if (kind === 'stack') out.stacks.push({ i: best, lane: side * track.half * 0.36 });
+    else if (kind === 'bumper') for (const s of [-1, 1]) out.hazards.push({ kind, i: best, lane: s * track.half * 0.4, phase: 0, period: 1 }); // room for a car between them, and outside
     else out.hazards.push({ kind, i: best, lane: kind === 'puddle' ? side * track.half * 0.45 : 0, phase: s * 1.7, period: { roller: 5.6, walker: 8.5, mallet: 3.6, puddle: 1 }[kind] });
   }
   return out;
@@ -45,7 +47,7 @@ export function course(track, solids) {
 
 /** Where on the road something is: units left of the middle, and how high above it. t: seconds since the start. */
 export function across(h, half, t) {
-  if (h.kind === 'puddle') return { lane: h.lane, up: 0, way: 1, speed: 0 };
+  if (h.kind === 'puddle' || h.kind === 'bumper') return { lane: h.lane, up: 0, way: 1, speed: 0 };
   const a = (t / h.period) * Math.PI * 2 + h.phase, s = Math.sin(a);
   if (h.kind === 'mallet') { const tilt = SWING * s; return { lane: Math.sin(tilt) * ARM, up: HANG - Math.cos(tilt) * ARM, tilt, way: Math.sign(Math.cos(a)), speed: 0 }; }
   const reach = half - 2.2, soft = Math.max(-1, Math.min(1, s * 1.12)); // rests a moment at each side

@@ -21,6 +21,7 @@ export class Solids {
     return s;
   }
 
+  get paved() { return this.#road; }
   /** Take in the raised and leaning parts of a road. Flat road is simply the ground. */
   road(track) {
     this.#road = track;

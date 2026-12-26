@@ -192,6 +192,7 @@ function partyNews(e) {
   if (!mine) { if (close && type === 'hit') sound.play('spin', 0.4); return; }
   if (type === 'got') { sound.play('box'); phones.buzz(SEAT, [15, 25, 15, 25, 15]); }
   if (type === 'hit') { engine.chase.kick(0.8); score.crash(); sound.play('spin'); phones.buzz(SEAT, [90, 40, 90]); if (by) toast(`${by.name} got you!`, 1300); }
+  if (type === 'boing') { engine.chase.kick(0.45); sound.play('spring'); phones.buzz(SEAT, [20, 15, 45]); }
   if (type === 'pop') { sound.play('pop'); toast('Bubble saved you', 1200); phones.buzz(SEAT, 40); }
   if (type === 'dodge') { sound.play('strike'); toast('Dodged!', 1200); }
   if (type === 'splash') { sound.play('splash'); toast('Sticky jam!', 1000); phones.buzz(SEAT, [40, 20, 40, 20, 40]); }

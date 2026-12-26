@@ -86,7 +86,7 @@ export function buildDesk(scene, track, solids) {
   scene.add(plane);
 
   return {
-    road,
+    road, loose,
     sun, dominoes: dominoes.items,
     update(cars, dt, now, hear, bump) {
       keyboard.update(cars, dt, (k, i) => { hear('key', 0.5, i); bump(); });

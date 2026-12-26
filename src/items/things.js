@@ -92,6 +92,10 @@ export class Things {
       if (t < (r.safeUntil ?? 0)) continue;
       const hit = this.#touches(r, t);
       if (!hit) continue;
+      if (hit.bumper) { // like a pinball: thrown back, but not spun
+        const [x, z] = hit.push, into = Math.min(0, body.vx * x + body.vz * z);
+        body.vx += x * (13 - 1.7 * into); body.vz += z * (13 - 1.7 * into); hit.bumper.hitAt = t; r.safeUntil = t + 0.25; this.emit('boing', r); continue;
+      }
       if (hit.soft) { body[hit.soft] = hit.soft === 'sticky' ? RULES.sticky : 0.7; if (hit.soft === 'sticky') { r.safeUntil = t + 1; this.#tell({ do: 'splash', id: r.id, n: hit.n }); } else if (!(r.wetAt > t - 1)) { r.wetAt = t; this.emit('wet', r); } continue; }
       if (hit.dodged) { this.thrown.delete(hit.n); this.#tell({ do: 'dodge', id: r.id, n: hit.n }); r.safeUntil = t + 0.5; continue; }
       if (t < (r.bubbleUntil ?? 0)) { r.bubbleUntil = 0; r.safeUntil = t + 0.8; this.#tell({ do: 'pop', id: r.id, n: hit.n }); continue; }
@@ -120,6 +124,7 @@ export class Things {
       if (Math.abs((((i - h.i) % track.count) + track.count * 1.5) % track.count - track.count / 2) > 5) continue;
       const a = across(h, track.half, t), p = spot(track, h.i, a.lane, a.up), d = Math.hypot(p.x - body.x, p.z - body.z);
       if (h.kind === 'puddle') { if (d < 3 && body.grounded) return { soft: 'slick' }; continue; }
+      if (h.kind === 'bumper') { if (d < 3 && body.y - p.y < FLAT) return { bumper: h, push: [(body.x - p.x) / (d || 1), (body.z - p.z) / (d || 1)] }; continue; }
       if (d > (h.kind === 'mallet' ? 3.1 : 2.9) || body.y - p.y > FLAT || (h.kind === 'mallet' && a.up > 4.6)) continue;
       const side = track.get(h.i);
       return { n: 0, push: [side.tz * a.way * 8, -side.tx * a.way * 8] };

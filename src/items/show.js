@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { color, dot, mix, normalView, normalWorld, positionLocal, positionViewDirection, pow, sin, time, uniform } from 'three/tsl';
 import { lod, fetchModels, model } from '../models.js';
 import { Q } from '../quality.js';
-import { mesh, paint } from '../shapes.js';
+import { box, cyl, mesh, paint } from '../shapes.js';
 import { Crowd } from '../world/crowd.js';
 import { Loose } from '../world/loose.js';
 import { HANG, across, spot, themeOf } from './course.js';
@@ -33,6 +33,10 @@ function bubble() {
   return b;
 }
 
+const TOYS = ['#e2503b', '#ffc53d', '#2f9c95', '#1f6feb'], SIDE = 1.15; // SIDE: half the side of a toy block
+function block(tint) { const g = new THREE.Group(), cream = paint('#fff1d6', { rough: 0.6 }); g.add(mesh(box(SIDE * 2, SIDE * 2, SIDE * 2, 0.22), paint(tint, { rough: 0.45, coat: 0.5 }), 0, SIDE, 0)); for (const s of [-1, 1]) g.add(mesh(cyl(0.62, 0.62, 0.08, 20).rotateX(Math.PI / 2), cream, 0, SIDE, s * (SIDE + 0.02)), mesh(cyl(0.62, 0.62, 0.08, 20).rotateZ(Math.PI / 2), cream, s * (SIDE + 0.02), SIDE, 0)); return g; }
+function bumper() { const g = new THREE.Group(), white = paint('#fff6e6', { rough: 0.3, coat: 1 }), hot = paint('#ff4f6d', { rough: 0.25, coat: 1, glow: 0.35 }); g.add(mesh(cyl(1.75, 2, 0.5, 32), white, 0, 0.25, 0), mesh(cyl(1.25, 1.35, 1.3, 32), hot, 0, 1.1, 0), mesh(new THREE.TorusGeometry(1.5, 0.3, 14, 40).rotateX(Math.PI / 2), white, 0, 1.25, 0), mesh(cyl(1.15, 1.6, 0.5, 32), white, 0, 1.95, 0), mesh(cyl(0.7, 0.7, 0.16, 28), hot, 0, 2.25, 0)); return g; }
+
 export class Show {
   #thrown = new Map(); #bubbles = new Map(); #group = new THREE.Group(); #strike = { at: -9, n: 0 };
   constructor(things, world, particles) {
@@ -43,6 +47,7 @@ export class Show {
     this.#group.add(this.boxes);
     this.hazards = things.hazards.map((h) => {
       if (h.kind === 'puddle') { const m = puddle(l.puddle), p = spot(track, h.i, h.lane, 0.03); m.position.set(p.x, p.y, p.z); m.rotation.y = h.phase; this.#group.add(m); return { h, m: null }; }
+      if (h.kind === 'bumper') { const m = bumper(), p = spot(track, h.i, h.lane); m.position.set(p.x, p.y, p.z); this.#group.add(m); return { h, m: null, bumper: m }; }
       const m = new THREE.Group(), body = model({ walker: l.walkerName, roller: l.rollerName, mallet: item('mallet') }[h.kind]);
       m.add(body);
       if (h.kind === 'mallet') this.#frame(track, h);
@@ -52,7 +57,9 @@ export class Show {
     // Bowling pins, ten in a triangle, there to be hit.
     this.pins = new Loose(this.#group, world.solids);
     const spots = things.pins.flatMap(({ i, lane }) => { const p = spot(track, i, lane), out = []; for (let row = 0; row < 4; row++) for (let k = 0; k <= row; k++) { const side = (k - row / 2) * 1.75, on = row * 1.55, q = track.get(i); out.push([p.x + q.tz * side + q.tx * on, p.z - q.tx * side + q.tz * on, 0]); } return out; });
-    if (spots.length) this.pins.add(model(item('skittle')), spots, 0.75, 2.1, 0.45);
+    if (spots.length) this.pins.add(model(item('skittle')), spots, 0.75, 2.1, 0.45, { together: 10 });
+    // Walls of toy blocks: four, three, two and one. Drive through, or round.
+    things.stacks.forEach(({ i, lane }, n) => { const q = track.get(i), wall = []; for (let row = 0; row < 4; row++) for (let k = 0; k < 4 - row; k++) { const p = spot(track, i, lane + (k - (3 - row) / 2) * SIDE * 2.06); wall.push([p.x, p.z, q.heading, row * SIDE * 2]); } this.pins.add(block(TOYS[n % TOYS.length]), wall, SIDE, SIDE, 0.55, { box: true, together: 10 }); });
   }
   #frame(track, h) {
     const p = track.get(h.i), wide = track.half + 2.6;
@@ -70,6 +77,7 @@ export class Show {
       this.boxes.place(n, M.compose(P.set(p.x, p.y, p.z), R.setFromEuler(E.set(0.3 * Math.sin(t * 0.9 + n), t * 1.3 + n * 0.7, 0.25 * Math.cos(t * 0.8 + n))), S.setScalar(back * 0.86)));
     });
     for (const o of this.hazards) {
+      if (o.bumper) { const age = t - (o.h.hitAt ?? -9), k = age < 0.6 ? Math.sin(age * 30) * Math.exp(-age * 7) * 0.3 : 0; o.bumper.scale.set(1 + k, 1 - k * 0.7, 1 + k); }
       if (!o.m) continue;
       const { h, m, body } = o, a = across(h, track.half, t), p = spot(track, h.i, h.kind === 'mallet' ? 0 : a.lane, h.kind === 'mallet' ? HANG : h.kind === 'roller' ? 2 : 0);
       m.position.set(p.x, p.y, p.z); m.rotation.y = p.heading;
@@ -82,7 +90,7 @@ export class Show {
         body.rotation.set(0, o.turn, Math.sin(t * 13) * 0.09 * step); body.position.y = Math.abs(Math.sin(t * 13)) * 0.16 * step;
       }
     }
-    this.pins.update(cars, dt, (it, power) => { onKnock(power); if (t - this.#strike.at > 1.6) this.#strike = { at: t, n: 0 }; if (++this.#strike.n === 6) onStrike(); });
+    this.pins.update(cars, dt, (it, power) => onKnock(power), (it) => { if (it.radius === SIDE) return; if (t - this.#strike.at > 1.6) this.#strike = { at: t, n: 0 }; if (++this.#strike.n === 8) onStrike(); });
     // what was thrown
     for (const [n, o] of this.#thrown) if (!things.thrown.has(n)) { this.#group.remove(o); this.#thrown.delete(n); }
     for (const [n, o] of things.thrown) {
@@ -107,12 +115,13 @@ export class Show {
   /** Something happened to a car: paper, stars, jam or soap everywhere. */
   burst(r, type) {
     if (r.seen.x === undefined) return;
-    const tints = { hit: [[4, 2.6, 0.5], [3, 0.6, 0.9], [0.5, 2.4, 3.4]], got: [[4, 2.8, 0.7], [3.4, 1, 0.6]], pop: [[1.4, 2.6, 3.4], [3, 1.6, 2.6]], splash: [[1.3, 0.05, 0.12]], wet: [[1.6, 1.8, 2.2]], dodge: [[2, 2, 2]] }[type];
+    const tints = { hit: [[4, 2.6, 0.5], [3, 0.6, 0.9], [0.5, 2.4, 3.4]], got: [[4, 2.8, 0.7], [3.4, 1, 0.6]], pop: [[1.4, 2.6, 3.4], [3, 1.6, 2.6]], splash: [[1.3, 0.05, 0.12]], wet: [[1.6, 1.8, 2.2]], dodge: [[2, 2, 2]], boing: [[4, 1, 1.6], [3, 3, 3]] }[type];
     if (!tints) return;
     const n = Math.round((type === 'got' ? 14 : 24) * Q.bits);
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = 4 + Math.random() * 8; this.particles.spawn(r.seen.x, r.seen.y + 1.2, r.seen.z, { v: [Math.cos(a) * s + (r.seen.vx ?? 0) * 0.4, 3 + Math.random() * 7, Math.sin(a) * s + (r.seen.vz ?? 0) * 0.4], life: 0.5 + Math.random() * 0.4, size: type === 'splash' || type === 'wet' ? 0.5 : 0.3, grow: 0.2, tint: tints[i % tints.length], alpha: 1, fall: 24 }); }
   }
   dispose() {
+    this.pins.dispose();
     this.#group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
     this.#group.removeFromParent();
   }

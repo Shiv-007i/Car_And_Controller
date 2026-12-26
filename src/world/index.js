@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { isPaint, scenery, shy } from '../shader.js';
 import { bake } from '../shapes.js';
 import { MAPS } from '../maps/index.js';
-import { Loose } from './loose.js';
+import { Loose, startPhysics } from './loose.js';
 import { ROAD, buildPads, buildRails, buildRoad, startGate, wedge } from './road.js';
 
 const PROPS = { playroom: () => import('../props/playroom.js'), kitchen: () => import('../props/kitchen.js'), garden: () => import('../props/garden.js'), beach: () => import('../props/beach.js'), winter: () => import('../props/winter.js'), shrine: () => import('../props/shrine.js') };
@@ -24,9 +24,10 @@ export function clearOf(track) {
 /** { scene, map, track, solids, sun, screens, update(cars, dt, now, hear, bump) } */
 export async function loadWorld(id) {
   const map = MAPS[id], track = map.track(), solids = map.solids(track), scene = new THREE.Scene();
+  await startPhysics();
   if (id === 'desk') {
     const { buildDesk } = await import('./desk.js'), desk = buildDesk(scene, track, solids);
-    return { scene, map, track, solids, sun: desk.sun, wet: desk.road.wet, dry: desk.road.dry, screens: desk.dominoes, update: desk.update };
+    return { scene, map, track, solids, sun: desk.sun, wet: desk.road.wet, dry: desk.road.dry, screens: desk.dominoes, loose: desk.loose, update: desk.update };
   }
   const [props, { dress }] = await Promise.all([PROPS[map.world](), DRESS[map.world]()]);
   const model = (name, args) => props[name.split('.')[1]](...args);
@@ -56,12 +57,12 @@ export async function loadWorld(id) {
   }
   const loose = new Loose(scene, solids);
   for (const [name, args, radius, half, weight, spots] of map.loose(track)) loose.add(model(name, args), spots, radius, half, weight);
-  return { scene, map, track, solids, sun, wet: paved.wet, dry: paved.dry, screens: [], look: watch, update(cars, dt, now, hear) { loose.update(cars, dt, (it, power) => hear('knock', power)); tick?.(cars, dt, now); } };
+  return { scene, map, track, solids, sun, wet: paved.wet, dry: paved.dry, screens: [], loose, look: watch, update(cars, dt, now, hear) { loose.update(cars, dt, (it, power) => hear('knock', power)); tick?.(cars, dt, now); } };
 }
 
 /** Give everything a world used back to the graphics card. */
-export function dropWorld({ scene, sun, dry }) {
-  dry?.();
+export function dropWorld({ scene, sun, dry, loose }) {
+  dry?.(); loose.dispose();
   scene.traverse((o) => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); });
   sun.shadow.map?.dispose();
 }

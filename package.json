@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.19.3",
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource/barlow-condensed": "^5.3.1",
     "qrcode": "^1.5.4",

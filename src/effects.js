@@ -1,9 +1,9 @@
 // Dust, sparks, skid marks and the camera's glass: glow, contact shadows, soft focus, speed blur.
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, builtinAOContext, color, convertToTexture, float, dot, getViewPosition, instancedDynamicBufferAttribute, interleavedGradientNoise, length, max, mix, mrt, normalView, normalize, packNormalToRGB, pass, pow, renderOutput, sample, screenCoordinate, screenUV, smoothstep, textureSize, uniform, unpackRGBToNormal, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, builtinAOContext, color, convertToTexture, float, dot, getViewPosition, instancedDynamicBufferAttribute, hash, instanceIndex, interleavedGradientNoise, length, max, mix, mrt, normalView, normalize, packNormalToRGB, pass, pow, renderOutput, sample, screenCoordinate, screenUV, smoothstep, textureSize, uniform, unpackRGBToNormal, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { Q } from './quality.js';
-import { ROOM } from './shader.js';
+import { ROOM, grain } from './shader.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { godrays } from 'three/addons/tsl/display/GodraysNode.js';
@@ -24,7 +24,9 @@ export class Particles {
     m.scaleNode = where.w;
     // Smoke and dust take the light of the place, sparks shine by themselves.
     m.colorNode = look.rgb.mul(mix(AIR, 1, smoothstep(1.05, 1.4, max(max(look.r, look.g), look.b))));
-    m.opacityNode = look.a.mul(smoothstep(0.5, 0.12, length(uv().sub(0.5))));
+    // Smoke is torn and uneven, never a round ball. Sparks stay round.
+    const r = length(uv().sub(0.5)), at = uv().mul(0.3).add(vec2(hash(instanceIndex), hash(instanceIndex.add(77)))), torn = grain(at).r.mul(0.65).add(grain(at.mul(2.7)).g.mul(0.35)).sub(0.5), spark = smoothstep(1.05, 1.4, max(max(look.r, look.g), look.b));
+    m.opacityNode = look.a.mul(mix(smoothstep(0.5, 0.05, r.add(torn.mul(0.62))).mul(torn.mul(1.5).add(1.05)).clamp(0, 1), smoothstep(0.5, 0.12, r), spark));
     this.sprite = new THREE.Sprite(m);
     this.sprite.count = POOL;
     this.sprite.frustumCulled = false;
@@ -106,6 +108,23 @@ export class Blobs {
 }
 
 const RAYS = { density: 0.35 };
+/** What the headlights throw on the road at night. */
+export class Headlights {
+  constructor(scene, count) {
+    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    const far = uv().y.oneMinus(), wide = far.mul(0.33).add(0.07), lamp = (x) => smoothstep(1, 0, uv().x.sub(0.5).add(x).abs().div(wide)).pow(1.6);
+    m.colorNode = color('#ffe0a8').mul(lamp(0.07).add(lamp(-0.07))).mul(smoothstep(0, 0.08, far)).mul(pow(far.oneMinus(), 1.7)).mul(0.62);
+    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(13, 25).rotateX(-Math.PI / 2).translate(0, 0, 14.6), m, count);
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 2;
+    scene.add(this.mesh);
+  }
+  update(cars) {
+    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (let i = 0; i < this.mesh.count; i++) { const c = cars[i]; if (c) M.compose(new THREE.Vector3(c.x, c.y + 0.16, c.z), q.setFromEuler(e.set(c.pitch, c.heading, c.roll, 'YXZ')), new THREE.Vector3(1, 1, 1)); else M.makeScale(0, 0, 0); this.mesh.setMatrixAt(i, M); }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
 /** How the picture is finished. The low level only smooths edges and darkens the corners. */
 export function buildLens(renderer, scene, camera, { sun } = {}) {
   const focus = uniform(12), rush = uniform(0), depth = uniform(85), rays = uniform(0.5); // depth: how far behind the focus things are fully soft
