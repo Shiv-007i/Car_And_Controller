@@ -1,11 +1,13 @@
 import { arc } from '../track.js';
 import { makeMap } from './build.js';
+import { along } from './extras.js';
 
 const jar = (x, z, seed) => ['kitchen.spiceJar', [seed], x, z, seed, { r: 4.5, h: 13 }];
 
 export const kitchen = makeMap({
   id: 'kitchen', world: 'kitchen', mood: 'night', scale: 1.75, name: 'Midnight Kitchen', about: 'One endless straight, the bends round the stove, then a tangle between the jars.', laps: 2, exposure: 1.35,
   size: [280, 100], half: 8.5, bank: 0.12, pads: [0.02, 0.312, 0.95],
+  beside: along('kitchen2', 0.07),
   points: [
     [-90, 80], [-10, 80], [70, 80], [140, 80], [196, 82], [240, 72], [262, 36], [250, 0], [262, -38], [238, -74], [192, -84], // front edge, round the stove
     [150, -66], [112, -64], [76, -82], [20, -84], [-50, -84], [-110, -84], [-156, -76], [-186, -54], [-226, -62], [-260, -36], [-254, 0], // the long wall

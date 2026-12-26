@@ -13,7 +13,7 @@ const PLACE = (what) => `const {field:f,engine:e}=game, t=e.world.track, h=f.thi
   const others=f.racers.filter(r=>r!==f.me); put(f.me,30,-2.2,46); put(others[0],25,3,46); put(others[1],20,-3.8,46); put(others[2],33,4.6,46); others.slice(3).forEach((r,k)=>put(r,-20-k*8,k*3-2,46)); e.chase.reset();
   dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}));`;
 const [first, ...rest] = process.argv.slice(2), port = 9700 + (process.pid % 200), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'photos-')), wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const chrome = spawn(process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--no-first-run', '--disable-background-timer-throttling', 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--no-first-run', '--force_high_performance_gpu', '--disable-background-timer-throttling', 'about:blank'], { stdio: 'ignore' });
 try {
   let tab; for (let i = 0; !tab && i < 60; i++) { await wait(200); tab = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' }).then((r) => r.json()).catch(() => null); }
   const ws = new WebSocket(tab.webSocketDebuggerUrl), waits = new Map(); let n = 0;

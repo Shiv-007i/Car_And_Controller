@@ -14,7 +14,7 @@ if (what === 'shot') {
   const [name, width, folder, port] = rest, chrome = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
   const out = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', '60', '-c:v', 'mjpeg', '-i', '-', '-vf', 'scale=in_color_matrix=bt601:in_range=full:out_color_matrix=bt709:out_range=limited', ...COLOUR, '-c:v', 'libx264', '-preset', 'ultrafast', '-threads', '3', '-crf', '6', '-pix_fmt', 'yuv444p10le', path.join(folder, `${name}.mkv`)], { stdio: ['pipe', 'inherit', 'inherit'] });
   const post = http.createServer((q, r) => { r.setHeader('Access-Control-Allow-Origin', '*'); q.pipe(out.stdin, { end: false }); q.on('end', () => r.end()); }).listen(+port + 1000, '127.0.0.1');
-  const browser = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${path.join(folder, `chrome-${port}`)}`, '--no-first-run', '--disable-background-timer-throttling', 'about:blank'], { stdio: 'ignore' }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const browser = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${path.join(folder, `chrome-${port}`)}`, '--no-first-run', '--force_high_performance_gpu', '--disable-background-timer-throttling', 'about:blank'], { stdio: 'ignore' }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
   try {
     let tab; for (let i = 0; !tab && i < 60; i++) { await wait(200); tab = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' }).then((r) => r.json()).catch(() => null); }
     const ws = new WebSocket(tab.webSocketDebuggerUrl), waits = new Map(); let n = 0;

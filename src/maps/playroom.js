@@ -1,5 +1,6 @@
 import { arc } from '../track.js';
 import { makeMap } from './build.js';
+import { along } from './extras.js';
 
 const T = 7; // half a building block
 const tower = (x, z, floors, seed, turn = 0) => ['playroom.blockTower', [floors, seed], x, z, turn, { w: T * 2 + 2, d: T * 2 + 2, h: floors * 14 }];
@@ -9,6 +10,7 @@ const lamp = (x, z, turn) => ['playroom.streetLamp', [], x, z, turn, { r: 1.6, h
 export const playroom = makeMap({
   id: 'playroom', world: 'playroom', mood: 'night', name: 'Rug City Highway', about: 'A fast highway with sweeping bends, a flyover and a twisty town below.', laps: 2, exposure: 0.95, scale: 1.6,
   size: [320, 210], walled: true, half: 10, bank: 0.26, pads: [0.015, 0.115, 0.47],
+  beside: along('playroom2', 0.07),
   points: [
     [-20, 170], [60, 170], [130, 170], ...arc(200, 110, 60, 90, 0),              // front straight, first banked bend
     [262, 62, 1], [244, 18, 5], [262, -32, 10], ...arc(205, -98, 55, 0, -90, 4, 13, 14), // climb to the highway

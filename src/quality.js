@@ -7,7 +7,7 @@ export const LEVELS = [
   { name: 'High', pixels: 3.7, sharp: 1, shadow: 4096, live: true, samples: 4, bloom: true, ao: true, dof: true, bits: 1, mirror: 0.35, rays: 0 },
   { name: 'Ultra', pixels: 6.5, sharp: 1.5, shadow: 4096, live: true, samples: 4, bloom: true, ao: true, dof: true, bits: 1.7, mirror: 0.5, rays: 32 },
 ];
-const TOP = LEVELS.length - 1, SLOW = 20, QUICK = 8, CAP = 2 * 864e5; // milliseconds for a picture: too much for this level, and little enough to try the next. CAP: how long we remember that a level was too much
+const TOP = LEVELS.length - 1, SLOW = 22, QUICK = 10, CAP = 2 * 864e5; // milliseconds for a picture: too much for this level, and little enough to try the next. CAP: how long we remember that a level was too much
 const KEY = 'tilt-graphics', FIT = 'tilt-graphics-fit';
 export const Q = { level: 1, auto: true, ...LEVELS[1] };
 export function setLevel(level) { Object.assign(Q, { level }, LEVELS[level]); }

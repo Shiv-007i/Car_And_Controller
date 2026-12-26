@@ -1,4 +1,5 @@
 import { makeMap } from './build.js';
+import { along } from './extras.js';
 
 const flower = (x, z, h, turn = 0) => ['garden.daisy', [h], x, z, turn, { r: 1.4, h }];
 const tulip = (x, z, color, h, turn = 0) => ['garden.tulip', [color, h], x, z, turn, { r: 1.4, h }];
@@ -7,6 +8,7 @@ const cap = (x, z, size) => ['garden.mushroom', [size], x, z, x, { r: 5 * size, 
 export const garden = makeMap({
   id: 'garden', world: 'garden', mood: 'day', scale: 1.8, name: 'Rain Garden', about: 'All curves. Swing through the flowers and over the puddle.', laps: 2, exposure: 0.9,
   size: [230, 175], walled: true, half: 8.5, bank: 0.16, pads: [0.02, 0.236, 0.545],
+  beside: along('garden2', 0.07),
   points: [
     [-60, 146], [0, 148], [64, 146], [120, 150], [172, 140], [204, 106], [194, 66], [154, 50], [132, 18], [150, -16], [192, -32], [210, -70], [192, -114], // up the right side
     [154, -146], [112, -136], [90, -100], [54, -84], [20, -102], [2, -138], [-38, -156], [-78, -138], [-94, -104], [-130, -94], [-158, -122], [-196, -126], [-214, -90], [-200, -50], // along the fence

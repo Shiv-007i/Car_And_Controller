@@ -1,5 +1,6 @@
 import { arc } from '../track.js';
 import { makeMap } from './build.js';
+import { along } from './extras.js';
 
 const house = (x, z, turn, seed) => ['winter.gingerHouse', [seed], x, z, turn, { w: 32, d: 28, h: 38 }];
 const pine = (x, z, size = 1) => ['winter.pine', [size], x, z, x, { r: 5 * size, h: 40 * size }];
@@ -8,6 +9,7 @@ const candle = (x, z, h) => ['winter.candle', [h], x, z, 0, { r: 8.4, h }];
 export const winter = makeMap({
   id: 'winter', world: 'winter', mood: 'night', scale: 1.8, name: 'Frosted Table', about: 'Slippery sugar snow. Climb the presents, then hold on for the long slide.', laps: 2, exposure: 1.1,
   size: [235, 165], half: 8.5, bank: 0.14, pads: [0.02, 0.4], grip: 0.72,
+  beside: along('winter2', 0.08),
   points: [
     [-60, 134], [10, 134], [76, 134], [126, 122], [152, 90], [192, 76, 0.5], [210, 38, 3], [188, 4, 6], [196, -38, 9], [206, -84, 12], [176, -124, 14], // climb
     [126, -132, 14], [88, -106, 14], [44, -98, 14], [8, -124, 14], [-36, -136, 14], [-76, -112, 13.5], [-118, -106, 13], [-150, -132, 12.5], [-196, -124, 12], [-212, -84, 11], [-186, -50, 10], // the ridge

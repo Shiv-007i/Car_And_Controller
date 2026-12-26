@@ -331,7 +331,7 @@ steps('rivals', (by) => { room?.say({ t: 'set', bots: room.state.bots + by }); }
 steps('map', (by) => room?.say({ t: 'set', map: TRACKS[(TRACKS.indexOf(room.state.map) + by + TRACKS.length) % TRACKS.length] }));
 $('graphics').onchange = async () => { choose($('graphics').value === 'auto' ? 'auto' : Number($('graphics').value)); nameLevel(); await loadTrack(engine.world.map.id, true); parade(); };
 /** Shows which level "Auto" picked. */
-function nameLevel() { $('graphics').options[0].textContent = Q.auto ? `Auto (${Q.name})` : 'Auto'; }
+function nameLevel() { $('graphics').options[0].textContent = Q.auto ? `Auto (${Q.name})` : 'Auto'; $('faster').hidden = !Q.auto || Q.level > 1; }
 
 // ---------- online ----------
 

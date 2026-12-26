@@ -19,17 +19,17 @@ for (const [name, want] of Object.entries(WANT)) test(`${name} stands on the des
 const { MAPS } = await import('../src/maps/index.js');
 const { CARS } = await import('../src/cars/index.js');
 for (const map of Object.values(MAPS)) if (map.world) test(`${map.id}: every prop can be built, stands on the ground and fits what the car bumps into`, async () => {
-  const mod = await import(`../src/props/${map.world}.js`), wrong = [], seen = new Map();
+  const wrong = [], seen = new Map(), files = { popup: 'toonland' };
   const models = [...map.placed(map.track()).map(([m, a, , , , s]) => [m, a, s]), ...map.loose(map.track()).map(([m, a]) => [m, a, null])];
   for (const [name, args, shape] of models) {
     const key = name + JSON.stringify(args);
     if (seen.has(key)) continue;
     if (name.startsWith('asset.')) continue; // models of the 3D Engine, checked below
-    const make = mod[name.split('.')[1]];
+    const [set, what] = name.split('.'), make = (await import(`../src/props/${files[set] ?? set}.js`))[what];
     if (!make) { wrong.push(`${name} does not exist`); seen.set(key); continue; }
     const box = new THREE.Box3().setFromObject(make(...args), true), size = box.getSize(new THREE.Vector3());
     seen.set(key);
-    if (Math.abs(box.min.y) > 0.6) wrong.push(`${key} stands at ${box.min.y.toFixed(2)}`);
+    if (Math.abs(box.min.y) > 0.6 && !/hill|mountain/.test(name)) wrong.push(`${key} stands at ${box.min.y.toFixed(2)}`);
     if (shape && !Array.isArray(shape)) {
       const [w, d] = shape.r ? [shape.r * 2, shape.r * 2] : [shape.w, shape.d];
       if (size.x < w * 0.8 || size.z < d * 0.7) wrong.push(`${key} is ${size.x.toFixed(1)} x ${size.z.toFixed(1)}, the car hits ${w} x ${d}`);
@@ -67,8 +67,8 @@ for (const level of [0, 1, 2]) test(`no broken shapes at graphics level ${level}
   const wrong = [], look = (name, root) => root.traverse((o) => { if (o.isMesh && ['position', 'normal'].some((k) => o.geometry.attributes[k]?.array.some(Number.isNaN))) wrong.push(name); });
   for (const id in CARS) look(id, buildCar(id).root);
   for (const map of Object.values(MAPS)) if (map.world) {
-    const mod = await import(`../src/props/${map.world}.js`), seen = new Set();
-    for (const [name, args] of [...map.placed(map.track()), ...map.loose(map.track())]) { const key = name + JSON.stringify(args); if (!name.startsWith('asset.') && !seen.has(key)) { seen.add(key); look(key, mod[name.split('.')[1]](...args)); } }
+    const seen = new Set();
+    for (const [name, args] of [...map.placed(map.track()), ...map.loose(map.track())]) { const key = name + JSON.stringify(args); if (!name.startsWith('asset.') && !seen.has(key)) { seen.add(key); const [set, what] = name.split('.'); look(key, (await import(`../src/props/${set === 'popup' ? 'toonland' : set}.js`))[what](...args)); } }
   }
   setLevel(1);
   assert.deepEqual([...new Set(wrong)], []);

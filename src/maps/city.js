@@ -7,7 +7,7 @@ const lamp = (x, z, turn) => ['playroom.streetLamp', [], x, z, turn, { r: 1.6, h
 export const city = makeMap({
   id: 'city', world: 'playroom', mood: 'day', name: 'Block City', about: 'A street circuit: square corners, tall towers and a skyway.', laps: 2, exposure: 0.56, scale: 1.6,
   size: [285, 208], half: 9.5, walled: true, bank: 0.05, pads: [0.02, 0.3, 0.95],
-  points: streets([
+  beside: along('playroom2', 0.12), points: streets([
     [-60, 170], [243, 170], [243, 112], [180, 112], [180, 54], [243, 54], [243, -16], [150, -16], [150, -80], [234, -80], [234, -176], // downtown
     [150, -176, 4], [90, -176, 11], [0, -176, 12], [-100, -176, 11], [-170, -176, 5], [-243, -176], // the skyway
     [-243, -112], [-172, -112], [-172, -48], [-243, -48], [-243, 18], [-104, 18], [-104, -108], [90, -108], [90, -44], [-20, -44], [-20, 34], // the old town

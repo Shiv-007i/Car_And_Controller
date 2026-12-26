@@ -1,11 +1,13 @@
 import { arc } from '../track.js';
 import { makeMap } from './build.js';
+import { along } from './extras.js';
 
 const GATE = [{ w: 23, d: 50, h: 40, dx: -24.4 }, { w: 23, d: 50, h: 40, dx: 24.4 }]; // the castle, either side of its gateway
 
 export const beach = makeMap({
   id: 'beach', world: 'beach', mood: 'day', scale: 1.7, name: 'Sandcastle Bay', about: 'Wide sweeping bends at full speed, straight through the castle.', laps: 2, exposure: 0.66,
   size: [265, 172], half: 9.5, bank: 0.2, pads: [0.02, 0.383, 0.985],
+  beside: along('beach2', 0.07),
   points: [
     [-90, 140], [0, 140], [80, 140], [140, 128], [180, 98], [222, 90], [240, 54], [218, 20], [182, 10], [168, -20], [196, -50], [234, -76], [230, -120], [190, -142], // along the towels
     [146, -126], [112, -100], [70, -102], [40, -118], [0, -122], [-50, -122], [-100, -134], [-150, -146], [-202, -128], [-224, -86], [-200, -50], [-156, -56], [-120, -84], // through the castle, round the palm

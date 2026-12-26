@@ -6,8 +6,9 @@ import { MAPS } from '../maps/index.js';
 import { Loose, startPhysics } from './loose.js';
 import { ROAD, buildPads, buildRails, buildRoad, startGate, wedge } from './road.js';
 
-const PROPS = { playroom: () => import('../props/playroom.js'), kitchen: () => import('../props/kitchen.js'), garden: () => import('../props/garden.js'), beach: () => import('../props/beach.js'), winter: () => import('../props/winter.js'), shrine: () => import('../props/shrine.js') };
-const DRESS = { playroom: () => import('./playroom.js'), kitchen: () => import('./kitchen.js'), garden: () => import('./garden.js'), beach: () => import('./beach.js'), winter: () => import('./winter.js'), shrine: () => import('./shrine.js') };
+const PROPS = { playroom: () => import('../props/playroom.js'), kitchen: () => import('../props/kitchen.js'), garden: () => import('../props/garden.js'), beach: () => import('../props/beach.js'), winter: () => import('../props/winter.js'), shrine: () => import('../props/shrine.js'), popup: () => import('../props/toonland.js') };
+const MORE = { edo: () => import('../props/edo.js'), edotown: () => import('../props/edotown.js'), toontown: () => import('../props/toontown.js'), kitchen2: () => import('../props/kitchen2.js'), playroom2: () => import('../props/playroom2.js'), beach2: () => import('../props/beach2.js'), garden2: () => import('../props/garden2.js'), winter2: () => import('../props/winter2.js'), playroom: () => import('../props/playroom.js') }; // sets that only some maps use
+const DRESS = { playroom: () => import('./playroom.js'), kitchen: () => import('./kitchen.js'), garden: () => import('./garden.js'), beach: () => import('./beach.js'), winter: () => import('./winter.js'), shrine: () => import('./shrine.js'), popup: () => import('./popup.js') };
 const CHUNK = 170; // props are merged in squares of this size, so what is out of sight is not drawn
 
 /** Says whether a spot stays `gap` away from the road. Asked a quarter of a million times for a meadow, so the road is sorted into squares first. */
@@ -29,8 +30,9 @@ export async function loadWorld(id) {
     const { buildDesk } = await import('./desk.js'), desk = buildDesk(scene, track, solids);
     return { scene, map, track, solids, sun: desk.sun, wet: desk.road.wet, dry: desk.road.dry, screens: desk.dominoes, loose: desk.loose, update: desk.update };
   }
-  const [props, { dress }] = await Promise.all([PROPS[map.world](), DRESS[map.world]()]);
-  const model = (name, args) => props[name.split('.')[1]](...args);
+  const sets = new Set([...map.placed(track), ...map.loose(track)].map(([name]) => name.split('.')[0]).filter((set) => set !== map.world && MORE[set]));
+  const [props, { dress }, ...more] = await Promise.all([PROPS[map.world](), DRESS[map.world](), ...[...sets].map((set) => MORE[set]().then((m) => [set, m]))]), others = Object.fromEntries(more);
+  const model = (name, args) => { const [set, what] = name.split('.'); return (others[set] ?? props)[what](...args); };
   const clear = clearOf(track);
   const { sun, road = {}, lamps = [], tick, look: watch } = await dress({ scene, map, track, solids, clear, night: map.mood === 'night' });
   const look = { ...ROAD, ...road };

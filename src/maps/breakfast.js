@@ -1,10 +1,12 @@
 import { makeMap } from './build.js';
+import { along } from './extras.js';
 
 const jar = (x, z, seed) => ['kitchen.spiceJar', [seed], x, z, seed, { r: 4.5, h: 13 }];
 
 export const breakfast = makeMap({
   id: 'breakfast', world: 'kitchen', mood: 'day', name: 'Breakfast Rush', about: 'Weave along the counter edge, then fly over the whole kitchen.', laps: 2, exposure: 0.78, scale: 1.75,
   size: [285, 106], half: 8.5, bank: 0.16, pads: [0.02, 0.752, 0.91],
+  beside: along('kitchen2', 0.13),
   points: [
     [-60, -86], [-120, -86], [-180, -84], [-232, -74], [-258, -36], [-242, 4], [-258, 44], [-236, 80], [-194, 82], [-164, 58], [-124, 50], [-92, 76], [-50, 86], [-16, 58], [24, 50], [56, 76], [96, 86], [130, 62], // round the toaster and down the wave
     [168, 58], [204, 80], [248, 74], [266, 38], [254, 0], [236, -34], [198, -44], [160, -32], [122, -18], [84, -38], [48, -20], [10, -40], [-28, -28], [-66, -28], [-88, 6], [-60, 30], // back through the jars

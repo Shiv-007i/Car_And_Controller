@@ -1,4 +1,4 @@
-// Twelve tracks in seven worlds. The order is the order on the menu.
+// Fourteen tracks in eight worlds. The order is the order on the menu.
 import { beach } from './beach.js';
 import { breakfast } from './breakfast.js';
 import { city } from './city.js';
@@ -8,7 +8,9 @@ import { garden } from './garden.js';
 import { kitchen } from './kitchen.js';
 import { playroom } from './playroom.js';
 import { shore } from './shore.js';
+import { castle } from './castle.js';
+import { popup } from './popup.js';
 import { maple, shrine } from './shrine.js';
 import { winter } from './winter.js';
 
-export const MAPS = { desk, shrine, playroom, beach, garden, kitchen, winter, city, shore, firefly, breakfast, maple };
+export const MAPS = { desk, castle, popup, shrine, playroom, beach, garden, kitchen, winter, city, shore, firefly, breakfast, maple };

@@ -1,8 +1,10 @@
 import { makeMap } from './build.js';
+import { along } from './extras.js';
 
 export const shore = makeMap({
   id: 'shore', world: 'beach', mood: 'night', name: 'Last Light Shore', about: 'The fastest one. Giant omega bends as the sun goes down.', laps: 2, exposure: 1.2, scale: 1.75,
   size: [300, 184], half: 10, bank: 0.24, pads: [0.02, 0.24, 0.47, 0.981],
+  beside: along('beach2', 0.13),
   points: [
     [-130, 158], [-40, 158], [60, 158], [140, 156], [200, 140], [228, 102], [264, 78], [276, 36], [252, 0], [262, -44], [280, -90], [256, -136], [208, -152], [172, -124], // the coast road
     [152, -76], [176, -30], [182, 26], [154, 78], [104, 102], [56, 86], [48, 42], [74, 0], [82, -50], [60, -104], [14, -134], [-14, -104], [-12, -54], [-28, 0], [-24, 56], // the omegas

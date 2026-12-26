@@ -48,7 +48,7 @@ body[data-screen=lobby] #settings { display: none; }
 /* Between two drivers the code shows during the race too. */
 body[data-screen=race].handover #phone { left: 22px; right: auto; bottom: 20px; } .handover #map { display: none; }
 body:is([data-screen=race]:not(.handover), [data-screen=wait]) #phone, body:is([data-screen=race], [data-screen=wait]) #settings { translate: 0 60px; opacity: 0; visibility: hidden; }
-#settings { position: fixed; z-index: 2; right: clamp(16px, 2.4vw, 36px); bottom: 14px; display: flex; gap: 10px; align-items: center; font-size: 17px; text-shadow: 0 1px 8px var(--night); transition: opacity .3s; } #settings select, #settings button { font-size: 16px; padding: 4px 9px; border: 0; border-radius: 7px; background: var(--paper); box-shadow: 0 2px 0 var(--edge); }
+#settings { position: fixed; z-index: 2; right: clamp(16px, 2.4vw, 36px); bottom: 14px; display: flex; gap: 10px; align-items: center; font-size: 17px; text-shadow: 0 1px 8px var(--night); transition: opacity .3s; } #settings a { color: var(--paper); } #settings select, #settings button { font-size: 16px; padding: 4px 9px; border: 0; border-radius: 7px; background: var(--paper); box-shadow: 0 2px 0 var(--edge); }
 
 #hud { position: relative; z-index: 2; transition: opacity .35s; } body:not([data-screen=race]) #hud { opacity: 0; visibility: hidden; }
 #hud > * { position: fixed; }

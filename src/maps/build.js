@@ -26,11 +26,13 @@ export function aside(track, [hw, hd], taken, x, z, turn, shape) {
  * gates: [model, arguments, share of the lap, shape]: things the road runs through.
  * scale: stretches the whole map, without making the props or the width of the road bigger.
  * scatter: [model, [arguments, arguments, ...], how many, shape, room it needs]: fills empty ground.
+ * beside: [share of the lap, side (1 left, -1 right), units from the middle of the road, model, shape, turn]: big things a driver sees coming; they face the road.
+ * keep: [x, z, radius]: open views, where nothing may be sown.
  * walled: a wall runs round the edge. Without it, cars fall off.
  * loose: [model, arguments, radius, half height, weight, [[x, z, turn], ...]]: things to knock over.
  * kickers: [share of the lap, units left of the middle, width, length, height]: small ramps standing on the road.
  */
-export function makeMap({ size: [hw, hd], half, points, bank, pads, kickers = [], gates = [], props, loose = [], scatter = [], scale = 1, walled = false, ...rest }) {
+export function makeMap({ size: [hw, hd], half, points, bank, pads, kickers = [], gates = [], props, loose = [], scatter = [], keep = [], beside = [], scale = 1, walled = false, ...rest }) {
   [hw, hd] = [hw * scale, hd * scale];
   points = points.map(([x, z, y]) => [x * scale, z * scale, y]);
   props = props.map(([m, a, x, z, ...more]) => [m, a, x * scale, z * scale, ...more]);
@@ -52,7 +54,13 @@ export function makeMap({ size: [hw, hd], half, points, bank, pads, kickers = []
       all.push([m, a, ...at, turn, shape, y]);
     }
     for (const [m, a, share, shape] of gates) { const p = track.get(share * track.count); taken.push([p.x, p.z, wide(shape)]); all.push([m, a, p.x, p.z, p.heading, shape]); }
+    for (const [share, side, out, m, shape, more = 0] of beside) {
+      const p = track.get(share * track.count), turn = p.heading + Math.PI + side * 0.75 + more, at = aside(track, [hw, hd], taken, p.x + p.tz * side * out, p.z - p.tx * side * out, turn, shape);
+      if (!at || Math.abs(at[0]) > hw - 4 || Math.abs(at[1]) > hd - 4) continue;
+      taken.push([...at, wide(shape)]); all.push([m, [], ...at, turn, shape]);
+    }
     moved = loose.map(([m, a, r, h, w, spots]) => [m, a, r, h, w, spots.map(([x, z, t]) => { const at = aside(track, [hw, hd], taken, x, z, 0, { r: r + 1 }); if (at) taken.push([...at, r + 1]); return at && [...at, t]; }).filter(Boolean)]);
+    for (const [x, z, r] of keep) taken.push([x * scale, z * scale, r * scale]);
     let seed = 4242;
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (const [m, kinds, count, shape, room] of scatter) for (let n = 0, tries = 0; n < count && tries < count * 60; tries++) {

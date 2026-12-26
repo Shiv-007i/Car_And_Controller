@@ -7,7 +7,7 @@ Race wind-up toy cars through giant rooms and gardens. Your Android phone is the
 - **Play with friends:** up to 8 people, each on their own laptop with their own phone. One friend creates a room and shares its six digit code. The others type it on their laptop, connect a phone (scan the QR code, or type the same room code on the phone and tap your name) and press Ready. Everyone sees who has a phone and who is ready, and the host can only start when all are. Points add up from race to race.
 - **Quick race:** meets whoever is online. Computer drivers fill the empty places.
 - **Personal best:** race the ghost of your own fastest lap. It is kept in that browser.
-- **Demo drive:** any of the 12 tracks and 8 cars, with 0 to 7 computer rivals.
+- **Demo drive:** any of the 14 tracks and 8 cars, with 0 to 7 computer rivals.
 
 The tracks are 3 to 5.5 km long at toy scale, with 15 to 27 corners each, and take about a minute to a minute and a half a lap.
 
@@ -86,7 +86,7 @@ Every page is its own HTML file: `index.html`, `tracks.html`, `multiplayer.html`
 - `src/car.js`: how the car drives, slides included. `src/drift-score.js`: the points. All the numbers to tune are in `TUNE`.
 - `src/suspension.js`: the four springs.
 - `src/track.js`: the shape of the road. `src/race.js`: laps and times.
-- `src/maps/`: the 12 tracks, as plain data. `src/world/` and `src/props/`: how they look. Props, shaders and sounds are made in code.
+- `src/maps/`: the 14 tracks, as plain data. `src/world/` and `src/props/`: how they look. Props, shaders and sounds are made in code.
 - `3d/`: the cars, items, wind-up toys and rolling things, modelled in Blender by scripts. `node 3d/make.mjs cars roadster --look` builds one and makes a picture of it in `3d/.work`. It needs Blender 5.1 and the packages of the [3D Engine](https://github.com/Shiv-007i/3D-Engine) (set `ENGINE3D` to its folder). The finished files are in `public/models`, so playing needs neither. `src/models.js` loads them.
 - `src/nature/`: trees, grass, petals and houses of the 3D Engine, all in one wind. They are the engine's `runtime/` files written again in Three's shader language, because this game draws with WebGPU. `node 3d/nature.mjs` takes the finished models over from the engine. The shrine garden (`src/world/shrine.js`) is built from them, and the two garden tracks use the grass.
 - `src/items/`: `course.js` puts boxes and obstacles on any track, `things.js` has the rules, `show.js` draws them. Moving obstacles are worked out from the race clock, so they are never sent over the network.
