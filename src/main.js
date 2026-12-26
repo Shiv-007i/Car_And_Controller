@@ -104,8 +104,12 @@ async function driveOnline(s) {
 function lineUp() {
   if (!field?.me || field.lined === room.state.startAt) return;
   field.lined = room.state.startAt;
-  field.start(Math.max(0, (room.state.startAt - room.now()) / 1000 - 2.9)); // the lights take 2.9 seconds
+  const wait = (room.state.startAt - room.now()) / 1000;
+  field.start(Math.max(0, wait - 2.9)); // the lights take 2.9 seconds
+  if (wait < 0) field.resume(-wait, room.far);
+  room.far = undefined;
   show();
+  if (wait < -5) toast('Welcome back! You carry on where you were', 2200);
 }
 
 /** Out of trouble. In a race the car goes back on the road just before the spot where it is, alone against the clock the lap starts again. */
@@ -269,7 +273,7 @@ keys.onPress = (code, action) => {
 function mute() { const off = sound.toggle(); $('mute').textContent = off ? 'Sound off' : 'Sound on'; if (racing()) toast(off ? 'Sound off' : 'Sound on'); }
 addEventListener('pointerdown', () => sound.unlock());
 
-let held = 0, phoneLost = false;
+let held = 0, phoneLost = false, phoneQuiet = false; // quiet: connected, but nothing comes from it
 function readInput(dt) {
   const k = keys.read(dt), p = phones.input(SEAT), now = p?.buttons ?? 0, pressed = now & ~held;
   held = now;
@@ -293,7 +297,7 @@ phoneCard(phones);
 /** Tell the room how this player steers, whenever that changed. */
 let byKeys = false;
 function tellWheel() {
-  const how = phones.seats.size ? 'phone' : byKeys ? 'keys' : null;
+  const how = phones.seats.size && !phoneQuiet ? 'phone' : byKeys ? 'keys' : null;
   if (room?.me && (room.me.wheel !== how || room.toldCode !== phones.room)) { room.toldCode = phones.room; room.say({ t: 'wheel', how, code: phones.room }); }
 }
 phones.addEventListener('room', tellWheel);
@@ -302,8 +306,10 @@ $('use-keys').onclick = () => { byKeys = true; tellWheel(); };
 const CARDS = { car: (by) => changeCar(by), kick: (id) => room.say({ t: 'kick', id }) };
 /** Between two drivers: the code shows, and in a race against others the computer keeps the car going. */
 function handOver(on) { document.body.classList.toggle('handover', on); if (field) field.auto = on && racing() && mode !== 'best' && field.racers.length > 1; }
-phones.addEventListener('join', (e) => { phoneLost = false; const next = field?.auto; handOver(false); tellWheel(); sound.play('join'); if (racing()) toast(next ? 'You have the wheel!' : e.detail.back ? 'Welcome back' : 'Phone connected'); phones.buzz(SEAT, [30, 40, 60]); });
-phones.addEventListener('leave', (e) => { phoneLost = racing(); if (racing()) handOver(e.detail.bye); if (racing() && !field.auto) document.body.classList.add('handover'); tellWheel(); if (racing()) toast(field.auto ? 'The computer drives. Next phone, please' : e.detail.bye ? 'Next phone, please' : 'Phone lost. Car stopping'); });
+phones.addEventListener('join', (e) => { phoneLost = phoneQuiet = false; const next = field?.auto; handOver(false); tellWheel(); sound.play('join'); if (racing()) toast(next ? 'You have the wheel!' : e.detail.back ? 'Welcome back' : 'Phone connected'); phones.buzz(SEAT, [30, 40, 60]); });
+phones.addEventListener('leave', (e) => { phoneLost = racing(); phoneQuiet = false; if (racing()) handOver(true); tellWheel(); if (racing()) toast(e.detail.bye ? 'Next phone, please' : `Phone lost. ${field.auto ? 'The computer drives' : 'Car stopping'}. Scan the code to go on`, 3000); });
+phones.addEventListener('quiet', () => { phoneQuiet = true; phoneLost = racing(); if (racing()) handOver(true); tellWheel(); if (racing()) toast('Your phone is not answering. Trying again, or scan the code', 3500); });
+phones.addEventListener('back', () => { phoneQuiet = phoneLost = false; handOver(false); tellWheel(); if (racing()) toast('Phone is back. You have the wheel!'); });
 phones.addEventListener('replaced', () => { $('busy').textContent = 'The phone moved to another tab of this game.'; });
 
 // ---------- menus ----------
@@ -330,7 +336,7 @@ function nameLevel() { $('graphics').options[0].textContent = Q.auto ? `Auto (${
 
 function enterRoom(where) {
   $('busy').textContent = 'Finding your room…';
-  room = new Room({ name: pick.name, car: pick.car, where });
+  room = new Room({ name: pick.name, car: pick.car, where, back: asked.has('back') });
   room.addEventListener('end', (e) => { room = null; away(`/multiplayer?why=${e.detail.why}`); });
   room.addEventListener('line', (e) => { if (racing()) { if (!e.detail.up) toast('Connection lost. Reconnecting…', 2500); } else $('busy').textContent = e.detail.up ? '' : 'Connection lost. Reconnecting…'; if (e.detail.up) room.toldCode = null; });
   room.addEventListener('item', ({ detail: m }) => { if (field?.things && field.lined) field.things.hear(m, (m.at - field.lined) / 1000); });
@@ -342,7 +348,9 @@ function leaveRoom() { room?.leave(); room = null; away('/multiplayer'); }
 function follow(was) {
   const s = room.state, inRace = field?.me && racing();
   if (!was) { history.replaceState(null, '', `/race?room=${s.code}`); $('busy').textContent = ''; }
-  if (s.phase === 'loading' && was?.phase !== 'loading') { goTo('lobby'); $('lobby-news').textContent = 'Getting everyone ready…'; $('ready').hidden = true; driveOnline(s); return; }
+  // Back after a reload or a lost line, while the race is on.
+  const missed = s.phase === 'racing' && !field?.things && room.me?.racing && !s.results.some((r) => r.id === s.you);
+  if ((s.phase === 'loading' && was?.phase !== 'loading') || (missed && !was)) { goTo('lobby'); $('lobby-news').textContent = 'Getting everyone ready…'; $('ready').hidden = true; driveOnline(s); return; }
   if (s.phase === 'racing' && field?.me && s.seats.some((p) => p.id === s.you && p.racing) && field.racers.length > 1) {
     if (!inRace && field.lined !== s.startAt) lineUp();
     finished = s.results.map((r) => r.id);
@@ -416,7 +424,7 @@ function slowThings(lapTime) {
   if (racing()) {
     showHud({ race, car: body, laps: field.laps, order: field.order(finished), me, best: best?.time, gap: ghost && best && race.phase === 'racing' && race.mark > 5 ? best.gap(lapTime, race.mark) : null, finished });
     minimap.draw(field.racers, me);
-    if (clock - nagged > 2.5 && race.phase === 'racing' && (race.wrong > 0.8 || race.lost > 2.5)) { nagged = clock; toast(race.wrong > 0.8 ? 'Wrong way' : 'Get back on the track'); }
+    if (clock - nagged > 2.5 && race.phase === 'racing' && (race.wrong > 0.8 || race.lost > 0.7)) { nagged = clock; toast(race.wrong > 0.8 ? 'Wrong way' : 'Get back on the track'); }
     if (document.body.classList.contains('numbers')) numbers(body);
   } else if (s === 'lobby' && room?.state?.autoAt) showLobby(room, room.leads, room.now(), CARDS);
   const place = field.order(finished).indexOf(me) + 1, action = { lobby: $('ready').hidden || $('ready').disabled ? 'Wait' : $('ready').textContent, results: $('again').hidden ? 'Wait' : $('again').textContent }[s] ?? 'Wait';
@@ -450,7 +458,7 @@ async function begin() {
   last = performance.now();
   for (let i = 0; i < 6; i++) { await new Promise((r) => requestAnimationFrame(r)); frame(performance.now()); }
   // Then see how fast this computer really is, and give it the picture it deserves.
-  loading = loading.then(async () => { for (let i = 0; i < 3 && await engine.fitComputer(() => frame(performance.now())); i++) { $('loading-tip').textContent = `Tuning the picture for this computer: ${Q.name}`; minimap = new MiniMap(engine.world.track); field = null; if (mode === 'online') parade(); else stand(); } });
+  loading = loading.then(async () => { if (field?.me) for (let i = 0; i < 3 && await engine.fitComputer(() => frame(performance.now())); i++) { $('loading-tip').textContent = `Tuning the picture for this computer: ${Q.name}`; minimap = new MiniMap(engine.world.track); field = null; if (mode === 'online') parade(); else stand(); } });
   await loading;
   nameLevel();
   engine.renderer.setAnimationLoop(frame);

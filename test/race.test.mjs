@@ -64,11 +64,11 @@ test('a car that skips a piece is sent back to where it left, and then the lap c
   }
 });
 test('running wide or clipping a corner is forgiven', () => {
-  const race = begin(); follow(race, -6, 200); for (let i = 0; i < 30; i++) race.step(beside(200, 20), 0.1); follow(race, 255, track.count + 3);
+  const race = begin(); follow(race, -6, 200); for (let i = 0; i < 15; i++) race.step(beside(200, 8), 0.1); follow(race, 224, track.count + 3);
   assert.deepEqual(names(race), ['lap']);
 });
 test('a car that cannot come back is put on the road 15 units before the spot where it left, in the same lap', () => {
-  const trouble = { 'far away': [away, 1], 'off for long': [beside(300, 12), 50], 'stuck beside the road': [beside(300, 12, 0), 20] };
+  const trouble = { 'far away': [away, 1], 'off for long': [beside(300, 8), 30], 'stuck beside the road': [beside(300, 8, 0), 15] };
   for (const [why, [car, steps]] of Object.entries(trouble)) {
     const race = begin(); follow(race, -6, track.count + 300); names(race); const { clock, lapStart } = race;
     for (let i = 0; i < steps - 1; i++) race.step(car, 0.1);
@@ -134,4 +134,15 @@ test('steering help never fights a player who steers hard, and is off outside th
   assert.equal(help(0.5, car, race), 0.5);
   race.phase = 'racing';
   assert.ok(help(1, car, race) > 0.4 && help(-1, car, race) < -0.4);
+});
+test('driving beside or below the road gets nobody further', async () => {
+  const { MAPS } = await import('../src/maps/index.js'), city = MAPS.playroom, road = city.track(), high = road.at.findIndex((p, i) => p.y > 2 && p.y < 4 && road.get(i + 60).y > 1.2);
+  const cheat = (t, from, side, y) => { const race = new Race(t, 3); race.phase = 'racing'; race.mark = from; let lost = 0; for (let i = 0; i < 600; i++) { const p = t.get(from + i * 0.3); race.step({ x: p.x + p.tz * side, z: p.z - p.tx * side, y, grounded: true, vx: p.tx * 40, vz: p.tz * 40 }, 0.02); if (race.events.splice(0).some((e) => e.type === 'lost')) { lost++; break; } } return { gained: race.mark - from, lost }; };
+  for (const [name, r] of Object.entries({ beside: cheat(track, 300, track.half + 4, 0), 'under the raised road': cheat(road, high, 0, 0) })) assert.ok(r.lost === 1 && r.gained < 12, `${name}: ${JSON.stringify(r)}`);
+  // Dipping back onto the road for a moment does not start the patience again.
+  const race = new Race(track, 3); race.phase = 'racing'; race.mark = 300; let at = 300, sent = false; for (let i = 0; i < 400 && !sent; i++) { at += 0.3; const p = track.get(at), side = i % 60 < 12 ? 0 : track.half + 4; race.step({ x: p.x + p.tz * side, z: p.z - p.tx * side, y: 0, grounded: true, vx: p.tx * 40, vz: p.tz * 40 }, 0.02); sent = race.events.splice(0).some((e) => e.type === 'lost'); } assert.ok(sent);
+});
+test('a race can be joined again where it was left', () => {
+  const race = new Race(track, 3); race.start(); race.resume(70, 2, 400); assert.deepEqual([race.phase, race.lap, race.mark, race.clock, race.lapStart], ['racing', 2, 400, 70, 70]);
+  const late = new Race(track, 3); late.start(); late.resume(4); assert.deepEqual([late.lap, late.mark, late.lapStart], [1, late.behind, 0]);
 });

@@ -70,11 +70,11 @@ export class Track {
    * y: leave out bits of road far above or below, such as a bridge overhead. Ramps standing on the road are less than 9 high.
    */
   near(x, z, from, back = 12, ahead = 26, y) {
-    const fits = (above) => above < 9 && above > -2.6;
+    const fits = (above) => above < 9 && above > -1;
     let best = { i: from, off: Infinity };
     for (let k = -back; k <= ahead; k++) {
       const p = this.get(from + k), off = Math.hypot(p.x - x, p.z - z);
-      if (off < best.off && (y === undefined || fits(y - this.surface(p)))) best = { i: from + k, off };
+      if (off < best.off && (y === undefined || fits(y - this.surface(p, Math.max(-this.edge, Math.min(this.edge, (x - p.x) * p.tz - (z - p.z) * p.tx)))))) best = { i: from + k, off };
     }
     return best;
   }

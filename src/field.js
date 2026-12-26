@@ -56,6 +56,9 @@ export class Field {
     for (const r of this.racers) if (r.race) { r.done = false; r.race.start(); r.race.clock = -wait; r.body.nitro = NITRO_CELLS; r.body.reset(r.race.grid()); r.was = pose(r.body); }
   }
 
+  /** The race began `late` seconds ago. far: { id: [lap, mark] }, how far each car had come. */
+  resume(late, far = {}) { this.time = late; for (const r of this.racers) if (r.race) { r.race.resume(late, ...(far[r.id] ?? [])); r.body.reset(far[r.id] ? r.race.rescue(this.world.solids) : r.race.grid(), 2.5); r.was = pose(r.body); } }
+
   /**
    * input: the player's. think(racer): news from the race of a car driven here.
    * clock: the server's time, for far cars. time: seconds since the start, when the server knows better.

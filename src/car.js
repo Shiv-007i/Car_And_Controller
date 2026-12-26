@@ -16,7 +16,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export const TUNE = {
   topSpeed: 64, accel: 54, nitroSpeed: 92, nitroAccel: 130, nitroTime: 1.5,
-  reverseSpeed: 16, brake: 112, coast: 12, offRoad: 0.78,
+  reverseSpeed: 16, brake: 112, coast: 12, offRoad: 0.55,
   turn: 2.7, turnAtTop: 1.45, grip: 9.5, // turn: radians per second at full lock, slow and fast
   slideFrom: 20, overAt: 0.9, overFor: 0.3, overFrom: 0.6, // over: how much lock, for how long, and from what share of top speed the power breaks the tail loose
   slipOut: 0.1, slipMid: 0.42, slipIn: 0.72, slipHeld: 0.1, // slip angles in radians: steering out, neutral, in; plus holding the pedal

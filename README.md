@@ -61,7 +61,9 @@ M turns sound off, H hides the numbers, Esc goes back.
 
 **Obstacles:** wind-up toys and balls cross the road, hammers swing over it, puddles make you slide. Six bowling pins in one go is a strike and fills a nitro. After a spin nothing can touch you for two seconds. Personal best has no items and no obstacles.
 
-**Off the road:** running wide or cutting a corner is fine. If you fall off, get stuck, stay away for 5 seconds or skip a large piece, the car goes back on the road about 15 metres before the spot where it left, and the lap goes on.
+**Off the road:** running a little wide is fine, but beside the road a car is slow and gets no further. If you fall off, get stuck, stay away for about 3 seconds or skip a piece, the car goes back on the road about 15 metres before the spot where it left, and the lap goes on.
+
+**Lost connections:** a player whose internet drops keeps the seat for three minutes. The page reconnects by itself, and after closing it the Multiplayer page offers **Back to your room**, also in the middle of a race. A phone that stops answering is noticed within 3 seconds: the laptop rebuilds the line, shows the code again, and the computer drives in between.
 
 **Changing drivers:** tap **Hand over** twice on the phone, or press P on the laptop, and the next person scans the code. A second phone can also scan it first and tap **Take over**. In a race against others the computer drives in between.
 

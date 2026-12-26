@@ -6,6 +6,8 @@ export function phoneCard(phones, changed = () => {}) {
   const set = (on) => { document.body.classList.toggle('with-phone', on); changed(on); };
   phones.addEventListener('join', () => set(true));
   phones.addEventListener('leave', () => set(false));
+  phones.addEventListener('quiet', () => set(false)); // the code shows again, for another try
+  phones.addEventListener('back', () => set(true));
   phones.addEventListener('busy', () => { $('link').textContent = 'Too many phones are connected right now. You can still drive with the keyboard.'; });
   phones.addEventListener('room', (e) => show(e.detail.room).catch(() => { $('link').textContent = 'The game server is not answering. Reload the page to try again.'; }));
   $('free').onclick = () => phones.free(0);

@@ -13,7 +13,7 @@ const SEATS = 8, MAP_IDS = Object.keys(MAPS), POINTS = [10, 8, 6, 5, 4, 3, 2, 1]
 const PHONE = /^[A-HJKMNP-Z2-9]{5}$/; // a laptop's code in the phone hub
 const clean = (name) => (typeof name === 'string' ? name.normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14).trim() : '') || 'Racer';
 
-export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPerAddress = 60, maxWrong = 60, loadMs = 25_000, leadMs = 4500, lateMs = 45_000, keepMs = 20_000, autoMs = 25_000 } = {}) {
+export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPerAddress = 60, maxWrong = 60, loadMs = 25_000, leadMs = 4500, lateMs = 45_000, keepMs = 180_000, autoMs = 25_000 } = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
   const rooms = new Map(), addresses = new Map(), now = () => Math.round(performance.now());
   const say = (ws, msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -82,7 +82,9 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     if (s.ws && s.ws !== ws) { s.ws.room = undefined; s.ws.close(4001, 'opened somewhere else'); }
     Object.assign(s, { ws, goneAt: 0 });
     Object.assign(ws, { room, seat });
-    say(ws, { t: 'in', key: s.key, now: now() });
+    // Back in a race that is on: how far everybody had come, so they carry on from there.
+    const far = room.phase === 'racing' ? Object.fromEntries(room.seats.flatMap((p, id) => (p?.racing && p.last ? [[id, [p.last.data[21], p.last.data.readInt16BE(22)]]] : []))) : undefined;
+    say(ws, { t: 'in', key: s.key, now: now(), far });
     if (room.phase !== 'lobby' && !here(room).some((p) => p.racing)) { room.phase = 'results'; return lobby(room); } // everyone left that race: start afresh
     lead(room);
     fill(room);
@@ -245,7 +247,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     for (const r of rooms.values()) {
       if (r.autoAt && t >= r.autoAt) begin(r);
       r.seats.forEach((s, id) => { if (s && !s.bot && !s.ws && t - s.goneAt > keepMs && r.phase !== 'racing') { r.seats[id] = null; fill(r); tell(r); } });
-      if (!here(r).length) { r.emptyAt ||= t; if (t - r.emptyAt > keepMs * 1.5) { clearTimeout(r.timer); rooms.delete(r.code); } } else r.emptyAt = 0;
+      if (!here(r).length) { r.emptyAt ||= t; if (t - r.emptyAt > keepMs) { clearTimeout(r.timer); rooms.delete(r.code); } } else r.emptyAt = 0;
     }
   }, 1000);
   const pulse = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) ws.terminate(); else { ws.alive = false; ws.ping(); } } }, 5000);

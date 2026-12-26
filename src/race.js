@@ -1,10 +1,10 @@
 // Laps, times and the start lights. Knows the car only by where it is.
 const LIGHT = 0.85; // seconds per red light
 const GRID = -6; // track samples behind the line
-const SKIP = 60; // samples (about 90 units). Rejoining further on than this means a piece was missed; less is just running wide
-const WIDE = 6; // units beside the road that still count as on it
+const SKIP = 27; // samples (about 40 units). Rejoining further on than this means a piece was missed; less is just running wide
+const WIDE = 2.5; // units beside the road that still count as on it
 const BACK = 10; // samples (about 15 units) behind the spot where a car left the road: there it is put back
-const FAR = 45, LOST = 5, STUCK = 2; // too far from the road, off it for too long (seconds), or standing still beside it (seconds)
+const FAR = 22, LOST = 3, STUCK = 1.5; // too far from the road, off it for too long (seconds), or standing still beside it (seconds)
 
 export class Race {
   alone = true; // one car starts in the middle of the road
@@ -19,6 +19,8 @@ export class Race {
 
   /** Back to the grid with the same lap number. The race clock keeps running, the lap clock starts again. */
   restartLap() { Object.assign(this, { mark: this.behind, off: 0, lost: 0, still: 0, lapStart: this.clock }); }
+  /** Join a race that is already on: after a reload, a lost line or a slow start. clock: seconds since green. */
+  resume(clock, lap = 1, mark = this.behind) { Object.assign(this, { phase: 'racing', clock, lap, mark, lapStart: lap === 1 && mark <= 0 ? 0 : clock, off: 0, lost: 0, still: 0 }); }
   /** Where to put back a car that cannot return by itself: on the road, a little before the spot where it left. The lap goes on. solids: because a ramp or a book may lie on the road there. */
   rescue(solids) {
     if (this.phase !== 'racing' && this.phase !== 'done') return this.grid();
@@ -62,7 +64,8 @@ export class Race {
     }
     if (i - this.mark > SKIP) { this.events.push({ type: 'lost', cut: true }); return; }
     this.mark = i;
-    this.lost = this.still = 0;
+    this.lost = Math.max(0, this.lost - dt * 0.5); // forgotten slowly, or touching the road now and then would be a way to drive beside it
+    this.still = 0;
     const p = track.get(i), along = car.vx * p.tx + car.vz * p.tz;
     this.wrong = along < -6 ? this.wrong + dt : 0;
     if (car.grounded && off < 4 && track.pads.some((pad) => Math.abs(((i % track.count) + track.count) % track.count - pad) < 3)) car.pushOn();

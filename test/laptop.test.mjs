@@ -15,7 +15,8 @@ define('setInterval', (...a) => every(...a).unref());
 define('location', { protocol: 'http:', host });
 define('sessionStorage', { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; }, removeItem: (k) => { delete kept[k]; } });
 define('WebSocket', class extends WebSocket { constructor(url) { super(url, { origin: `http://${host}` }); lines.push(this); } });
-const { PhoneHost } = await import('../kit/host.js'), { Room } = await import('../src/net/room.js');
+define('localStorage', sessionStorage);
+const { PhoneHost } = await import('../kit/host.js'), { Room, lastRoom } = await import('../src/net/room.js');
 test.after(() => { for (const l of lines) { l.onclose = null; l.terminate(); } hub.close(); races.close(); server.close(); });
 
 /** Everything these events say, in order, and a way to wait for the next one. */
@@ -60,4 +61,20 @@ test('a laptop keeps its seat in the room when its line drops, and hears why it 
   await until(() => mine.delay !== null); assert.ok(Math.abs(mine.now() - performance.now()) < 100, 'one clock for everybody');
   mine.leave();
   const lost = new Room({ name: 'Bob', car: 'scoop', where: '123456' }); assert.equal((await listen(lost, 'end')('end')).why, 'room');
+});
+test('a phone that is connected but says nothing is noticed, and so is its return', async () => {
+  delete kept['tilt-room'];
+  const game = new PhoneHost({ players: 1 }), next = listen(game, 'room', 'join', 'quiet', 'back'), { room } = await next('room'), a = await phone(room); await a.next('seat'); await next('join');
+  assert.equal((await next('quiet')).seat, 0); assert.equal(game.seats.size, 1);
+  const talk = every(() => a.steer(++a.n, 0), 50); a.n = 0; assert.equal((await next('back')).seat, 0); clearInterval(talk);
+});
+test('back in a race after the internet went: same seat, and how far everybody had come', async () => {
+  const mine = new Room({ name: 'Ann', car: 'roadster', where: 'new' });
+  await until(() => mine.me); mine.say({ t: 'wheel', how: 'keys' }); mine.say({ t: 'go' }); await until(() => mine.state.phase === 'loading'); mine.say({ t: 'loaded' }); await until(() => mine.state.phase === 'racing');
+  mine.send([{ id: mine.state.you, x: 1, y: 0, z: 2, heading: 0, vx: 0, vz: 0, yaw: 0, slip: 0, steer: 0, lap: 2, mark: 345 }]); await new Promise((r) => setTimeout(r, 120));
+  const { you, code } = mine.state; mine.ws.onclose = null; mine.ws.terminate(); delete kept['tilt-race-room']; // the whole tab is gone
+  assert.equal(lastRoom.get().room, code);
+  const again = new Room({ name: 'Ann', car: 'roadster', where: code, back: true }); await until(() => again.state);
+  assert.deepEqual([again.state.you, again.state.phase, again.me.racing, again.far[you]], [you, 'racing', true, [2, 345]]);
+  again.leave(); assert.equal(lastRoom.get(), null);
 });

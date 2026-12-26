@@ -12,7 +12,7 @@ const store = { // private tabs can refuse storage; the seat then simply is not 
 export class PhonePad extends EventTarget {
   x = 0; buttons = 0; shakes = 0; seat = null; room = ''; tiltWorks = false; useTouch = false;
   useShake = true; // set to false in games where quick tilting is normal: a fast turn and a shake look alike
-  #n = 0; #center = 0; #bank = 0; #lastSend = 0; #started = false; #retries = 0; #lost = false; #direct = null;
+  #n = 0; #center = 0; #bank = 0; #lastSend = 0; #started = false; #retries = 0; #lost = false; #direct = null; #heard = 0; // heard: the last word from the game
   #filter = new OneEuro(); #shake = new ShakeDetector();
 
   /** Call from a tap: fullscreen, wake lock and vibration all need one. room: the code on the game's screen. take: also when another phone has the seat. */
@@ -23,6 +23,7 @@ export class PhonePad extends EventTarget {
     // iPhones ask the player first, and only listen during the tap itself.
     const asked = [globalThis.DeviceOrientationEvent, this.useShake && globalThis.DeviceMotionEvent].map((e) => e && e.requestPermission?.().catch(() => {}));
     this.#open(); // before asking for fullscreen: some browsers never answer that
+    setInterval(() => this.#check(), 500);
     setInterval(() => this.#send(), 16); // keeps held buttons alive even if the sensor pauses
     try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* still playable */ }
     try { await screen.orientation.lock('landscape'); } catch { /* the page asks them to turn it */ }
@@ -102,7 +103,16 @@ export class PhonePad extends EventTarget {
     old?.close(); // a second attempt never leaves the first one hanging
   }
 
+  /** The game asks twice a second. When it falls silent the line is dead, whatever the browser says: first leave the direct line, then dial again. */
+  #check() {
+    if (this.seat === null || document.visibilityState !== 'visible') return;
+    const silent = performance.now() - this.#heard;
+    if (silent > 2500 && this.#direct?.open) this.#direct.close();
+    if (silent > 5000) { this.#heard = performance.now(); this.#emit('lost', { replaced: false }); this.#open(); }
+  }
+
   #read(msg) {
+    this.#heard = performance.now();
     if (msg.t === 'ping') this.#out({ t: 'pong', id: msg.id });
     else if (msg.t === 'rtc') this.#meet(msg.d);
     else if (msg.t === 'buzz') navigator.vibrate?.(msg.p);

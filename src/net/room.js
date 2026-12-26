@@ -5,14 +5,18 @@ import { pack, unpack } from './wire.js';
 const KEY = 'tilt-race-room'; // this tab's seat, so a reload gets it back
 const seat = { get() { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { if (v) sessionStorage.setItem(KEY, JSON.stringify(v)); else sessionStorage.removeItem(KEY); } catch { /* not remembered */ } } };
 
+const LAST = 'tilt-last-room', KEPT = 170_000; // the server keeps a seat for three minutes
+/** The room this browser was in a moment ago, also after the tab was closed: { room, key }, or null. */
+export const lastRoom = { get() { try { const r = JSON.parse(localStorage.getItem(LAST)); return r && Date.now() - r.at < KEPT ? r : null; } catch { return null; } }, set(v) { try { if (v) localStorage.setItem(LAST, JSON.stringify({ ...v, at: Date.now() })); else localStorage.removeItem(LAST); } catch { /* not remembered */ } } };
+
 export class Room extends EventTarget {
   state = null; rivals = new Map(); offset = 0; delay = null;
-  #samples = []; #asked = null; #tries = 0; #closed = false;
+  #samples = []; #asked = null; #tries = 0; #closed = false; #heard = 0; #down = 0; // heard: the last word from the server. down: since when the line is gone
 
-  /** where: a room number, 'quick' or 'new'. */
-  constructor({ name, car, where }) {
+  /** where: a room number, 'quick' or 'new'. back: return to the seat this browser had there. */
+  constructor({ name, car, where, back = false }) {
     super();
-    const saved = seat.get();
+    const saved = back ? lastRoom.get() : seat.get();
     this.#asked = { t: 'enter', name, car, room: where, key: saved?.room === where ? saved.key : undefined };
     this.#open();
     this.clock = setInterval(() => this.#sync(), 2500);
@@ -21,18 +25,20 @@ export class Room extends EventTarget {
   #open() {
     const ws = this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/race`);
     ws.binaryType = 'arraybuffer';
-    ws.onopen = () => { this.#tries = 0; ws.send(JSON.stringify(this.#asked)); this.#sync(); setTimeout(() => this.#sync(), 250); setTimeout(() => this.#sync(), 600); };
-    ws.onmessage = (e) => (typeof e.data === 'string' ? this.#read(JSON.parse(e.data)) : this.#cars(e.data));
+    this.#heard = performance.now();
+    ws.onopen = () => { this.#tries = this.#down = 0; ws.send(JSON.stringify(this.#asked)); this.#sync(); setTimeout(() => this.#sync(), 250); setTimeout(() => this.#sync(), 600); };
+    ws.onmessage = (e) => { this.#heard = performance.now(); if (ws === this.ws) (typeof e.data === 'string' ? this.#read(JSON.parse(e.data)) : this.#cars(e.data)); };
     ws.onclose = (e) => {
-      if (this.#closed) return;
+      if (this.#closed || ws !== this.ws) return;
       if (e.code === 4001) return this.#end('elsewhere');
-      if (e.code === 4003 || ++this.#tries > 8) return this.#end('lost');
+      this.#down ||= performance.now();
+      if (e.code === 4003 || performance.now() - this.#down > KEPT) return this.#end('lost');
       this.#emit('line', { up: false });
-      setTimeout(() => { if (!this.#closed) this.#open(); }, 600 * this.#tries);
+      setTimeout(() => { if (!this.#closed) this.#open(); }, Math.min(3000, 600 * ++this.#tries));
     };
   }
   #emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
-  #end(why) { this.leave(); this.#emit('end', { why }); }
+  #end(why) { const back = why === 'lost' && lastRoom.get(); this.leave(); if (back) lastRoom.set(back); this.#emit('end', { why }); }
 
   #read(m) {
     if (m.t === 'time') {
@@ -41,12 +47,12 @@ export class Room extends EventTarget {
       if (this.#samples.length > 12) this.#samples.shift();
       const best = this.#samples.reduce((a, b) => (b.rtt < a.rtt ? b : a)); // the quickest answer had the least chance to be delayed
       this.offset = best.offset; this.delay = best.rtt;
-    } else if (m.t === 'in') { this.#asked.key = m.key; if (!this.#samples.length) this.offset = m.now - performance.now(); this.#emit('line', { up: true }); }
+    } else if (m.t === 'in') { this.#asked.key = m.key; this.far = m.far; if (!this.#samples.length) this.offset = m.now - performance.now(); this.#emit('line', { up: true }); }
     else if (m.t === 'item') this.#emit('item', m);
     else if (m.t === 'no') this.#end(m.why);
     else if (m.t === 'room') {
       this.#asked.room = m.code;
-      seat.set({ room: m.code, key: this.#asked.key });
+      seat.set({ room: m.code, key: this.#asked.key }); lastRoom.set({ room: m.code, key: this.#asked.key });
       const was = this.state;
       this.state = m;
       for (const s of m.seats) { const r = this.rivals.get(s.id); if (!r || r.car !== s.car) this.rivals.set(s.id, new Rival(s)); else r.name = s.name; }
@@ -56,7 +62,12 @@ export class Room extends EventTarget {
     }
   }
   #cars(data) { for (const n of unpack(data)) this.rivals.get(n.id)?.hear(n); }
-  #sync() { if (this.ws.readyState === 1) this.ws.send(JSON.stringify({ t: 'time', c: performance.now() })); }
+  #sync() {
+    if (this.state) lastRoom.set({ room: this.#asked.room, key: this.#asked.key }); // still here
+    // Without Wi-Fi a browser can take a minute to notice that the line is dead. Do not wait for it.
+    if (this.ws.readyState < 2 && performance.now() - this.#heard > 7000) { const old = this.ws; this.#down ||= performance.now(); this.#emit('line', { up: false }); this.#open(); old.close(); return; }
+    if (this.ws.readyState === 1) this.ws.send(JSON.stringify({ t: 'time', c: performance.now() }));
+  }
 
   /** The server's clock, in ms. */
   now() { return performance.now() + this.offset; }
@@ -68,7 +79,7 @@ export class Room extends EventTarget {
   leave() {
     if (this.#closed) return;
     this.say({ t: 'leave' });
-    seat.set(null);
+    seat.set(null); lastRoom.set(null);
     this.#closed = true;
     clearInterval(this.clock);
     this.ws.close();

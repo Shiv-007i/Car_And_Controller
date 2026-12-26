@@ -3,6 +3,7 @@ import { Direct } from './direct.js';
 
 export const BUTTON = { A: 1, B: 2, C: 4, D: 8, E: 16, F: 32, G: 64 }; // right thumb, left thumb, then small ones
 
+const QUIET_MS = 3000; // a phone silent for so long has a problem its player should know about
 const SILENT_MS = 250; // no news for this long means let go of everything
 const KEY = 'tilt-room';
 
@@ -65,7 +66,7 @@ export class PhoneHost extends EventTarget {
       const known = this.seats.get(msg.seat);
       if (msg.direct && known?.direct?.open) { known.gone = false; return; } // never really left
       known?.direct?.close();
-      const s = { n: -1, x: 0, buttons: 0, shakes: null, at: -1e9, rtts: [], sent: new Map(), rate: 0, count: 0, tries: 0, gone: false };
+      const s = { n: -1, x: 0, buttons: 0, shakes: null, at: -1e9, rtts: [], sent: new Map(), rate: 0, count: 0, tries: 0, gone: false, since: performance.now(), quiet: false };
       this.seats.set(msg.seat, s);
       this.#link(msg.seat, s);
       this.#emit('join', { seat: msg.seat, back: msg.back });
@@ -91,6 +92,10 @@ export class PhoneHost extends EventTarget {
   #ping() {
     const now = performance.now();
     for (const [seat, s] of this.seats) {
+      const silent = now - Math.max(s.at, s.since);
+      if (silent > 1500 && s.direct?.open) s.direct.close(); // a line can look open and be dead: talk through the server, and build a new one
+      if (!this.seats.has(seat)) continue;
+      if (silent > QUIET_MS !== s.quiet) { s.quiet = !s.quiet; this.#emit(s.quiet ? 'quiet' : 'back', { seat }); }
       s.rate = s.count * 2;
       s.count = 0;
       const id = Math.random().toString(36).slice(2, 8);
