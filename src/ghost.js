@@ -1,6 +1,6 @@
 // Your best lap, kept on this computer and driven again by a ghost.
 const EVERY = 0.05, STEP = 6; // seconds between notes, numbers in each note
-const VERSION = 2; // raised when the roads change: an old ghost would drive through the scenery
+const VERSION = 2, NEWER = { popup: 3, castle: 3 }, version = (map) => NEWER[map] ?? VERSION; // raised when a road changes: an old ghost would drive through the scenery
 const KEY = (map) => `tilt-best-${map}`;
 const pack = (v, k) => Math.max(-32767, Math.min(32767, Math.round(v * k)));
 
@@ -40,11 +40,11 @@ const text = (notes) => { const b = new Uint8Array(notes.buffer, notes.byteOffse
 const numbers = (s) => { const raw = atob(s), b = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) b[i] = raw.charCodeAt(i); return new Int16Array(b.buffer); };
 
 export function saveBest(map, { time, car, notes, marks }) {
-  try { localStorage.setItem(KEY(map), JSON.stringify({ v: VERSION, time, car, marks, notes: text(notes) })); } catch { /* full or private: it lasts until the page closes */ }
+  try { localStorage.setItem(KEY(map), JSON.stringify({ v: version(map), time, car, marks, notes: text(notes) })); } catch { /* full or private: it lasts until the page closes */ }
 }
 export function loadBest(map) {
   try {
     const b = JSON.parse(localStorage.getItem(KEY(map)));
-    return b?.v === VERSION && b.time > 0 ? new Ghost({ ...b, notes: numbers(b.notes) }) : null;
+    return b?.v === version(map) && b.time > 0 ? new Ghost({ ...b, notes: numbers(b.notes) }) : null;
   } catch { return null; }
 }

@@ -149,3 +149,6 @@ test('a race can be joined again where it was left', () => {
 test('down from a bridge onto another part of the road, further back or further on: put back on the bridge', () => {
   for (const [from, to] of [[900, 300], [300, 900]]) { const race = begin(); race.mark = from; race.step(away, 0.02); names(race); const p = track.get(to); race.step({ x: p.x, z: p.z, y: 0, grounded: true, vx: 1, vz: 1 }, 0.02); assert.equal(names(race).at(-1), 'lost'); race.rescue(solids); assert.equal(race.mark, from - 10); }
 });
+test('no turn of the newest tracks is so tight that cars nearly stop in it', async () => {
+  const { MAPS } = await import('../src/maps/index.js'); for (const id of ['castle', 'popup']) { const t = MAPS[id].track(), i = t.at.reduce((a, p, k) => (Math.abs(p.bend) > Math.abs(t.at[a].bend) ? k : a), 0); assert.ok(1 / Math.abs(t.at[i].bend) > 36, `${id}: radius ${(1 / Math.abs(t.at[i].bend)).toFixed(0)} at ${(i / t.count * 100).toFixed(0)}%`); }
+});

@@ -88,6 +88,7 @@ Every page is its own HTML file: `index.html`, `tracks.html`, `multiplayer.html`
 - `src/track.js`: the shape of the road. `src/race.js`: laps and times.
 - `src/world/loose.js`: pins, toy blocks and everything else that can be knocked over, with real physics (Rapier). `src/maps/extras.js`: the big things beside the older roads.
 - **Hunting bugs:** `node test/pipeline.mjs` runs a tester and a judge. The tester runs all tests, tries to cheat on every map and lets computers race with all obstacles. The judge (Gemini) reads the code that changed since the last push and explains what the tester saw. Both write into `.gemini-team/report.md`. `--no-judge` leaves Gemini out.
+- `node test/turns.mjs popup` checks every turn of a track with three kinds of players, `node test/turn-photos.mjs popup turns.jpg` takes a picture of each.
 - `node test/cheat.mjs` drives every track honestly, then beside the road, and says where that pays. `/test/gallery.html?file=edo` shows all models of a file.
 - `src/maps/`: the 14 tracks, as plain data. `src/world/` and `src/props/`: how they look. Props, shaders and sounds are made in code.
 - `3d/`: the cars, items, wind-up toys and rolling things, modelled in Blender by scripts. `node 3d/make.mjs cars roadster --look` builds one and makes a picture of it in `3d/.work`. It needs Blender 5.1 and the packages of the [3D Engine](https://github.com/Shiv-007i/3D-Engine) (set `ENGINE3D` to its folder). The finished files are in `public/models`, so playing needs neither. `src/models.js` loads them.
