@@ -1,6 +1,6 @@
 // Giant Christmas table and sugar-snow props, made in code.
 import * as THREE from 'three/webgpu';
-import { box, cyl, lathe, mesh, paint, roundedRectOutline, slab, starOutline, taper, wire } from '../shapes.js';
+import { box, cyl, lathe, mesh, paint, slab, starOutline, taper, wire } from '../shapes.js';
 
 const ball = (r, n = 14) => new THREE.SphereGeometry(r, n, Math.max(6, n >> 1));
 const torus = (R, r, segs = 12, sides = 24) => new THREE.TorusGeometry(R, r, segs, sides);
@@ -193,7 +193,7 @@ function makePenguin({ scale, bodyColor, scarfColor, hatType, hatColor, hatTrim 
   if (hatType === 'tophat') {
     g.add(mesh(cyl(2.65 * scale, 2.65 * scale, 0.34 * scale, 20), hatMat, 0, crownY + 0.15 * scale, 0));
     g.add(mesh(cyl(1.92 * scale, 1.85 * scale, 0.68 * scale, 20), trimMat, 0, crownY + 0.65 * scale, 0));
-    g.add(mesh(cyl(2.08 * scale, 1.85 * scale, 2.75 * scale, 20), hatMat, 0, crownY + 2.35 * scale, 0));
+    g.add(mesh(cyl(2.08 * scale, 1.85 * scale, 2.95 * scale, 20), hatMat, 0, crownY + 2.45 * scale, 0));
   } else if (hatType === 'beanie') {
     const cuff = mesh(torus(1.95 * scale, 0.52 * scale, 12, 20), trimMat, 0, crownY + 0.25 * scale, 0);
     cuff.rotation.x = Math.PI / 2;
@@ -303,10 +303,10 @@ export function snowGlobe() {
 
   // Miniature fir trees around the cottage
   const treeSpecs = [
-    { x: 4.35, z: -1.8, s: 1.45, c: PAL.pineA },
+    { x: 4.35, z: -1.8, s: 1.4, c: PAL.pineA },
     { x: 4.75, z: 2.35, s: 1.12, c: PAL.pineB },
-    { x: -5.35, z: 1.75, s: 1.3, c: PAL.pineC },
-    { x: -4.45, z: -4.1, s: 1.18, c: PAL.pineA },
+    { x: -5.65, z: 2.3, s: 1.15, c: PAL.pineC },
+    { x: -4.8, z: -4.3, s: 1.12, c: PAL.pineA },
   ];
   for (const ts of treeSpecs) {
     const t = makeMiniTree(ts.s, ts.c);
@@ -371,13 +371,13 @@ export function snowGlobe() {
 export function giftPile() {
   const g = new THREE.Group();
 
-  // Box A (large crimson base, left): [-16.0, +0.2] in X, [-10.4, +3.2] in Z, [0, 10.8] in Y
+  // Box A (large crimson base, left): [-16.0, +0.4] in X, [-10.4, +3.2] in Z, [0, 10.8] in Y
   const boxA = makePresent({
-    w: 15.2, h: 10.8, d: 12.0,
+    w: 14.6, h: 10.8, d: 12.0,
     bodyColor: PAL.red, ribbonColor: PAL.gold,
-    hasLid: true, topBow: false, bowPos: [4.2, 10.88, 3.2], bowScale: 0.9,
+    hasLid: true, topBow: false, bowPos: [4.8, 10.92, 3.5], bowScale: 0.78,
   });
-  boxA.position.set(-8.0, 0, -3.6);
+  boxA.position.set(-7.8, 0, -3.6);
   boxA.rotation.y = 0.12;
   g.add(boxA);
 
@@ -385,7 +385,7 @@ export function giftPile() {
   const boxB = makePresent({
     w: 12.2, h: 13.4, d: 11.4,
     bodyColor: PAL.green, ribbonColor: PAL.red,
-    hasLid: true, topBow: false, bowPos: [-3.4, 13.48, 3.2], bowScale: 0.88,
+    hasLid: true, topBow: false, bowPos: [-3.9, 13.52, 3.5], bowScale: 0.78,
   });
   boxB.position.set(8.6, 0, -3.8);
   boxB.rotation.y = -0.15;
@@ -401,23 +401,23 @@ export function giftPile() {
   boxC.rotation.y = 0.04;
   g.add(boxC);
 
-  // Box D (warm cream-gold present stacked cleanly on Box A's back-left area, y = 10.8..21.2)
+  // Box D (warm cream-gold present stacked cleanly on Box A, y = 10.9..21.2)
   const boxD = makePresent({
-    w: 8.8, h: 7.8, d: 8.2,
+    w: 8.6, h: 7.8, d: 8.0,
     bodyColor: PAL.cream, ribbonColor: PAL.berry,
-    hasLid: true, topBow: true, bowScale: 1.1,
+    hasLid: true, topBow: true, bowScale: 1.05,
   });
-  boxD.position.set(-9.4, 10.8, -4.4);
+  boxD.position.set(-9.4, 10.9, -4.4);
   boxD.rotation.y = -0.22;
   g.add(boxD);
 
   // Box E (berry-magenta present stacked cleanly on Box B, reaching y = 26.0 with tall gold bow)
   const boxE = makePresent({
-    w: 8.6, h: 10.4, d: 8.2,
+    w: 8.4, h: 10.4, d: 8.0,
     bodyColor: PAL.berry, ribbonColor: PAL.gold,
-    hasLid: false, topBow: true, bowScale: 1.28,
+    hasLid: false, topBow: true, bowScale: 1.24,
   });
-  boxE.position.set(8.5, 13.4, -3.9);
+  boxE.position.set(8.7, 13.5, -4.2);
   boxE.rotation.y = 0.24;
   g.add(boxE);
 
@@ -609,7 +609,6 @@ export function sleigh() {
     [-15.2, 8.5],
   ];
   const topRimXY = [
-    [11.5, 14.3],
     [14.2, 13.8],
     [11.5, 14.3],
     [7.2, 10.5],
@@ -617,7 +616,7 @@ export function sleigh() {
     [-4.8, 11.2],
     [-11.5, 14.6],
     [-16.8, 17.2],
-  ].slice(1);
+  ];
 
   for (const sz of [-1, 1]) {
     const panelZ = sz > 0 ? 5.8 : -6.65;
@@ -960,7 +959,7 @@ export function cocoa() {
     chip.scale.set(1, 0.62, 1);
     cookieGroup.add(chip);
   }
-  cookieGroup.position.set(6.1, 4.15, 2.65);
+  cookieGroup.position.set(5.45, 4.05, 2.45);
   cookieGroup.rotation.set(1.05, -0.35, 0.36);
   g.add(cookieGroup);
 
@@ -1031,8 +1030,8 @@ export function wreathArch() {
     g.add(outerCone);
 
     const sideSign = i % 2 === 0 ? 1 : -1;
-    const sideCone = mesh(cyl(0.16, 1.55, 2.25, 12), pineMats[(i + 1) % 3], cx, cy, sideSign * 1.25);
-    sideCone.rotation.x = sideSign * 0.85;
+    const sideCone = mesh(cyl(0.14, 1.25, 1.75, 12), pineMats[(i + 1) % 3], cx, cy, sideSign * 0.75);
+    sideCone.rotation.x = sideSign * 0.72;
     g.add(sideCone);
 
     if (ny > 0.45 && i % 2 === 0) {

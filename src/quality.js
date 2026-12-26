@@ -36,6 +36,14 @@ let chip = '';
 const known = () => { try { const f = JSON.parse(localStorage.getItem(FIT)); return f?.chip === chip && LEVELS[f.level] ? { ...f, top: Date.now() - f.at < CAP ? f.top : TOP } : null; } catch { return null; } };
 /** Remember what suits this computer, so the next visit starts right. */
 export function learn(level, top = known()?.top ?? TOP) { try { localStorage.setItem(FIT, JSON.stringify({ chip, level, top, at: Date.now() })); } catch { /* measured again next time */ } }
+/** The graphics chip gave up. Start the page again, one level lower; if that happens again soon, on the older and calmer WebGL. The race waits: see lastRoom. */
+export function startAgain() {
+  const url = new URL(location.href), before = Number(sessionStorage.getItem('tilt-lost') ?? 0);
+  if (Date.now() - before < 60_000) url.searchParams.set('webgl', '');
+  sessionStorage.setItem('tilt-lost', Date.now());
+  if (Q.auto) learn(Math.max(0, Q.level - 1), Math.max(0, Q.level - 1));
+  location.replace(url);
+}
 export const highest = () => known()?.top ?? TOP;
 /** what: 'auto' or a level number. */
 export function choose(what) {

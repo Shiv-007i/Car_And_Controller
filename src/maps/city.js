@@ -1,5 +1,6 @@
 import { streets } from '../track.js';
 import { makeMap } from './build.js';
+import { along } from './extras.js';
 
 const tower = (x, z, floors, seed, turn = 0) => ['playroom.blockTower', [floors, seed], x, z, turn, { w: 16, d: 16, h: floors * 14 }];
 const lamp = (x, z, turn) => ['playroom.streetLamp', [], x, z, turn, { r: 1.6, h: 24 }];

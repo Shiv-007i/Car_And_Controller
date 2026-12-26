@@ -15,7 +15,7 @@ import { KeyboardInput } from './keyboard-input.js';
 import { MAPS } from './maps/index.js';
 import { Room } from './net/room.js';
 import { phoneCard, roomCode } from './phone-card.js';
-import { Q, choose } from './quality.js';
+import { Q, choose, startAgain } from './quality.js';
 import { clockText } from './race.js';
 import { $, MiniMap, Tags, goTo, lightsGo, lightsOut, lightsUp, nth, screen, showDrift, showHud, showLaps, showLobby, showSetup, showSpeed, showTable, toast } from './screens.js';
 import { Sound } from './sound.js';
@@ -448,6 +448,7 @@ async function begin() {
   step(0.08);
   await Promise.all(['600 40px "Barlow Condensed"', 'italic 700 40px "Barlow Condensed"', '800 40px "Bricolage Grotesque Variable"'].map((f) => document.fonts.load(f)));
   step(0.2);
+  engine.onLost = () => { $('busy').textContent = 'The graphics chip stopped. Starting again…'; startAgain(); };
   await engine.init($('view'));
   $('graphics').value = Q.auto ? 'auto' : String(Q.level);
   step(0.42);

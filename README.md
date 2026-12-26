@@ -86,6 +86,8 @@ Every page is its own HTML file: `index.html`, `tracks.html`, `multiplayer.html`
 - `src/car.js`: how the car drives, slides included. `src/drift-score.js`: the points. All the numbers to tune are in `TUNE`.
 - `src/suspension.js`: the four springs.
 - `src/track.js`: the shape of the road. `src/race.js`: laps and times.
+- `src/world/loose.js`: pins, toy blocks and everything else that can be knocked over, with real physics (Rapier). `src/maps/extras.js`: the big things beside the older roads.
+- `node test/cheat.mjs` drives every track honestly, then beside the road, and says where that pays. `/test/gallery.html?file=edo` shows all models of a file.
 - `src/maps/`: the 14 tracks, as plain data. `src/world/` and `src/props/`: how they look. Props, shaders and sounds are made in code.
 - `3d/`: the cars, items, wind-up toys and rolling things, modelled in Blender by scripts. `node 3d/make.mjs cars roadster --look` builds one and makes a picture of it in `3d/.work`. It needs Blender 5.1 and the packages of the [3D Engine](https://github.com/Shiv-007i/3D-Engine) (set `ENGINE3D` to its folder). The finished files are in `public/models`, so playing needs neither. `src/models.js` loads them.
 - `src/nature/`: trees, grass, petals and houses of the 3D Engine, all in one wind. They are the engine's `runtime/` files written again in Three's shader language, because this game draws with WebGPU. `node 3d/nature.mjs` takes the finished models over from the engine. The shrine garden (`src/world/shrine.js`) is built from them, and the two garden tracks use the grass.

@@ -14,6 +14,8 @@ const along = (track, r) => { const p = track.get(r.race.mark), c = r.seen; retu
 /** cam(k, s): k runs from 0 to 1. s: { at: how far the car we follow is, car, track, road }. Returns { eye, look, fov, depth }. */
 const riding = (from, to) => (k, s) => { const v = (n) => mix(from[n], to[n], ease(k)); return { eye: s.road(s.at + v('ahead') / s.track.gap, v('side'), v('up')), look: s.road(s.at + (v('lookAhead') || 0) / s.track.gap, v('lookSide') || 0, v('lookUp')), fov: v('fov') }; };
 const SHOTS = {
+  castle: { map: 'castle', share: 0.045, seconds: 3.4, speed: 0.8, cam: riding({ ahead: 27, side: 7, up: 1.6, lookUp: 3.6, fov: 44 }, { ahead: 17, side: -4, up: 4.4, lookUp: 2.6, fov: 44 }) },
+  popup: { map: 'popup', share: 0.245, seconds: 3.4, speed: 0.8, cam: riding({ ahead: 26, side: -7, up: 2, lookUp: 3, fov: 42 }, { ahead: 17, side: 5, up: 4.2, lookUp: 2.4, fov: 42 }) },
   shrine: { map: 'shrine', share: 0.5, seconds: 3.8, speed: 0.8, cam: riding({ ahead: 27, side: 6.5, up: 1.5, lookUp: 3.4, fov: 46 }, { ahead: 17, side: -3, up: 4.6, lookUp: 3, fov: 46 }) },
   maple: { map: 'maple', share: 0.05, seconds: 3.4, speed: 0.8, cam: riding({ ahead: 26, side: -7.5, up: 1.6, lookUp: 2.4, fov: 40 }, { ahead: 18, side: -6, up: 3.4, lookUp: 2, fov: 40 }) },
   winter: { map: 'winter', share: 0.062, seconds: 3.6, speed: 0.85, cam: riding({ ahead: -30, side: -3, up: 21, lookAhead: 16, lookUp: 2, fov: 44 }, { ahead: -15, side: 1, up: 5, lookAhead: 12, lookUp: 2, fov: 44 }) },
