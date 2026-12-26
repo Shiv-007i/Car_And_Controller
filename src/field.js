@@ -46,7 +46,7 @@ export class Field {
   /** The other way round: this car is driven by another laptop from now on. rival: where news of it arrives. */
   release(r, rival) { Object.assign(r, { kind: 'far', rival, race: null, body: null, bot: null }); }
   /** Back on the road, a little before the spot where the car left it. */
-  putBack(r) { r.body.reset(r.race.rescue(this.world.solids), 2.5); }
+  putBack(r) { r.body.reset(r.race.rescue(this.world.solids), 2.5); r.safeUntil = this.time + 3; } // or the ball that knocked it off is back to do it again
   drop(r) { r.model.dispose(); this.racers.splice(this.racers.indexOf(r), 1); }
   clear() { for (const r of this.racers) r.model.dispose(); this.racers.length = 0; this.me = null; }
 

@@ -18,7 +18,7 @@ export class PhonePad extends EventTarget {
   /** Call from a tap: fullscreen, wake lock and vibration all need one. room: the code on the game's screen. take: also when another phone has the seat. */
   async start(room = '', take = false) {
     Object.assign(this, { room, take });
-    if (this.#started) { this.#goodbye(); this.seat = null; this.buttons = this.#retries = 0; this.#direct?.close(); return this.#open(); } // trying another code
+    if (this.#started) { this.#goodbye(); this.seat = null; this.buttons = this.#retries = 0; const line = this.#direct; this.#direct = null; line?.close(); return this.#open(); } // trying another code
     this.#started = true;
     // iPhones ask the player first, and only listen during the tap itself.
     const asked = [globalThis.DeviceOrientationEvent, this.useShake && globalThis.DeviceMotionEvent].map((e) => e && e.requestPermission?.().catch(() => {}));

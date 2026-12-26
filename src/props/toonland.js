@@ -24,6 +24,8 @@ function mixColor(hexA, hexB, t) {
 
 function placed(node, x = 0, y = 0, z = 0) {
   node.position.set(x, y, z);
+  // What lies a little in front does so on both sides, by being thicker: from behind one sees the same picture.
+  if (z && Math.abs(z) < 1.3) { const deep = new THREE.Box3().setFromObject(node).getSize(new THREE.Vector3()).z / 2; node.position.z = 0; node.scale.z = Math.max(0.12, deep + z) / deep; }
   return node;
 }
 

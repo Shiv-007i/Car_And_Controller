@@ -93,6 +93,9 @@ async function driveOnline(s) {
   joining = true;
   field?.clear(); field = null; party?.dispose(); party = null; // nothing of the lobby or of the last race may be mistaken for this one
   try { await loadTrack(s.map); } finally { joining = false; }
+  s = room?.state; // it may have changed meanwhile, even to another race on another track
+  if (s && engine.world?.map.id !== s.map && ['loading', 'racing'].includes(s.phase)) return driveOnline(s);
+  if (!s?.seats.some((p) => p.id === s.you && p.racing)) return;
   if (room?.state?.phase !== 'loading' && room?.state?.phase !== 'racing') return;
   const f = newField(s.laps);
   best = null; ghost = null;
