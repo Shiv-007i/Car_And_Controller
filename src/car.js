@@ -27,6 +27,7 @@ export const TUNE = {
   radius: 1.25, wheelbase: 2.7,
 };
 export const NITRO_CELLS = 3;
+const PUSH = 0.4;
 
 export class Car {
   constructor(spawn, { grip = 1 } = {}) { this.nitro = NITRO_CELLS; this.hold = grip; this.pull = 1; this.reset(spawn); } // pull: a little more than 1 in someone's slipstream
@@ -37,7 +38,7 @@ export class Car {
     Object.assign(this, {
       x: spawn.x, y: (spawn.y ?? 0) + drop, z: spawn.z, heading: spawn.heading,
       vx: 0, vy: 0, vz: 0, yaw: 0, steer: 0, pitch: 0, roll: 0, speed: 0, side: 0, lateral: 0, forward: 0,
-      grounded: false, climb: 0, airTime: 0, boost: 0, fallen: 0, onRoad: true, events: [],
+      grounded: false, climb: 0, climbed: 0, airTime: 0, boost: 0, fallen: 0, onRoad: true, events: [],
       drift: 0, full: 0, slip: 0, slipRate: 0, curve: 0, sliding: false, charge: 0, driftTime: 0, loose: 0, idle: 0,
       dizzy: 0, sticky: 0, slick: 0, // seconds left of: spinning round, jam on the wheels, a wet floor
     });
@@ -194,16 +195,21 @@ export class Car {
   #hitWalls(world) {
     for (const end of [TUNE.wheelbase / 2, -TUNE.wheelbase / 2]) {
       const px = this.x + Math.sin(this.heading) * end, pz = this.z + Math.cos(this.heading) * end;
-      for (const hit of world.walls(px, pz, TUNE.radius, this.y + TUNE.step, this.y + 1.6)) {
-        this.x += hit.nx * hit.depth;
-        this.z += hit.nz * hit.depth;
+      const hits = [...world.walls(px, pz, TUNE.radius, this.y + TUNE.step, this.y + 1.6)], deepest = hits.reduce((a, b) => (b.solid.tag === 'rail' && !(a?.depth > b.depth) ? b : a), null);
+      for (const hit of hits) {
+        if (hit.solid.tag === 'rail' && hit !== deepest) continue; // rails overlap at their joints: two of them never push twice
+        const push = Math.min(hit.depth, PUSH); // out of the wall within a few steps, never thrown across the road in one
+        this.x += hit.nx * push;
+        this.z += hit.nz * push;
         const into = this.vx * hit.nx + this.vz * hit.nz;
         if (into >= 0) continue;
         const rail = hit.solid.tag === 'rail'; // guardrails guide the car round instead of throwing it back
         const bounce = into < -8 && !rail ? 1.35 : 1; // glance off when hit hard, slide along when touched
         this.vx -= hit.nx * into * bounce;
         this.vz -= hit.nz * into * bounce;
-        this.heading += (hit.nx * Math.cos(this.heading) - hit.nz * Math.sin(this.heading)) * Math.sign(end) * Math.min(0.12, Math.max(0.01, -into * 0.004)); // at least a little, so nobody stays stuck nose first
+        const across = hit.nx * Math.cos(this.heading) - hit.nz * Math.sin(this.heading); // 0 is straight into the wall, 1 or -1 is along it
+        this.heading += across * Math.sign(end) * Math.min(0.12, Math.max(0.01, -into * 0.004));
+        if (end > 0) this.heading += (Math.abs(this.steer) > 0.3 ? -Math.sign(this.steer) : Math.sign(across) || 1) * (1 - Math.abs(across)) * 0.03; // nose first: swing round, the way the player steers, so nobody stays stuck
         if (into < -6) this.emit('hit', Math.min(1, -into / 40));
         if (into < -14 && !rail) { this.#endDrift(); this.sliding = false; this.slip = this.slipRate = 0; }
       }
@@ -228,7 +234,9 @@ export class Car {
       if (!was && this.vy < -14) this.emit('land', Math.min(1, -this.vy / 45));
       // A slope lifts the car and carries into a jump; a small edge steeper than 45 degrees does not.
       const rise = was ? ground - this.y : 0;
-      this.climb = rise > 0 && rise <= Math.hypot(this.vx, this.vz) * dt * 1.05 ? rise / dt : 0;
+      const climb = rise > 0 && rise <= Math.hypot(this.vx, this.vz) * dt * 1.05 ? rise / dt : 0;
+      this.climb = Math.min(climb, this.climbed); // a ramp lifts for many steps, a seam in the road for one: that is no ramp
+      this.climbed = climb;
       this.y = ground;
       this.vy = 0;
       this.grounded = true;

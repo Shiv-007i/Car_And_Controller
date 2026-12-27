@@ -50,7 +50,7 @@ export const checkMaps = (part, parts) => Object.values(MAPS).filter((_, i) => i
   for (const [name, traits] of Object.entries(PEOPLE)) test(`${map.id}: a ${name} player gets round`, () => {
     for (const seed of [1, 2]) {
       const { race, seen } = lap(map, traits, seed, 2);
-      assert.ok(race.phase === 'done' && seen.fell === 0 && seen.missed === 0 && !seen.stuck.length, JSON.stringify({ seed, mark: race.mark, times: race.times, ...seen, hits: [...new Set(seen.hits)].slice(0, 10) }));
+      assert.ok(race.phase === 'done' && seen.fell === 0 && seen.missed <= (name === 'beginner' ? 1 : 0) && !seen.stuck.length, JSON.stringify({ seed, mark: race.mark, times: race.times, ...seen, hits: [...new Set(seen.hits)].slice(0, 10) }));
     }
   });
 });

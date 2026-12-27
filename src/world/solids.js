@@ -105,7 +105,8 @@ export class Solids {
     for (const p of this.#pieces(x, z)) {
       const dx = x - p.x, dz = z - p.z, r = dx * p.tz - dz * p.tx, depth = this.#road.edge + radius - Math.abs(r);
       if (Math.abs(dx * p.tx + dz * p.tz) > p.span || depth <= 0) continue;
-      const top = this.#road.surface(p, Math.max(-this.#road.edge, Math.min(this.#road.edge, r)));
+      if (Math.abs(r) < this.#road.edge - radius) continue; // well under or on the road: only its rim is a wall
+      const top = this.#road.surface(p, Math.max(-this.#road.edge, Math.min(this.#road.edge, r))) + p.grade * (dx * p.tx + dz * p.tz);
       if (top <= reach || top - THICK > roof || (side && side.depth >= depth)) continue;
       const way = Math.sign(r) || 1;
       side = { nx: p.tz * way, nz: -p.tx * way, depth, solid: { tag: 'road' } };
