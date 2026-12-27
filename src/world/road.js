@@ -1,6 +1,6 @@
 // The road and everything that belongs to it: curbs, bridges, pillars, boost pads, jumps, rails and the start gate.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, cameraPosition, cameraViewMatrix, color, float, floor, fract, max, mix, normalWorldGeometry, normalize, positionWorld, pow, reflect, reflector, smoothstep, step, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, attribute, cameraPosition, cameraViewMatrix, color, dot, float, floor, fract, hash, max, mix, normalWorldGeometry, normalize, positionWorld, pow, reflect, reflector, smoothstep, step, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { Q } from '../quality.js';
 import { ToyMaterial, grain, surroundings } from '../shader.js';
 import { bake, box, cyl, mesh, paint } from '../shapes.js';
@@ -36,6 +36,14 @@ function roadPaint(track, look, mirror, level) {
     const puddle = smoothstep(0.42, 0.66, grain(positionWorld.xz.mul(0.017)).r.add(worn.mul(0.12))), film = mix(0.35, 1, puddle).mul(look.wet);
     const up = normalize(normalWorldGeometry.sub(vec3(slope.x, 0, slope.y).mul(puddle.oneMinus().mul(0.6).add(0.08)))), eye = normalize(positionWorld.sub(cameraPosition)), graze = pow(max(eye.y.negate(), 0).oneMinus(), 4);
     glow = (glow ?? vec3(0)).add(surroundings(reflect(eye, up), mix(3.4, 1.2, puddle)).mul(graze.mul(0.7).add(0.04)).mul(film));
+    if (look.walls) {
+      // A street between houses, without drawing it twice: the mirrored ray is followed to the wall, and what hangs at that height is known: windows, lit boards, tall signs.
+      const way = attribute('way', 'vec2'), ray = reflect(eye, up), left = ray.x.mul(way.y).sub(ray.z.mul(way.x)), ahead = dot(ray.xz, way), gap = mix(float(look.walls).add(attribute('across', 'float')), float(look.walls).sub(attribute('across', 'float')), step(0, left)), t = gap.div(abs(left).max(0.03)), high = ray.y.mul(t), u = s.add(ahead.mul(t)).add(step(0, left).mul(371));
+      const some = (size, k) => hash(floor(u.div(size)).add(k).toUint()), between = (a, b, soft) => smoothstep(a - soft, a + soft, high).mul(smoothstep(b + soft, b - soft, high)), tint = (k) => mix(mix(color('#ffa14a'), color('#ff1440'), step(0.45, k)), color('#39d6c8'), step(0.75, k));
+      const signs = tint(some(9, 11)).mul(step(0.45, some(9, 5))).mul(between(7.8, 10.6, 1.8)).mul(1.5).add(tint(some(27, 900)).mul(smoothstep(0.1, 0.05, abs(fract(u.div(27)).sub(0.5)))).mul(step(0.4, some(27, 77))).mul(between(13, 27, 4)).mul(2.2));
+      const rooms = color('#ffb266').mul(between(1, 7, 2).mul(0.42).add(step(0.62, hash(floor(u.div(5.4)).add(floor(high.div(6.4)).mul(57)).add(4000).toUint())).mul(smoothstep(11, 14, high)).mul(0.3)));
+      glow = glow.add(signs.add(rooms).mul(smoothstep(150, 25, t)).mul(graze.mul(0.75).add(0.05)).mul(mix(0.55, 1, puddle)).mul(look.wet).mul(0.62));
+    }
     paint = paint.mul(film.mul(puddle.mul(0.3).add(0.12)).oneMinus());
     rough = rough.sub(puddle.mul(look.wet).mul(0.25));
   }
@@ -71,14 +79,14 @@ export function buildRoad(track, solids, look = ROAD, covers = ['keys', 'book', 
   const taken = solids.list.filter((s) => covers.includes(s.tag));
   const inside = (s, p) => { const dx = p.x - s.x, dz = p.z - s.z; return Math.abs(dx * s.cos - dz * s.sin) <= s.hw && Math.abs(dx * s.sin + dz * s.cos) <= s.hd; };
   const own = (p) => !taken.some((s) => inside(s, p));
-  const pos = [], normal = [], across = [], along = [], bend = [], index = [], body = [], bodyIndex = [];
+  const pos = [], normal = [], across = [], along = [], way = [], bend = [], index = [], body = [], bodyIndex = [];
   const lift = (p) => track.surface(p, 0) > 0.05;
   for (let i = 0; i <= track.count; i++) {
     const p = track.get(i), n = new THREE.Vector3(-p.tz * p.lean, 1, p.tx * p.lean).addScaledVector(new THREE.Vector3(p.tx, 0, p.tz), -p.grade).normalize();
     for (const side of [-1, 1]) {
       const r = side * E, x = p.x + p.tz * r, z = p.z - p.tx * r, y = track.surface(p, r);
       pos.push(x, y + 0.05, z); normal.push(n.x, n.y, n.z);
-      across.push(r); along.push(i * track.gap); bend.push(Math.abs(p.bend));
+      across.push(r); along.push(i * track.gap); way.push(p.tx, p.tz); bend.push(Math.abs(p.bend));
       const low = look.bank ? -0.2 : Math.max(-0.2, y - THICK);
       body.push(x, y + 0.02, z, x + p.tz * side * (look.bank ? (y - low) * 0.5 : 0), low, z - p.tx * side * (look.bank ? (y - low) * 0.5 : 0));
     }
@@ -90,7 +98,7 @@ export function buildRoad(track, solids, look = ROAD, covers = ['keys', 'book', 
       bodyIndex.push(a, a + 1, b, b, a + 1, b + 1, a + 2, b + 2, a + 3, b + 2, b + 3, a + 3, a + 1, a + 3, b + 1, b + 1, a + 3, b + 3);
     }
   }
-  const road = new THREE.Mesh(strip([['position', pos, 3], ['normal', normal, 3], ['across', across, 1], ['along', along, 1], ['bend', bend, 1]], index), roadPaint(track, look, mirror, level));
+  const road = new THREE.Mesh(strip([['position', pos, 3], ['normal', normal, 3], ['across', across, 1], ['along', along, 1], ['way', way, 2], ['bend', bend, 1]], index), roadPaint(track, look, mirror, level));
   road.receiveShadow = true;
   out.add(road);
   if (mirror) {

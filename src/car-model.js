@@ -52,7 +52,7 @@ export function buildCar(id = 'roadster', { ghost = false, shadow = true, mine =
   root.add(body);
 
   // Coil springs on arms, out where everyone can see them work.
-  const coil = bake(new THREE.Group().add(mesh(wire(Array.from({ length: 61 }, (_, i) => { const t = i / 60 * Math.PI * 9; return [Math.cos(t) * 0.15, i / 60, Math.sin(t) * 0.15]; }), 0.042, 54, 5), paint('#FF6B4A', { rough: 0.35 }))));
+  const coil = bake(new THREE.Group().add(mesh(wire(Array.from({ length: 61 }, (_, i) => { const t = i / 60 * Math.PI * 9; return [Math.cos(t) * 0.15, i / 60, Math.sin(t) * 0.15]; }), 0.042, 54, 5), paint('#E23A1E', { rough: 0.2, metal: 0.75, coat: 1 }))));
   const LOW = 0.38, HIGH = 1.12, coils = [];
   for (const [x, z] of [[0.92, 2.24], [-0.92, 2.24], [0.92, -2.24], [-0.92, -2.24]]) { // same order as the suspension
     const spring = coil.clone(), back = Math.sign(z);

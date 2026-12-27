@@ -177,6 +177,6 @@ export function dress({ scene, map, track }) {
   const tick = (cars, dt, now) => { for (const o of taxis) { o.at = (o.at + o.speed * dt / track.gap + track.count) % track.count; const i = Math.floor(o.at), k = o.at - i, p = track.get(i), q = track.get(i + 1), x = p.x + (q.x - p.x) * k + p.tz * o.lane, z = p.z + (q.z - p.z) * k - p.tx * o.lane; o.t.position.set(x, o.y + p.y + Math.sin(now * 1.3 + o.y) * 0.8, z); const want = p.heading + (o.speed < 0 ? Math.PI : 0); o.turn = o.turn === undefined ? want : o.turn + Math.atan2(Math.sin(want - o.turn), Math.cos(want - o.turn)) * Math.min(1, dt * 2.5); o.t.rotation.y = o.turn; } };
   return {
     sun, lamps, tick,
-    road: { wet: FULL ? 1.35 : 0.6, base: FULL ? '#4e4a4e' : '#6a6462', shoulder: '#6b6664', line: '#ffd9a0', curbs: ['#b98a5a', '#4a5356'], side: '#2c3335', post: '#454e50', rails: ['#33393c', '#6b5a4c'], ink: '#0d1112', glow: 0.3, railGlow: 0, rough: 0.7 },
+    road: { walls: 19.3, wet: FULL ? 1.35 : 1.1, base: FULL ? '#4e4a4e' : '#575256', shoulder: '#6b6664', line: '#ffd9a0', curbs: ['#b98a5a', '#4a5356'], side: '#2c3335', post: '#454e50', rails: ['#33393c', '#6b5a4c'], ink: '#0d1112', glow: 0.3, railGlow: 0, rough: 0.7 },
   };
 }

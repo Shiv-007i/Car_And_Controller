@@ -44,12 +44,13 @@ export class Engine {
     this.renderer.toneMappingExposure = world.map.exposure ?? 0.82;
     const s = ROOM.sky.value, day = Math.min(1, 0.3 + (s.r + s.g + s.b) / 3);
     AIR.value.set(s.r, s.g, s.b).multiplyScalar(0.35).addScalar(day * 0.75).min(new THREE.Vector3(1, 1, 1));
-    HERO.value = world.map.hero ?? (world.map.mood === 'night' ? 0.2 : 0.06);
+    const night = world.map.mood === 'night', lit = world.map.hero ?? {}; // what the cars catch and mirror here
+    HERO.power.value = lit.power ?? (night ? 0.3 : 0.14); HERO.lamps.value = lit.lamps ?? (night ? 0.7 : 0.25); HERO.top.value.set(lit.top ?? ROOM.sky.value); HERO.side.value.set(lit.side ?? ROOM.glow.value);
     this.particles = new Particles(world.scene);
     this.skids = new Skids(world.scene);
     this.flair = new Flair(world.scene);
     this.beams = world.map.mood === 'night' && Q.level ? new Headlights(world.scene, MOST_CARS) : null;
-    this.blobs = Q.live ? null : new Blobs(world.scene, MOST_CARS);
+    this.blobs = new Blobs(world.scene, MOST_CARS, Q.live ? 0.5 : 0.72); // a dark spot under every car, or it seems to float
     this.chase = new ChaseCamera(this.camera, world.solids, world.screens);
     this.lens?.pipeline.dispose();
     this.lens = buildLens(this.renderer, world.scene, this.camera, world);

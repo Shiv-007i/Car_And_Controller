@@ -11,9 +11,9 @@ export class Flair {
     this.group = new THREE.Group();
     const flat = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, fog: false };
     const ring = new THREE.MeshBasicNodeMaterial(flat), p = positionLocal, r = length(p.xz), turn = fract(atan(p.x, p.z).div(Math.PI * 2).add(1.0 + OPEN)), at = turn.div(1 - OPEN), part = fract(at.mul(PARTS));
-    const inside = smoothstep(3.02, 3.1, r).mul(smoothstep(4.02, 3.94, r)), cut = smoothstep(0.04, 0.09, part).mul(smoothstep(0.96, 0.91, part)).mul(step(at, 1)), full = step(at.mul(PARTS).floor().div(PARTS), this.#speed), halo = smoothstep(1.1, 0, r.sub(3.52).abs()).mul(step(at, 1));
+    const inside = smoothstep(3.3, 3.36, r).mul(smoothstep(3.78, 3.72, r)), cut = smoothstep(0.04, 0.09, part).mul(smoothstep(0.96, 0.91, part)).mul(step(at, 1)), full = step(at.mul(PARTS).floor().div(PARTS), this.#speed), halo = smoothstep(1.1, 0, r.sub(3.52).abs()).mul(step(at, 1));
     const tint = mix(mix(color('#7ff5d0'), color('#ffe45c'), smoothstep(0.35, 0.95, at)), mix(color('#ff4fa0'), color('#7fe3ff'), sin(at.mul(20).sub(time.mul(14))).mul(0.5).add(0.5)), this.#boost);
-    ring.colorNode = tint; ring.opacityNode = inside.mul(cut).mul(full.mul(0.42).add(0.03)).add(halo.mul(full).mul(0.06)).mul(this.#show);
+    ring.colorNode = tint; ring.opacityNode = inside.mul(cut).mul(full.mul(0.34).add(0.02)).add(halo.mul(full).mul(0.06)).mul(this.#show);
     this.ring = new THREE.Mesh(new THREE.RingGeometry(2.4, 4.8, 72, 1).rotateX(-Math.PI / 2), ring); this.ring.position.y = 0.1; this.ring.renderOrder = 2;
     const streak = new THREE.MeshBasicNodeMaterial({ ...flat, polygonOffset: false, side: THREE.DoubleSide }), along = uv().y, across = uv().x.sub(0.5).abs().mul(2);
     streak.colorNode = mix(color('#ff2a1a'), color('#ff9a4a'), smoothstep(0.75, 1, along)).mul(this.#brake.mul(1.4).add(1.3));

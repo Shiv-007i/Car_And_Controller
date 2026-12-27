@@ -87,10 +87,10 @@ export class Skids {
 
 /** Soft dark patches under the cars, for when real moving shadows are too much. */
 export class Blobs {
-  constructor(scene, count) {
+  constructor(scene, count, dark = 0.62) {
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     m.colorNode = color('#140d22');
-    m.opacityNode = smoothstep(0.5, 0.12, length(uv().sub(0.5))).mul(0.62);
+    m.opacityNode = smoothstep(0.5, 0.12, length(uv().sub(0.5))).mul(dark);
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.6, 6).rotateX(-Math.PI / 2), m, count);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 2;

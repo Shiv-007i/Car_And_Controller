@@ -1,7 +1,8 @@
 // Our own shader. It gives painted toys their look at a fraction of the cost of a physical one:
 // no environment maps, no per-pixel noise, and every paint shares one program.
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, cubeTexture, diffuseColor, dot, exp2, float, fract, max, mix, normalView, normalWorld, normalize, positionViewDirection, positionWorld, pow, reflect, screenCoordinate, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Q } from './quality.js';
+import { attribute, cameraPosition, cubeTexture, diffuseColor, dot, exp2, float, fract, fwidth, length, max, mix, normalView, normalWorld, normalize, positionLocal, positionViewDirection, positionWorld, pow, reflect, screenCoordinate, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 
 /** What shiny things see around them. Each world sets these. */
 export const ROOM = { sky: uniform(new THREE.Color('#8E86D8')), ground: uniform(new THREE.Color('#6B4032')), glow: uniform(new THREE.Color('#FFB877')), sun: uniform(new THREE.Vector3(0, 1, 0)), rim: uniform(0.16), bounce: uniform(0.3) };
@@ -27,8 +28,11 @@ export const surroundings = (way, blur) => mix(mix(ROOM.ground, ROOM.sky, smooth
 /** Before a photograph the mirrors go blank: a picture cannot show itself. */
 export function forget() { around.target?.dispose(); around.target = null; around.value = blank.texture; seenIt.value = 0; }
 
+/** The light that falls on cars, items and obstacles from the place they are in. power: how much, top: from the sky or the lamps above, side: from the walls and windows beside the road. Each world sets it. */
+export const HERO = { power: uniform(0), top: uniform(new THREE.Color()), side: uniform(new THREE.Color()), lamps: uniform(0) };
+
 class ToyLight extends THREE.LightingModel {
-  constructor({ rough, metal, coat, baked }) { super(); Object.assign(this, { rough, metal, coat, baked }); }
+  constructor({ rough, metal, coat, baked, hero }) { super(); Object.assign(this, { rough, metal, coat, baked, hero }); }
 
   direct({ lightDirection, lightColor, reflectedLight }) {
     const { rough, metal, coat } = this, base = mix(vec3(0.04), diffuseColor.rgb, metal);
@@ -40,7 +44,8 @@ class ToyLight extends THREE.LightingModel {
   }
 
   indirect(builder) {
-    const { ambientOcclusion, irradiance, reflectedLight } = builder.context, { rough, metal, coat } = this;
+    const { ambientOcclusion, irradiance, reflectedLight } = builder.context, { metal, coat } = this;
+    const rough = this.hero ? this.rough.add(length(fwidth(normalWorld)).mul(0.55).min(0.45)).min(1) : this.rough; // where a surface bends within a pixel, as on springs far away, it mirrors softly instead of glittering
     if (this.baked) { reflectedLight.indirectDiffuse.addAssign(this.baked.mul(ambientOcclusion).mul(diffuseColor.rgb).mul(1 / Math.PI)); return; } // its soft light was worked out in Blender
     reflectedLight.indirectDiffuse.addAssign(irradiance.mul(ambientOcclusion).mul(diffuseColor.rgb).mul(metal.mul(0.6).oneMinus()).mul(1 / Math.PI));
     // Light bounced around the room: from above it has the colour of the sky, from below that of the floor.
@@ -50,22 +55,42 @@ class ToyLight extends THREE.LightingModel {
     const guess = mix(ROOM.ground, ROOM.sky, smoothstep(-0.3, 0.4, away.y)), glow = ROOM.glow.mul(pow(max(dot(away, ROOM.sun), 0), 14).mul(1.6));
     // Large flat tops would show that the photograph was taken somewhere else, so they get a blurred one.
     const seen = mix(guess, around.sample(away).level(rough.mul(5.5)).rgb.min(6).mul(1.15), seenIt).add(glow), coated = mix(guess, around.sample(away).level(smoothstep(0.93, 1, normalWorld.y).mul(3).add(0.6)).rgb.min(6).mul(1.15), seenIt).add(glow);
+    if (this.hero) return this.#polished({ rough, ambientOcclusion, reflectedLight, eye, away, seen, coated });
     const base = mix(vec3(0.05), diffuseColor.rgb, metal), smooth = rough.oneMinus();
     reflectedLight.indirectSpecular.addAssign(seen.mul(base.add(graze.mul(smooth).mul(0.55))).mul(smooth.mul(0.8).add(0.1)).add(coated.mul(coat).mul(graze.mul(0.75).add(0.075))).mul(ambientOcclusion));
     reflectedLight.indirectDiffuse.addAssign(ROOM.sky.mul(graze).mul(ROOM.rim).mul(diffuseColor.rgb.add(0.15)));
+  }
+
+  /** Lacquer over paint, and bare metal. What makes them look real is not brightness but what they mirror: the place, and the lamps they drive under. */
+  #polished({ rough, ambientOcclusion, reflectedLight, eye, away, seen, coated }) {
+    const { metal, coat } = this, N = normalWorld, facing = dot(N, eye).negate().clamp(0, 1), fresnel = pow(facing.oneMinus(), 5), smooth = rough.oneMinus();
+    // Soft light: cool from above, warm from the walls on both sides, and little from the ground.
+    const soft = HERO.top.mul(N.y.mul(0.5).add(0.5).pow(1.6)).add(HERO.side.mul(N.y.abs().oneMinus().pow(1.3)).mul(0.6)).mul(HERO.power);
+    // Under lacquer the colour is deeper than it looks when dry.
+    const deep = mix(diffuseColor.rgb, diffuseColor.rgb.pow(1.35), coat);
+    reflectedLight.indirectDiffuse.addAssign(soft.mul(deep).mul(metal.mul(0.85).oneMinus()).mul(ambientOcclusion));
+    // Lamps in rows over the road. Where the mirrored ray meets their height decides what is seen, so they glide over bonnet and roof while driving.
+    const up = max(away.y, 0.06), at = positionWorld.xz.add(away.xz.mul(float(11).div(up))).div(vec2(13, 13)), cell = at.floor(), q = fract(at).sub(0.5).abs(), blur = rough.mul(0.22).add(0.015);
+    const tube = smoothstep(blur.add(0.36), float(0.36).sub(blur), q.x).mul(smoothstep(blur.add(0.055), float(0.055).sub(blur).max(0), q.y)).mul(smoothstep(0.06, 0.3, away.y)).mul(smooth.mul(0.9).add(0.1));
+    const pick = fract(cell.x.mul(0.37).add(cell.y.mul(0.61))), lamp = mix(HERO.top, HERO.side, smoothstep(0.35, 0.65, pick)).mul(tube).mul(HERO.lamps);
+    // The walls beside the road: a soft bright band just over the horizon.
+    const wall = HERO.side.mul(smoothstep(-0.08, 0.06, away.y)).mul(smoothstep(0.6, 0.12, away.y)).mul(HERO.power).mul(0.55), world = seen.mul(1.25).add(wall), clear = coated.mul(1.25).add(wall.mul(0.8));
+    const flake = Q.level ? smoothstep(0.93, 1, grain(positionLocal.xz.add(positionLocal.y).mul(1.9)).a).mul(pow(facing, 3)).mul(coat).mul(metal.oneMinus()).mul(0.5) : float(0);
+    const bare = diffuseColor.rgb.mul(1.15).add(fresnel.mul(0.4)), body = mix(vec3(0.045).add(fresnel.mul(smooth).mul(0.5)), bare, metal);
+    reflectedLight.indirectSpecular.addAssign(world.add(lamp.mul(2.2)).mul(body).mul(mix(smooth.mul(0.8).add(0.1), float(1), metal)).add(clear.add(lamp.mul(5)).mul(coat).mul(fresnel.mul(0.86).add(0.14))).add(soft.mul(flake).mul(diffuseColor.rgb.add(0.2))).mul(ambientOcclusion));
   }
 }
 
 const node = (v) => (v?.isNode ? v : float(v));
 /** color, rough, metal, coat, glow: numbers, colours or shader nodes. glow is added light. baked: soft light from a lightmap, instead of that of the room. */
 export class ToyMaterial extends THREE.NodeMaterial {
-  constructor({ color, rough = 0.6, metal = 0, coat = 0, glow = null, baked = null, side = THREE.FrontSide, ...rest } = {}) {
+  constructor({ color, rough = 0.6, metal = 0, coat = 0, glow = null, baked = null, hero = false, side = THREE.FrontSide, ...rest } = {}) {
     super();
     this.lights = true;
     this.side = side;
     if (color !== undefined) this.colorNode = color?.isNode ? color : uniform(new THREE.Color(color));
     if (glow) this.emissiveNode = glow;
-    this.surface = { rough: node(rough), metal: node(metal), coat: node(coat), baked };
+    this.surface = { rough: node(rough), metal: node(metal), coat: node(coat), baked, hero };
     Object.assign(this, rest);
   }
   setupLightingModel() { return new ToyLight(this.surface); }
@@ -73,12 +98,7 @@ export class ToyMaterial extends THREE.NodeMaterial {
 
 const tone = attribute('tone', 'vec4'), skin = attribute('skin', 'vec4'), paintColor = pow(tone.rgb, vec3(2.2));
 // skin.w is shade baked into a model's creases: it holds back light from all around, and a little of the direct light.
-/** Light of their own for cars, items and obstacles, so they stand out from the scenery. Each world sets how much. */
-export const HERO = uniform(0);
-const lampAt = normalize(vec3(-0.35, 0.85, 0.55)), fromLamp = dot(normalView, lampAt).mul(0.5).add(0.5), rich = mix(vec3(dot(paintColor, vec3(0.21, 0.72, 0.07))), paintColor, 1.7).max(0);
-const gleam = pow(dot(normalView, normalize(lampAt.add(positionViewDirection))).clamp(0, 1), mix(18, 120, skin.z)).mul(skin.z.mul(0.9).add(skin.x.oneMinus().mul(0.35)));
-const own = rich.mul(pow(fromLamp, 2.4).mul(1.75).add(0.12)).mul(skin.w).add(gleam).add(vec3(0.6, 0.85, 1).mul(pow(dot(normalView, positionViewDirection).abs().oneMinus(), 5)).mul(0.35)).mul(HERO); // from inside, and a pale line round the outline
-const vertexPaint = (side, hero = false) => new ToyMaterial({ side, aoNode: skin.w, color: vec4(paintColor.mul(skin.w.mul(0.3).add(0.7)), 1), rough: skin.x, metal: skin.y, coat: skin.z, glow: paintColor.mul(tone.a.mul(8)).add(paintColor.mul(attribute('lit', 'vec4').rgb).mul(4)).add(hero ? own : 0) });
+const vertexPaint = (side, hero = false) => new ToyMaterial({ side, aoNode: skin.w, color: vec4(paintColor.mul(skin.w.mul(0.3).add(0.7)), 1), rough: skin.x, metal: skin.y, coat: skin.z, glow: paintColor.mul(tone.a.mul(8)).add(paintColor.mul(attribute('lit', 'vec4').rgb).mul(4)), hero });
 /** An even scatter of dots over the screen, 0 to 1: things dissolve through it. */
 export const speckle = (p) => fract(fract(dot(p, vec2(0.06711056, 0.00583715))).mul(52.9829189));
 /** Scenery between the lens and the car melts away instead of filling the screen. */
