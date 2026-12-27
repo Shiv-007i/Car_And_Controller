@@ -1,6 +1,6 @@
 // Your best lap, kept on this computer and driven again by a ghost.
 const EVERY = 0.05, STEP = 6; // seconds between notes, numbers in each note
-const VERSION = 2, NEWER = { popup: 3, castle: 3 }, version = (map) => NEWER[map] ?? VERSION; // raised when a road changes: an old ghost would drive through the scenery
+const VERSION = 2, NEWER = { popup: 3, castle: 3, garden: 3, winter: 3, kitchen: 3, firefly: 3, breakfast: 3, beach: 3, shore: 3, playroom: 3, city: 3 }, version = (map) => NEWER[map] ?? VERSION; // raised when a road changes: an old ghost would drive through the scenery
 const KEY = (map) => `tilt-best-${map}`;
 const pack = (v, k) => Math.max(-32767, Math.min(32767, Math.round(v * k)));
 
