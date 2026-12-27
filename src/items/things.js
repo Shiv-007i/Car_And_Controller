@@ -28,8 +28,9 @@ export class Things {
   hear(m, t) {
     const r = this.#racer(m.id);
     if (m.do === 'box') { const b = this.boxes[m.n]; if (b) b.goneAt = t; return; }
-    if (!r) return;
+    if (!r || !Number.isFinite(t)) return;
     if (m.do === 'use') {
+      if (!Number.isFinite(m.mark) || !Number.isFinite(m.lane) || this.thrown.size > 60) return;
       // Our own cars know already, and may have lost the bubble since.
       if (m.kind === 'bubble' && !r.body) r.bubbleUntil = t + RULES.bubble;
       if (m.kind === 'fizz' && !r.body) r.fizzUntil = t + RULES.fizz;

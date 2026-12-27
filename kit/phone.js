@@ -3,6 +3,7 @@ import { Direct } from './direct.js';
 import { OneEuro, ShakeDetector, bankDegrees, shapeSteer } from './motion.js';
 
 const KEY = 'tilt-seat-secret';
+const FROM_GAME = new Set(['ping', 'buzz', 'tell', 'out']); // all a game may say on the direct line
 const RETRIES = 25; // times a phone that was playing asks for its game again, three seconds apart
 const store = { // private tabs can refuse storage; the seat then simply is not remembered
   get() { try { return localStorage.getItem(KEY); } catch { return null; } },
@@ -113,11 +114,12 @@ export class PhonePad extends EventTarget {
   }
 
   #read(msg, direct = false) {
+    if (!msg || typeof msg.t !== 'string' || (direct && !FROM_GAME.has(msg.t))) return;
     this.#heard = performance.now();
     if (direct) this.#directHeard = this.#heard;
     if (msg.t === 'ping') this.#out({ t: 'pong', id: msg.id });
     else if (msg.t === 'rtc') this.#meet(msg.d);
-    else if (msg.t === 'buzz') navigator.vibrate?.(msg.p);
+    else if (msg.t === 'buzz') navigator.vibrate?.([msg.p].flat().slice(0, 10).map((ms) => Math.min(400, Number(ms) || 0)));
     else if (msg.t === 'tell') this.#emit('tell', msg.data);
     else if (msg.t === 'seat') {
       this.take = false; // only the first time: a phone that lost its line must not push out whoever came after it
@@ -126,7 +128,7 @@ export class PhonePad extends EventTarget {
       this.room = msg.room;
       this.#retries = RETRIES;
       this.#emit('seat', msg);
-    } else if (msg.t === 'out') { if (this.seat !== null) this.leave(msg.why); } else if (msg.t === 'full') { this.seat = null; this.#lost = true; this.#direct?.close(); this.#emit('full'); } else if (msg.t === 'noroom') {
+    } else if (msg.t === 'out') { if (this.seat !== null) this.leave(msg.why === 'taken' ? 'taken' : 'freed'); } else if (msg.t === 'full') { this.seat = null; this.#lost = true; this.#direct?.close(); this.#emit('full'); } else if (msg.t === 'noroom') {
       // The game may only be reloading, so a phone that was playing keeps asking for a while.
       const playing = this.#direct?.open; // the server restarted and the game is not back yet: play on
       if (!playing) this.seat = null;
@@ -141,7 +143,7 @@ export class PhonePad extends EventTarget {
       this.#direct?.close();
       const link = this.#direct = new Direct({
         id: d.id, offers: false,
-        signal: (back) => { if (this.ws.readyState === 1) this.ws.send(JSON.stringify({ t: 'rtc', d: back })); },
+        signal: (back) => { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify({ t: 'rtc', d: back })); },
         message: (msg) => this.#read(msg, true),
         change: (open) => { if (open) this.#directHeard = performance.now(); if (!open && link === this.#direct && this.ws?.readyState !== 1) this.#gone(); },
       });

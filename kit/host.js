@@ -4,6 +4,7 @@ import { Direct } from './direct.js';
 export const BUTTON = { A: 1, B: 2, C: 4, D: 8, E: 16, F: 32, G: 64 }; // right thumb, left thumb, then small ones
 
 const QUIET_MS = 3000; // a phone silent for so long has a problem its player should know about
+const FROM_PHONE = new Set(['in', 'pong', 'bye']); // all a phone may say on the direct line; the rest is the server's to say
 const SILENT_MS = 250; // no news for this long means let go of everything
 const KEY = 'tilt-room';
 
@@ -44,7 +45,7 @@ export class PhoneHost extends EventTarget {
     s.direct = new Direct({
       id, offers: true,
       signal: (d) => this.#send({ t: 'rtc', to: seat, d }),
-      message: (msg) => { s.tries = 0; this.#read({ ...msg, seat }); }, // only a line that really carries something deserves new tries
+      message: (msg) => { if (!FROM_PHONE.has(msg?.t)) return; s.tries = 0; this.#read({ ...msg, seat }); }, // only a line that really carries something deserves new tries
       change: (open) => {
         s.rtts.length = 0;
         s.sent.clear();

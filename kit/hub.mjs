@@ -16,8 +16,10 @@ const TOLD = new Set(['ping', 'buzz', 'tell', 'rtc', 'out']); // and a game to i
 export const addressOf = (req, online) => (online && (req.headers['cf-connecting-ip'] ?? req.headers['x-forwarded-for']?.split(',')[0])?.trim()) || req.socket.remoteAddress;
 
 /** online: strangers share this server, so a phone must always bring a code. */
-export function createHub({ online = false, maxRooms = 500, maxPerAddress = 200, maxWrongCodes = 120, helloMs = 30_000 } = {}) {
+export function createHub({ online = false, maxRooms = 1500, maxPerAddress = 800, maxWrongCodes = 600, /* a whole college shares one address */ helloMs = 30_000 } = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 8192 });
+  const tickets = new Map(); // a guest's way to a laptop that has no phone yet: leads there, but can never push another phone out
+  const drop = (room) => { rooms.delete(room.code); tickets.delete(room.ticket); };
   const rooms = new Map(); // code -> { code, key, host, max, seats, lostAt }
   const addresses = new Map(); // address -> { open, wrong }
   const send = (ws, msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -28,17 +30,17 @@ export function createHub({ online = false, maxRooms = 500, maxPerAddress = 200,
   }
 
   function setHost(ws, msg) {
-    const known = CODE.test(msg.room) && SECRET.test(msg.key), old = known ? rooms.get(msg.room) : undefined;
+    const known = typeof msg.room === 'string' && typeof msg.key === 'string' && CODE.test(msg.room) && SECRET.test(msg.key), old = known ? rooms.get(msg.room) : undefined;
     let room = old?.key === msg.key ? old : undefined;
     if (!room) {
-      if (rooms.size >= maxRooms) return send(ws, { t: 'busy' });
+      if (rooms.size >= maxRooms || [...rooms.values()].filter((r) => r.by === ws.address).length >= Math.max(1, maxRooms / 2)) return send(ws, { t: 'busy' }); // one visitor may not take all rooms
       // After a server restart a game asks for its old code back, so the phones find it again.
-      room = { code: known && !old ? msg.room : newCode(), key: known && !old ? msg.key : secret(), host: null, max: 1, seats: [], lostAt: 0 };
+      room = { code: known && !old ? msg.room : newCode(), key: known && !old ? msg.key : secret(), host: null, max: 1, seats: [], lostAt: 0, by: ws.address };
       rooms.set(room.code, room);
     }
     if (room.host && room.host !== ws) { room.host.room = undefined; room.host.close(4002, 'another screen took over'); }
     room.host = ws;
-    room.max = Math.min(4, Math.max(1, msg.players | 0));
+    room.max = Math.min(4, Math.max(1, Number.isInteger(msg.players) ? msg.players : 1));
     ws.room = room;
     ws.isHost = true;
     send(ws, { t: 'room', room: room.code, key: room.key });
@@ -67,24 +69,24 @@ export function createHub({ online = false, maxRooms = 500, maxPerAddress = 200,
   }
 
   function seatPhone(ws, msg) {
-    const code = typeof msg.room === 'string' ? msg.room.toUpperCase() : '';
+    const guest = tickets.get(msg.room), code = guest ?? (typeof msg.room === 'string' ? msg.room.toUpperCase() : '');
     const room = rooms.get(code) ?? (!online && !code && rooms.size === 1 ? [...rooms.values()][0] : undefined);
     if (!room) {
       const from = addresses.get(ws.address);
-      if (from && ++from.wrong > maxWrongCodes) return ws.close(4003, 'too many wrong codes');
+      if ((ws.wrong = (ws.wrong ?? 0) + 1) > 8 || (from && ++from.wrong > maxWrongCodes)) return ws.close(4003, 'too many wrong codes');
       return send(ws, { t: 'noroom' });
     }
     const mine = typeof msg.secret === 'string' && SECRET.test(msg.secret) ? msg.secret : secret();
     let seat = takeSeat(room, mine);
     if (seat < 0) {
-      if (msg.take !== true) return send(ws, { t: 'full' });
+      if (msg.take !== true || guest) return send(ws, { t: 'full' });
       free(room, seat = 0, 'taken'); // shortcut: always the first seat, enough while every game here has one
     }
     const old = room.seats[seat], back = old?.secret === mine;
     if (back && old.socket && old.socket !== ws) { old.socket.seat = undefined; old.socket.close(4001, 'replaced'); }
     room.seats[seat] = { secret: mine, socket: ws, lostAt: 0 };
     Object.assign(ws, { seat, room });
-    send(ws, { t: 'seat', seat, secret: mine, room: room.code, host: room.host?.readyState === 1 });
+    send(ws, { t: 'seat', seat, secret: mine, room: guest ? msg.room : room.code, host: room.host?.readyState === 1 });
     send(room.host, { t: 'join', seat, back, direct: msg.direct === true });
   }
 
@@ -95,8 +97,9 @@ export function createHub({ online = false, maxRooms = 500, maxPerAddress = 200,
     ws.on('error', () => {});
     ws.on('message', (raw) => {
       if (++ws.said > 300) return ws.terminate(); // counted per second; a phone needs about 65
-      let msg;
-      try { msg = JSON.parse(raw); } catch { return; }
+      try { hear(ws, JSON.parse(raw)); } catch { /* not JSON, or made to trip us: never worth the other players' game */ }
+    });
+    function hear(ws, msg) {
       if (!msg || typeof msg !== 'object') return;
       if (ws.isHost) {
         // The game may talk to one of its own seats: ping, buzz, status, direct link.
@@ -104,13 +107,14 @@ export function createHub({ online = false, maxRooms = 500, maxPerAddress = 200,
       } else if (ws.seat !== undefined) { if (msg.t === 'bye') free(ws.room, ws.seat); else if (RELAYED.has(msg.t)) send(ws.room.host, { ...msg, seat: ws.seat }); }
       else if (msg.t === 'host') setHost(ws, msg);
       else if (msg.t === 'phone') seatPhone(ws, msg);
-    });
+    }
     ws.on('close', () => {
       const from = addresses.get(address);
       if (from) from.open--;
       const { room } = ws;
       if (!room) return;
       if (ws === room.host) {
+        if (!room.seats.some((s) => s?.socket)) return drop(room); // nobody waits here; the game asks for its code again when it is back
         Object.assign(room, { host: null, lostAt: Date.now() });
         room.seats.forEach((s) => send(s?.socket, { t: 'host', on: false }));
       } else if (ws.seat !== undefined && room.seats[ws.seat]?.socket === ws) {
@@ -130,7 +134,7 @@ export function createHub({ online = false, maxRooms = 500, maxPerAddress = 200,
     }
     for (const room of rooms.values()) {
       if (room.host || Date.now() - room.lostAt < RECLAIM_MS) continue;
-      rooms.delete(room.code);
+      drop(room);
       room.seats.forEach((s) => { if (s?.socket) { s.socket.seat = s.socket.room = undefined; send(s.socket, { t: 'noroom' }); } });
     }
   }, 4000);
@@ -139,6 +143,8 @@ export function createHub({ online = false, maxRooms = 500, maxPerAddress = 200,
 
   return {
     rooms,
+    /** For the page that lists the laptops of a room. */
+    ticket(code) { const room = rooms.get(code); if (!room) return null; if (!room.ticket) tickets.set(room.ticket = `T${secret().toUpperCase()}`, code); return room.ticket; },
     upgrade(req, socket, head) {
       // Only pages we served may connect, not any other website.
       let origin;

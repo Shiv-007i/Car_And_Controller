@@ -61,7 +61,7 @@ export class Room extends EventTarget {
       this.#emit('state', { was });
     }
   }
-  #cars(data) { for (const n of unpack(data)) this.rivals.get(n.id)?.hear(n); }
+  #cars(data) { const latest = this.now() + 5000; for (const n of unpack(data)) if (n.time < latest) this.rivals.get(n.id)?.hear(n); }
   #sync() {
     if (this.state && !this.#down) lastRoom.set({ room: this.#asked.room, key: this.#asked.key }); // still here
     // Without Wi-Fi a browser can take a minute to notice that the line is dead. Do not wait for it.

@@ -306,7 +306,8 @@ phoneCard(phones);
 let byKeys = false;
 function tellWheel() {
   const how = phones.seats.size && !phoneQuiet ? 'phone' : byKeys ? 'keys' : null;
-  if (room?.me && (room.me.wheel !== how || room.toldCode !== phones.room)) { room.toldCode = phones.room; room.say({ t: 'wheel', how, code: phones.room }); }
+  const code = room?.state?.open || byKeys ? null : phones.room; // strangers, and friends of someone on the keyboard, need no way to this laptop
+  if (room?.me && (room.me.wheel !== how || room.toldCode !== code)) { room.toldCode = code; room.say({ t: 'wheel', how, code }); }
 }
 phones.addEventListener('room', tellWheel);
 $('use-keys').hidden = false;
@@ -355,7 +356,8 @@ function leaveRoom() { room?.leave(); room = null; away('/multiplayer'); }
 /** The room changed: do whatever its new state asks for. */
 function follow(was) {
   const s = room.state, inRace = field?.me && racing();
-  if (!was) { history.replaceState(null, '', `/race?room=${s.code}`); $('busy').textContent = ''; }
+  if (was?.code !== s.code) history.replaceState(null, '', `/race?room=${s.code}`); // also when the host threw somebody out
+  if (!was) { $('busy').textContent = ''; }
   // Back after a reload or a lost line, while the race is on.
   const missed = s.phase === 'racing' && (!field?.things || (field.lined && field.lined !== s.startAt)) && room.me?.racing && !s.results.some((r) => r.id === s.you);
   if ((s.phase === 'loading' && was?.phase !== 'loading') || missed) { goTo('lobby'); $('lobby-news').textContent = 'Getting everyone ready…'; $('ready').hidden = true; driveOnline(s); return; }

@@ -7,7 +7,7 @@ export class Direct {
 
   /** The game offers, the phone answers. signal(data): pass data to the other side through the server. */
   constructor({ id, offers, signal, message, change }) {
-    Object.assign(this, { id, signal, message, change });
+    Object.assign(this, { id, offers, signal, message, change });
     const pc = this.#pc = new RTCPeerConnection({ iceServers: FIND_ME });
     pc.onicecandidate = (e) => { if (e.candidate) signal({ id, candidate: e.candidate.toJSON() }); };
     pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') this.close(); };
@@ -31,12 +31,13 @@ export class Direct {
   send(msg) { this.#channel.send(JSON.stringify(msg)); }
 
   hear({ sdp, candidate }) {
+    if (this.closed || (this.offers && sdp?.type === 'offer')) return;
     this.#then(async () => {
       if (sdp) {
         await this.#pc.setRemoteDescription(sdp);
         for (const c of this.#early.splice(0)) await this.#pc.addIceCandidate(c);
         if (sdp.type === 'offer') { await this.#pc.setLocalDescription(); this.signal({ id: this.id, sdp: this.#pc.localDescription.toJSON() }); }
-      } else if (candidate) { if (this.#pc.remoteDescription) await this.#pc.addIceCandidate(candidate); else this.#early.push(candidate); }
+      } else if (candidate) { if (this.#pc.remoteDescription) await this.#pc.addIceCandidate(candidate); else if (this.#early.length < 40) this.#early.push(candidate); }
     });
   }
   close() {

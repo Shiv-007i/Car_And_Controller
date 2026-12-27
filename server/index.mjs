@@ -41,7 +41,7 @@ const HOST = /^[a-z0-9.-]{1,120}(:\d{1,5})?$|^\[[0-9a-f:]+\](:\d{1,5})?$/i;
 /** How often one address asks the two questions that cost us something, per minute. */
 const asked = new Map();
 setInterval(() => asked.clear(), 60_000).unref();
-const tooOften = (req) => { const who = addressOf(req, PUBLIC), n = (asked.get(who) ?? 0) + 1; asked.set(who, n); return n > 240; };
+const tooOften = (req) => { const who = addressOf(req, PUBLIC), n = (asked.get(who) ?? 0) + 1; asked.set(who, n); return n > 1500; }; // a whole college shares one address
 
 /** Films are big, so they are never held in memory: they flow from the disk, or just the piece a browser asks for. */
 function film(req, res, file, page) {
@@ -76,13 +76,14 @@ async function handle(req, res, isPhone) {
   }
   if (url.pathname === '/api/room') { // a phone asks which laptops are in this room
     const code = url.searchParams.get('code') ?? '', seats = /^\d{6}$/.test(code) ? races.laptops(code, req) : null;
-    return res.writeHead(seats ? 200 : seats === null ? 404 : 429, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store' }).end(JSON.stringify({ seats: seats ?? [] }));
+    return res.writeHead(seats ? 200 : seats === null ? 404 : 429, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store' }).end(JSON.stringify({ seats: (seats ?? []).map((s) => (s.phone ? { ...s, phone: hub.ticket(s.phone) } : s)).filter((s) => s.taken || s.phone) }));
   }
-  if (PUBLIC && url.pathname.startsWith('/test')) return res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found'); // a workshop page, not for the internet
   let page;
   try { page = PAGES[url.pathname] ?? decodeURIComponent(url.pathname); } catch { return res.writeHead(400).end(); }
   if (page.includes('\0')) return res.writeHead(400).end();
-  if (/^\/+(\.|@fs)/.test(path.posix.normalize(page.replaceAll('\\', '/')))) return res.writeHead(403).end(); // private files, such as the certificate key
+  const plain = path.posix.normalize(page.replaceAll('\\', '/'));
+  if (PUBLIC && /^\/+test/i.test(plain)) return res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found'); // a workshop page, not for the internet
+  if (/^\/+(\.|@fs)/.test(plain)) return res.writeHead(403).end(); // private files, such as the certificate key
   if (vite) { req.url = (PAGES[url.pathname] ?? url.pathname) + url.search; return vite.middlewares(req, res); }
   const file = path.join(DIST, page);
   if (!file.startsWith(DIST + path.sep)) return res.writeHead(403).end();

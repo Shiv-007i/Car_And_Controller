@@ -18,7 +18,7 @@ export function phoneCard(phones, changed = () => {}) {
 export function roomCode(code) { $('code-name').textContent = 'type'; $('code').textContent = `${code.slice(0, 3)} ${code.slice(3)}`; $('code').dataset.room = 'yes'; }
 
 async function show(code) {
-  const { online, links } = await (await fetch(`/api/join?room=${code}`)).json();
+  const { online, links } = await (await fetch(`/api/join?room=${encodeURIComponent(code)}`)).json();
   let i = 0;
   const put = () => { $('qr').innerHTML = links[i].qr; $('link').textContent = online ? '' : links[i].link; };
   if (!links.length) { $('link').textContent = 'This computer is not on a network. Connect to Wi-Fi and reload.'; return; }

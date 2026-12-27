@@ -16,7 +16,7 @@ const least = (map, laps) => { if (!lengths.has(map)) lengths.set(map, MAPS[map]
 const PHONE = /^[A-HJKMNP-Z2-9]{5}$/; // a laptop's code in the phone hub
 const clean = (name) => (typeof name === 'string' ? name.normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14).trim() : '') || 'Racer';
 
-export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPerAddress = 60, maxWrong = 60, loadMs = 25_000, leadMs = 4500, lateMs = 45_000, keepMs = 180_000, graceMs = 30_000, lapMs = 180_000, helloMs = 15_000, autoMs = 25_000 } = {}) {
+export function createRaceHub({ online = false, tick = 50, maxRooms = 1000, maxPerAddress = 800, maxWrong = 600, /* a whole college shares one address */ loadMs = 25_000, leadMs = 4500, lateMs = 45_000, keepMs = 180_000, graceMs = 30_000, lapMs = 180_000, helloMs = 15_000, autoMs = 25_000 } = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
   const rooms = new Map(), addresses = new Map(), now = () => Math.round(performance.now());
   const say = (ws, msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -26,11 +26,11 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
   const keep = (r) => (r.open ? Math.min(20_000, keepMs) : keepMs);
   /** Is somebody in this race, or gone for so short a time that they may be back in a moment? */
   const underway = (r) => people(r).some((s) => s.racing && (s.ws || now() - s.goneAt < graceMs));
-  function open(isPublic) {
-    if (rooms.size >= maxRooms) return null;
+  function open(isPublic, by) {
+    if (rooms.size >= maxRooms || [...rooms.values()].filter((r) => r.by === by).length >= maxRooms / 2) return null; // one visitor may not take all rooms
     let code;
     do code = String(randomInt(100_000, 1_000_000)); while (rooms.has(code));
-    const room = { code, open: isPublic, phase: 'lobby', map: isPublic ? MAP_IDS[randomInt(MAP_IDS.length)] : 'desk', laps: 2, things: 0, bots: isPublic ? 5 : 3, seats: Array(SEATS).fill(null), leader: null, startAt: 0, autoAt: 0, results: [], dirty: new Set(), timer: null };
+    const room = { code, by, boxes: new Map(), open: isPublic, phase: 'lobby', map: isPublic ? MAP_IDS[randomInt(MAP_IDS.length)] : 'desk', laps: 2, things: 0, bots: isPublic ? 5 : 3, seats: Array(SEATS).fill(null), leader: null, owner: null, was: new Set(), startAt: 0, autoAt: 0, results: [], dirty: new Set(), timer: null };
     rooms.set(code, room);
     return room;
   }
@@ -51,6 +51,9 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     for (let i = 0; i < SEATS && have < want; i++) if (!r.seats[i]) { r.seats[i] = { bot: true, name: Bot.name(Number(r.code) + i), car: freeCar(r), ready: true, loaded: true, racing: false }; have++; }
   }
   function lead(r) {
+    // Whoever made the room stays its host: nobody gets it by waiting for a bad moment.
+    const maker = r.phase === 'lobby' && r.owner ? r.seats.findIndex((s) => s?.ws && s.key === r.owner) : -1;
+    if (maker >= 0) { r.leader = maker; return; }
     // During a race the leader's laptop also drives the computers, so it has to be someone in that race.
     const racing = r.phase === 'lobby' ? -1 : r.seats.findIndex((s) => s?.ws && s.racing);
     if (r.seats[r.leader]?.ws && (racing < 0 || r.seats[r.leader].racing)) return;
@@ -70,15 +73,16 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     const name = clean(msg.name);
     let room, seat = -1;
     if (typeof msg.room === 'string' && /^\d{6}$/.test(msg.room)) {
-      room = rooms.get(msg.room);
+      room = rooms.get(msg.room) ?? (typeof msg.key === 'string' ? [...rooms.values()].find((r) => r.was.has(msg.room) && r.seats.some((s) => s && !s.bot && s.key === msg.key)) : undefined); // the number changed while this player was away
       if (!room) {
         const from = addresses.get(ws.address);
+        if ((ws.wrong = (ws.wrong ?? 0) + 1) > Math.min(8, maxWrong)) return ws.close(4003, 'too many wrong numbers');
         if (from && ++from.wrong > maxWrong) return ws.close(4003, 'too many wrong numbers');
         return say(ws, { t: 'no', why: 'room' });
       }
       if (typeof msg.key === 'string') seat = room.seats.findIndex((s) => s && !s.bot && s.key === msg.key); // back after a lost line
-    } else if (msg.room === 'quick') room = [...rooms.values()].filter((r) => r.open && (r.seats.includes(null) || (r.phase === 'lobby' && people(r).length < SEATS))).sort((a, b) => (a.phase === 'lobby' ? 0 : 1) - (b.phase === 'lobby' ? 0 : 1) || people(b).length - people(a).length)[0] ?? open(true);
-    else room = open(false);
+    } else if (msg.room === 'quick') room = [...rooms.values()].filter((r) => r.open && (r.seats.includes(null) || (r.phase === 'lobby' && people(r).length < SEATS))).sort((a, b) => (a.phase === 'lobby' ? 0 : 1) - (b.phase === 'lobby' ? 0 : 1) || people(b).length - people(a).length)[0] ?? open(true, ws.address);
+    else room = open(false, ws.address);
     if (!room) return say(ws, { t: 'no', why: 'busy' });
     if (seat < 0) {
       seat = room.seats.findIndex((s) => !s);
@@ -90,6 +94,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     if (s.ws && s.ws !== ws) { s.ws.room = undefined; s.ws.close(4001, 'opened somewhere else'); }
     Object.assign(s, { ws, goneAt: 0 });
     Object.assign(ws, { room, seat });
+    if (!room.open) room.owner ??= s.key;
     // Back in a race that is on: how far everybody had come, so they carry on from there.
     const far = room.phase === 'racing' ? Object.fromEntries(room.seats.flatMap((p, id) => (p?.racing && p.last ? [[id, [p.last.data[21], p.last.data.readInt16BE(22)]]] : []))) : undefined;
     say(ws, { t: 'in', key: s.key, now: now(), far });
@@ -102,7 +107,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
 
   function begin(r) {
     if (r.phase !== 'lobby') return;
-    Object.assign(r, { phase: 'loading', results: [], things: 0, autoAt: 0, startAt: 0 });
+    Object.assign(r, { phase: 'loading', results: [], things: 0, autoAt: 0, startAt: 0 }); r.boxes.clear();
     r.seats.forEach((s) => { if (s) Object.assign(s, { racing: !!(s.bot || s.ws), loaded: !!s.bot, last: null, done: false, ready: !!s.bot, holding: false }); });
     clearTimeout(r.timer);
     r.timer = setTimeout(() => grid(r), loadMs); // a very slow computer joins when it is ready
@@ -141,11 +146,12 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
   const driving = (r) => r.seats.some((s) => s?.racing && s.ws && !s.done);
 
   function ended(r, id, msg) {
-    const s = r.seats[id], raced = now() - r.startAt, time = Number(msg.time);
+    const s = r.seats[id], raced = (now() - r.startAt) / 1000, floor = least(r.map, r.laps);
+    const time = Number.isFinite(msg.time) ? Math.max(msg.time, raced - 1.5) : NaN; // news may be late, but nobody drives a second faster by saying so
     // The lap clock belongs to the laptop, but it cannot be faster than the real one, nor faster than the car.
-    if (r.phase !== 'racing' || !s?.racing || s.done || !(time > 0) || Math.abs(raced / 1000 - time) > 4 || time < least(r.map, r.laps) || !(s.last?.data[21] >= r.laps)) return; // and its car must have been seen in the last lap
+    if (r.phase !== 'racing' || !s?.racing || s.done || !(time >= floor) || raced < floor || time - raced > 4 || !(s.last?.data[21] >= r.laps)) return; // and its car must have been seen in the last lap
     s.done = true;
-    r.results.push({ id, name: s.name, car: s.car, time: Math.round(time * 1000) / 1000, best: Number(msg.best) > 0 ? Math.round(msg.best * 1000) / 1000 : null });
+    r.results.push({ id, name: s.name, car: s.car, time: Math.round(time * 1000) / 1000, best: Number.isFinite(msg.best) && msg.best >= least(r.map, 1) ? Math.round(msg.best * 1000) / 1000 : null });
     r.results.sort((a, b) => a.time - b.time);
     if (!driving(r)) return finish(r);
     if (r.results.length === 1 || !s.bot) { clearTimeout(r.timer); r.timer = setTimeout(() => finish(r), lateMs); r.timer.unref(); }
@@ -160,21 +166,24 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     wheel(r, id, m) {
       const s = r.seats[id];
       s.wheel = m.how === 'phone' || m.how === 'keys' ? m.how : null;
-      s.code = PHONE.test(m.code) ? m.code : null;
+      s.code = typeof m.code === 'string' && PHONE.test(m.code) ? m.code : null;
       if (!s.wheel && !r.open) s.ready = false;
     },
     kick(r, id, m) {
       const s = Number.isInteger(m.id) ? r.seats[m.id] : null;
-      if (id !== r.leader || m.id === id || r.open || !s || s.bot) return 'told';
+      if (id !== r.leader || m.id === id || r.open || !s || s.bot || s.key === r.owner) return 'told';
       const { ws } = s;
+      // A new number for the room, or whoever is thrown out walks straight back in.
+      rooms.delete(r.code); r.was.add(r.code); do r.code = String(randomInt(100_000, 1_000_000)); while (rooms.has(r.code)); rooms.set(r.code, r);
       if (ws) ws.room = undefined;
       gone(r, m.id, true);
       say(ws, { t: 'no', why: 'kicked' });
+      tell(r);
       return 'told';
     },
     /** Something thrown, used or run into. Each laptop speaks for the cars it drives; the server gives the number and the time. */
     item(r, id, m) {
-      if (r.phase !== 'racing' || !Number.isInteger(m.id) || !owns(r, id, m.id) || !r.seats[m.id]?.racing) return 'told';
+      if (r.phase !== 'racing' || now() < r.startAt || !Number.isInteger(m.id) || !owns(r, id, m.id) || !r.seats[m.id]?.racing) return 'told';
       const news = { t: 'item', do: m.do, id: m.id, at: now() };
       const s = r.seats[m.id], t = now();
       if (m.do === 'use') {
@@ -182,7 +191,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
         s.holding = false;
         if (!KINDS.includes(m.kind) || !Number.isFinite(m.mark) || !Number.isFinite(m.lane) || Math.abs(m.mark) > 1e5 || Math.abs(m.lane) > 30) return 'told';
         Object.assign(news, { kind: m.kind, mark: m.mark, lane: m.lane, to: Number.isInteger(m.to) && r.seats[m.to]?.racing ? m.to : null, n: ++r.things });
-      } else if (['box', 'hit', 'pop', 'dodge', 'splash'].includes(m.do)) { if (!Number.isInteger(m.n) || m.n < 0 || m.n > Math.max(r.things, 400)) return 'told'; news.n = m.n; if (m.do === 'box') { if (s.holding || t - (s.pickedAt ?? -1e9) < 700) return 'told'; Object.assign(s, { holding: true, pickedAt: t }); } } else return 'told';
+      } else if (['box', 'hit', 'pop', 'dodge', 'splash'].includes(m.do)) { if (!Number.isInteger(m.n) || m.n < 0 || m.n > Math.max(r.things, 400)) return 'told'; news.n = m.n; if (m.do === 'box') { const gone = t - (r.boxes.get(m.n) ?? -1e9); if (t - (s.pickedAt ?? -1e9) < 1200 || (gone > 800 && gone < 3500)) return 'told'; if (gone > 800) r.boxes.set(m.n, t); /* two cars may reach a box together */ Object.assign(s, { holding: true, pickedAt: t }); } } else return 'told';
       for (const s of r.seats) say(s?.ws, news);
       return 'told';
     },
@@ -204,6 +213,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     const s = r.seats[id];
     Object.assign(s, { ws: null, goneAt: now(), ready: false });
     if (forGood && r.phase !== 'racing') r.seats[id] = null; else if (forGood) Object.assign(s, { key: null, racing: false, goneAt: -1e9 });
+    if (!people(r).length) { clearTimeout(r.timer); rooms.delete(r.code); return; }
     lead(r);
     if (r.phase === 'loading' && !waiting(r)) grid(r);
     if (r.phase === 'racing' && here(r).length && !driving(r) && (here(r).some((s) => s.racing) || !underway(r))) finish(r);
@@ -221,20 +231,21 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
       if (binary) {
         if (!room || room.phase !== 'racing' || !raw.length || raw.length % SIZE || raw.length > SIZE * SEATS) return;
         for (let o = 0; o < raw.length; o += SIZE) {
-          const id = raw[o], s = room.seats[id];
-          if (!s?.racing || !owns(room, seat, id)) continue;
+          const id = raw[o], s = room.seats[id], lap = raw[o + 21];
+          if (!s?.racing || !owns(room, seat, id) || (lap !== 255 && lap > 1 + Math.max(0, now() - room.startAt) / 1000 / least(room.map, 1))) continue; // nobody can have driven that many laps yet; 255 is a car that is home
           s.last = { data: raw.subarray(o, o + SIZE), far: raw[o + 21] * 40_000 + raw.readInt16BE(o + 22) };
           room.dirty.add(id);
         }
         return;
       }
-      let msg;
-      try { msg = JSON.parse(raw); } catch { return; }
-      if (!msg || typeof msg !== 'object') return;
+      try { hear(ws, room, seat, JSON.parse(raw)); } catch { /* not JSON, or made to trip us: never worth the other players' race */ }
+    });
+    function hear(ws, room, seat, msg) {
+      if (!msg || typeof msg !== 'object' || typeof msg.t !== 'string') return;
       if (msg.t === 'time') return say(ws, { t: 'time', c: msg.c, s: now() });
       if (msg.t === 'enter') { if (!room) enter(ws, msg); return; }
       if (room && Object.hasOwn(orders, msg.t) && orders[msg.t](room, seat, msg) !== 'told') tell(room);
-    });
+    }
     ws.on('close', () => {
       const from = addresses.get(address);
       if (from) from.open--;
@@ -266,7 +277,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 200, maxPe
     }
   }, 1000);
   const pulse = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) ws.terminate(); else { ws.alive = false; ws.ping(); } } }, 5000);
-  const minute = setInterval(() => { for (const [a, n] of addresses) { n.wrong = 0; if (n.open <= 0) addresses.delete(a); } }, 60_000);
+  const minute = setInterval(() => { for (const [a, n] of addresses) { n.wrong = Math.max(0, n.wrong - 100); if (n.open <= 0 && !n.wrong) addresses.delete(a); } }, 60_000);
   for (const timer of [beat, second, pulse, minute]) timer.unref();
 
   return {

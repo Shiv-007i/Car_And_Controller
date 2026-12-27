@@ -71,10 +71,10 @@ test('a phone that is connected but says nothing is noticed, and so is its retur
 test('back in a race after the internet went: same seat, and how far everybody had come', async () => {
   const mine = new Room({ name: 'Ann', car: 'roadster', where: 'new' });
   await until(() => mine.me); mine.say({ t: 'wheel', how: 'keys' }); mine.say({ t: 'go' }); await until(() => mine.state.phase === 'loading'); mine.say({ t: 'loaded' }); await until(() => mine.state.phase === 'racing');
-  mine.send([{ id: mine.state.you, x: 1, y: 0, z: 2, heading: 0, vx: 0, vz: 0, yaw: 0, slip: 0, steer: 0, lap: 2, mark: 345 }]); await new Promise((r) => setTimeout(r, 120));
+  mine.send([{ id: mine.state.you, x: 1, y: 0, z: 2, heading: 0, vx: 0, vz: 0, yaw: 0, slip: 0, steer: 0, lap: 1, mark: 345 }]); await new Promise((r) => setTimeout(r, 120));
   const { you, code } = mine.state; mine.ws.onclose = null; mine.ws.terminate(); delete kept['tilt-race-room']; // the whole tab is gone
   assert.equal(lastRoom.get().room, code);
   const again = new Room({ name: 'Ann', car: 'roadster', where: code, back: true }); await until(() => again.state);
-  assert.deepEqual([again.state.you, again.state.phase, again.me.racing, again.far[you]], [you, 'racing', true, [2, 345]]);
+  assert.deepEqual([again.state.you, again.state.phase, again.me.racing, again.far[you]], [you, 'racing', true, [1, 345]]);
   again.leave(); assert.equal(lastRoom.get(), null);
 });

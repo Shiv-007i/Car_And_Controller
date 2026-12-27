@@ -120,6 +120,7 @@ let shown = '';
 pad.addEventListener('lost', (e) => { shown = ''; line(e.detail.replaced ? 'Playing in another tab' : 'Reconnecting…'); });
 const cells = [...$('cells').children];
 pad.addEventListener('tell', ({ detail: d }) => {
+  if (!d || typeof d !== 'object') return;
   document.documentElement.style.setProperty('--car', d.tint);
   document.body.classList.toggle('menu', d.phase === 'menu');
   document.body.classList.toggle('boost', !!d.boost);
