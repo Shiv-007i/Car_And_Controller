@@ -21,7 +21,7 @@ if (what === 'shot') {
     await new Promise((r) => ws.on('open', r)); ws.on('message', (d) => { const m = JSON.parse(d); waits.get(m.id)?.(m.result); });
     const say = (method, params) => new Promise((r) => { waits.set(++n, r); ws.send(JSON.stringify({ id: n, method, params })); }), run = async (code) => { const r = await say('Runtime.evaluate', { expression: `(async () => { ${code} })()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value; };
     await say('Page.navigate', { url: `http://localhost:3210/test/film.html?shot=${name}&w=${width}${process.env.FRAMES ? `&frames=${process.env.FRAMES}` : ""}` });
-    for (let i = 0; !(await run('return window.ready').catch(() => false)); i++) { if (i > 150) throw new Error('the page never got ready'); await wait(300); }
+    for (let i = 0; !(await run('return window.ready').catch(() => false)); i++) { if (i > 400) throw new Error('the page never got ready'); await wait(300); }
     const frames = await run('return frames'), t = Date.now();
     for (let i = 0; i < frames; i++) await run(`await draw(${i}, 8); return send('http://127.0.0.1:${+port + 1000}/')`);
     console.log(`${name}: ${frames} pictures in ${((Date.now() - t) / 1000).toFixed(0)} s`);

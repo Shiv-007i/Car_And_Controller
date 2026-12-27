@@ -73,13 +73,18 @@ export class ToyMaterial extends THREE.NodeMaterial {
 
 const tone = attribute('tone', 'vec4'), skin = attribute('skin', 'vec4'), paintColor = pow(tone.rgb, vec3(2.2));
 // skin.w is shade baked into a model's creases: it holds back light from all around, and a little of the direct light.
-const vertexPaint = (side) => new ToyMaterial({ side, aoNode: skin.w, color: vec4(paintColor.mul(skin.w.mul(0.3).add(0.7)), 1), rough: skin.x, metal: skin.y, coat: skin.z, glow: paintColor.mul(tone.a.mul(8)).add(paintColor.mul(attribute('lit', 'vec4').rgb).mul(4)) });
+/** Light of their own for cars, items and obstacles, so they stand out from the scenery. Each world sets how much. */
+export const HERO = uniform(0);
+const lampAt = normalize(vec3(-0.35, 0.85, 0.55)), fromLamp = dot(normalView, lampAt).mul(0.5).add(0.5), rich = mix(vec3(dot(paintColor, vec3(0.21, 0.72, 0.07))), paintColor, 1.7).max(0);
+const gleam = pow(dot(normalView, normalize(lampAt.add(positionViewDirection))).clamp(0, 1), mix(18, 120, skin.z)).mul(skin.z.mul(0.9).add(skin.x.oneMinus().mul(0.35)));
+const own = rich.mul(pow(fromLamp, 2.4).mul(1.75).add(0.12)).mul(skin.w).add(gleam).add(vec3(0.6, 0.85, 1).mul(pow(dot(normalView, positionViewDirection).abs().oneMinus(), 5)).mul(0.35)).mul(HERO); // from inside, and a pale line round the outline
+const vertexPaint = (side, hero = false) => new ToyMaterial({ side, aoNode: skin.w, color: vec4(paintColor.mul(skin.w.mul(0.3).add(0.7)), 1), rough: skin.x, metal: skin.y, coat: skin.z, glow: paintColor.mul(tone.a.mul(8)).add(paintColor.mul(attribute('lit', 'vec4').rgb).mul(4)).add(hero ? own : 0) });
 /** An even scatter of dots over the screen, 0 to 1: things dissolve through it. */
 export const speckle = (p) => fract(fract(dot(p, vec2(0.06711056, 0.00583715))).mul(52.9829189));
 /** Scenery between the lens and the car melts away instead of filling the screen. */
 export const apart = () => speckle(screenCoordinate.xy).lessThanEqual(smoothstep(6.5, 12.5, positionWorld.distance(cameraPosition)));
 /** Baked models: colour, shine and lamp light are stored in their points, so one material paints them all. */
-export const PAINTED = { [THREE.FrontSide]: vertexPaint(THREE.FrontSide), [THREE.DoubleSide]: vertexPaint(THREE.DoubleSide) };
+export const PAINTED = { [THREE.FrontSide]: vertexPaint(THREE.FrontSide, true), [THREE.DoubleSide]: vertexPaint(THREE.DoubleSide, true) };
 export const shy = (m) => Object.assign(m, { maskNode: apart(), maskShadowNode: float(1).greaterThan(0) }), PAINTED_FAR = { [THREE.FrontSide]: shy(vertexPaint(THREE.FrontSide)), [THREE.DoubleSide]: shy(vertexPaint(THREE.DoubleSide)) };
 /** The version of a material for scenery. Cars and items use the shared paint too, and must not melt away. */
 export const isPaint = (m) => m === PAINTED[m.side], scenery = (m) => PAINTED_FAR[m.side];

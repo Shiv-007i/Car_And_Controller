@@ -3,11 +3,11 @@ import * as THREE from 'three/webgpu';
 import { fetchCars } from './cars/index.js';
 import { ChaseCamera } from './chase-camera.js';
 import { AIR, Blobs, Headlights, Particles, Skids, buildLens } from './effects.js';
-import { Q, fitting, highest, learn, restore, setLevel } from './quality.js';
+import { Q, fitting, highest, learn, lowest, restore, setLevel } from './quality.js';
 import { Flair } from './flair.js';
 import { fetchThings } from './items/show.js';
 import { MAPS } from './maps/index.js';
-import { ROOM, photograph } from './shader.js';
+import { HERO, ROOM, photograph } from './shader.js';
 import { dropWorld, loadWorld } from './world/index.js';
 
 const MOST_CARS = 9, SMOOTH = 10; // SMOOTH: milliseconds for a picture that we aim for, enough for 100 a second
@@ -44,6 +44,7 @@ export class Engine {
     this.renderer.toneMappingExposure = world.map.exposure ?? 0.82;
     const s = ROOM.sky.value, day = Math.min(1, 0.3 + (s.r + s.g + s.b) / 3);
     AIR.value.set(s.r, s.g, s.b).multiplyScalar(0.35).addScalar(day * 0.75).min(new THREE.Vector3(1, 1, 1));
+    HERO.value = world.map.hero ?? (world.map.mood === 'night' ? 0.2 : 0.06);
     this.particles = new Particles(world.scene);
     this.skids = new Skids(world.scene);
     this.flair = new Flair(world.scene);
@@ -90,7 +91,8 @@ export class Engine {
     if (!Q.auto || document.hidden) return false;
     // Three.js draws reflections, shadows and the scene once per screen refresh. Here every picture has to count as a new one.
     const picture = () => { this.renderer._nodes.nodeFrame.update(); draw(); };
-    const some = async (n) => { const from = performance.now(); for (let i = 0; i < n; i++) picture(); await this.#idle(); return (performance.now() - from) / n; };
+    let own = 0; // the part of the time that the processor needs: fewer details do not shorten that
+    const some = async (n) => { const from = performance.now(); for (let i = 0; i < n; i++) picture(); own = (performance.now() - from) / n; await this.#idle(); return (performance.now() - from) / n; };
     this.#most = this.#scale = 1; this.fit();
     this.cost = await some(2);
     // A graphics card at rest is slow: wake it up first. One that needs ages for a picture is not asleep, and must not be made to draw dozens.
@@ -98,6 +100,8 @@ export class Engine {
     const old = Q.at;
     let level = fitting(old, this.cost, highest());
     if (level < old && this.cost < 90) { this.cost = Math.min(this.cost, await some(12)); level = fitting(old, this.cost, highest()); } // something else may have been busy
+    if (own > this.cost * 0.6) level = Math.max(level, Math.min(1, old));
+    level = Math.max(level, lowest());
     learn(level, level < old ? level : undefined);
     if (level !== old) { await this.setQuality(level); return true; }
     this.#most = this.#scale = Math.min(1, Math.max(0.67, Math.sqrt(SMOOTH / this.cost)));
@@ -124,7 +128,7 @@ export class Engine {
     if (this.#slow >= 3) {
       this.#slow = 0;
       if (this.#busy < 600 / this.fps) return false; // it mostly waits, so something else holds the pictures back, such as a browser that saves the battery
-      if (this.#scale > 0.7) { this.#scale *= 0.84; this.fit(); } else if (Q.auto && Q.at > -1) { learn(Q.at - 1, Q.at - 1); return true; }
+      if (this.#scale > 0.7) { this.#scale *= 0.84; this.fit(); } else if (Q.auto && Q.at > lowest()) { learn(Q.at - 1, Q.at - 1); return true; }
       else if (this.#scale > 0.45) { this.#scale *= 0.88; this.fit(); }
     } else if (this.#fast >= 12 && this.#scale < this.#most) { this.#fast = 0; this.#scale = Math.min(this.#most, this.#scale * 1.08); this.fit(); }
     return false;

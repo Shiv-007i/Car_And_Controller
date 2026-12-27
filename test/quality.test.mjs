@@ -17,8 +17,8 @@ test('measuring moves the level up or down one at a time, and always ends somewh
 test('what suits this computer is remembered for its chip, but a limit does not last for ever', () => {
   choose('auto'); assert.equal(Q.name, 'Ultra');
   learn(2, 2); choose('auto'); assert.equal(Q.level, 2); assert.equal(highest(), 2);
-  const f = JSON.parse(kept['tilt-graphics-fit']); kept['tilt-graphics-fit'] = JSON.stringify({ ...f, at: 0 }); assert.equal(highest(), 3);
-  kept['tilt-graphics-fit'] = JSON.stringify({ ...f, chip: 'another' }); choose('auto'); assert.equal(Q.level, 3);
-  kept['tilt-graphics-fit'] = 'nonsense'; choose('auto'); assert.equal(Q.level, 3);
+  const f = JSON.parse(kept['tilt-graphics-fit-2']); kept['tilt-graphics-fit-2'] = JSON.stringify({ ...f, at: 0 }); assert.equal(highest(), 3);
+  kept['tilt-graphics-fit-2'] = JSON.stringify({ ...f, chip: 'another' }); choose('auto'); assert.equal(Q.level, 3);
+  kept['tilt-graphics-fit-2'] = 'nonsense'; choose('auto'); assert.equal(Q.level, 3);
   choose(1); assert.equal(Q.auto, false); assert.equal(Q.level, 1);
 });

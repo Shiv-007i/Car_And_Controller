@@ -9,8 +9,8 @@ export const LEVELS = [
 ];
 /** Level -1, for computers that cannot even manage Low: a third of the pixels and no cast shadows. In lists by level it counts as 0. */
 const LEAST = { ...LEVELS[0], name: 'Lowest', pixels: 0.34, shadow: 512, bits: 0.12, least: true }, of = (level) => (level < 0 ? LEAST : LEVELS[level]);
-const TOP = LEVELS.length - 1, SLOW = 22, QUICK = 10, CAP = 2 * 864e5; // milliseconds for a picture: too much for this level, and little enough to try the next. CAP: how long we remember that a level was too much
-const KEY = 'tilt-graphics', FIT = 'tilt-graphics-fit';
+const TOP = LEVELS.length - 1, SLOW = 22, QUICK = 10, CAP = 3 * 36e5; // milliseconds for a picture: too much for this level, and little enough to try the next. CAP: how long we remember that a level was too much
+const KEY = 'tilt-graphics', FIT = 'tilt-graphics-fit-2';
 export const Q = { level: 1, at: 1, auto: true, least: false, ...LEVELS[1] }; // at: the real level, from -1
 export function setLevel(level) { Object.assign(Q, { level: Math.max(0, level), at: level, least: false }, of(level)); }
 
@@ -35,6 +35,8 @@ export function chipName() {
   gl?.getExtension('WEBGL_lose_context')?.loseContext();
   return name;
 }
+/** A good chip never gets less than Medium: when such a computer is slow, something else holds it up for a while, and it gets fewer pixels instead. */
+export const lowest = () => (chip && byName(chip.toLowerCase(), 8) >= 2 ? 1 : -1);
 /** The level for a computer that needs ms for one picture. top: never higher, because that proved too much while driving. */
 export function fitting(level, ms, top = TOP) {
   if (ms > SLOW && level > -1) return Math.max(-1, level - (ms > SLOW * 3 ? 2 : 1)); // a little slow is solved by drawing fewer pixels

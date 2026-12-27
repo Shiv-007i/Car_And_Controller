@@ -127,7 +127,7 @@ export class Headlights {
 
 /** How the picture is finished. The low level only smooths edges and darkens the corners. */
 export function buildLens(renderer, scene, camera, { sun, map } = {}) {
-  const [colour, hard] = map?.tone === 'agx' ? [1.62, 1.3] : [1.14, 1.16]; // AgX is true to its hues but pale, so it gets more of both
+  const [colour, hard] = map?.tone === 'agx' ? [1.46, 1.2] : [1.14, 1.16]; // AgX is true to its hues but pale, so it gets more of both
   const focus = uniform(12), rush = uniform(0), depth = uniform(85), rays = uniform(0.5); // depth: how far behind the focus things are fully soft
   const vignette = smoothstep(1.05, 0.35, length(uv().sub(0.5).mul(vec2(1.05, 0.95)))).mul(0.38).add(0.62);
   const main = pass(scene, camera);
@@ -151,11 +151,11 @@ export function buildLens(renderer, scene, camera, { sun, map } = {}) {
   let picture = sharp;
   if (Q.bloom) {
     // Speed blur: smear the edges of the picture away from the middle, never the car.
-    const n = Q.rays ? 14 : Q.dof ? 7 : 5;
+    const n = Q.rays ? 16 : Q.dof ? 11 : 8; // too few steps show as grain
     picture = Fn(() => {
       const from = uv().sub(vec2(0.5, 0.45)), edge = smoothstep(0.18, 0.75, length(from)).mul(rush);
       const sum = vec3(0).toVar(), start = interleavedGradientNoise(screenCoordinate.xy); // each pixel starts a little later, so the steps do not show
-      for (let i = 0; i < n; i++) sum.addAssign(sharp.sample(uv().sub(from.mul(edge).mul(start.add(i).mul(0.112 / n)))).rgb);
+      for (let i = 0; i < n; i++) sum.addAssign(sharp.sample(uv().sub(from.mul(edge).mul(start.add(i).mul(0.085 / n)))).rgb);
       return vec4(sum.div(n), 1);
     })();
   }
@@ -163,11 +163,11 @@ export function buildLens(renderer, scene, camera, { sun, map } = {}) {
   let lit = picture.rgb;
   if (!Q.dof) { // crisp again after drawing fewer pixels than the screen has
     const px = vec2(1).div(vec2(textureSize(sharp))), at = (x, y) => sharp.sample(uv().add(px.mul(vec2(x, y)))).rgb, round = at(1, 0).add(at(-1, 0)).add(at(0, 1)).add(at(0, -1)).mul(0.25);
-    lit = lit.add(sharp.rgb.sub(round).clamp(-0.12, 0.12).mul(0.6)).max(0);
+    lit = lit.add(sharp.rgb.sub(round).clamp(-0.1, 0.1).mul(0.28)).max(0);
   }
   { // Speed lines, only at the rim of the picture, only when it is really fast.
     const from = uv().sub(vec2(0.5, 0.45)), far = length(from), turn = atan(from.y, from.x), ray = grain(vec2(turn.mul(1.9), time.mul(0.9).add(turn.mul(3)))).a, dash = grain(vec2(turn.mul(1.9), far.mul(0.22).sub(time.mul(0.75)))).g;
-    lit = lit.add(vec3(0.85, 0.93, 1).mul(smoothstep(0.8, 0.98, ray).mul(smoothstep(0.42, 0.72, dash)).mul(smoothstep(0.34, 0.72, far)).mul(smoothstep(0.35, 1, rush)).mul(0.35)));
+    lit = lit.add(vec3(0.85, 0.93, 1).mul(smoothstep(0.8, 0.98, ray).mul(smoothstep(0.42, 0.72, dash)).mul(smoothstep(0.34, 0.72, far)).mul(smoothstep(0.35, 1, rush)).mul(0.18)));
   }
   let glow = null;
   if (Q.bloom) { glow = bloom(sharp, 0.32, 0.55, 1.15); if (!Q.dof) glow.setResolutionScale(0.25); lit = lit.add(glow.rgb); }

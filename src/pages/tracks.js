@@ -1,5 +1,6 @@
 import { loadBest } from '../ghost.js';
 import { MAPS } from '../maps/index.js';
+import './graphics.js';
 import { drawing, facts } from '../track-facts.js';
 import { $, CARS, choose, clockText, make, news, pick, steps } from './site.js';
 

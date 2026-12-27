@@ -64,15 +64,20 @@ export function bake(root, lamps = []) {
     const n = g.attributes.position.count;
     if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i));
     if (skin) {
-      const tone = new Uint8Array(n * 4), kind = new Uint8Array(n * 4), lit = new Uint8Array(n * 4);
+      const tone = new Uint8Array(n * 4), kind = new Uint8Array(n * 4);
       const rgb = [skin.hex >> 16, (skin.hex >> 8) & 255, skin.hex & 255, byte(skin.glow / 8)], look = [byte(skin.rough), byte(skin.metal), byte(skin.coat), 255];
       for (let i = 0; i < n; i++) {
         tone.set(rgb, i * 4); kind.set(look, i * 4);
         if (shade) kind[i * 4 + 3] = byte(shade[i]);
-        if (!shine.length) continue;
+      }
+      g.setAttribute('tone', new THREE.BufferAttribute(tone, 4, true)); g.setAttribute('skin', new THREE.BufferAttribute(kind, 4, true));
+    }
+    if (skin || (done && shine.length)) { // the light of the lamps, only of those that reach this piece
+      const lit = new Uint8Array(n * 4); g.computeBoundingSphere(); const { center, radius } = g.boundingSphere, near = shine.filter((l) => Math.hypot(l.x - center.x, l.y - center.y, l.z - center.z) < l.reach + radius);
+      for (let i = 0; near.length && i < n; i++) {
         at.fromBufferAttribute(g.attributes.position, i); up.fromBufferAttribute(g.attributes.normal, i);
         let r = 0, v = 0, b = 0;
-        for (const l of shine) {
+        for (const l of near) {
           to.set(l.x - at.x, l.y - at.y, l.z - at.z);
           const d = to.length();
           if (d > l.reach) continue;
@@ -81,7 +86,7 @@ export function bake(root, lamps = []) {
         }
         lit.set([byte(r / 4), byte(v / 4), byte(b / 4), 0], i * 4);
       }
-      g.setAttribute('tone', new THREE.BufferAttribute(tone, 4, true)); g.setAttribute('skin', new THREE.BufferAttribute(kind, 4, true)); g.setAttribute('lit', new THREE.BufferAttribute(lit, 4, true));
+      g.setAttribute('lit', new THREE.BufferAttribute(lit, 4, true));
     }
     const material = skin ? PAINTED[skin.side] : o.material;
     if (!groups.has(material)) groups.set(material, []);

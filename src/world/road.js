@@ -18,7 +18,7 @@ function roadPaint(track, look, mirror, level) {
   const lines = stripe(half.sub(0.75), 0.22).mul(0.9).max(step(a, float(0.2)).mul(step(fract(s.div(9)), float(0.5))).mul(0.8));
   // Tyres polish two tracks into the road, dirt gathers at its edges, and a fine speckle catches the eye up close.
   const patchy = grain(positionWorld.xz.mul(0.031)).r, worn = smoothstep(half.mul(0.3), 0, abs(a.sub(half.mul(0.42)))).mul(patchy.mul(0.9).add(0.25)), dirt = smoothstep(half.mul(0.72), half, a).mul(grain(positionWorld.xz.mul(0.05)).g);
-  const speck = smoothstep(0.86, 0.96, grain(positionWorld.xz.mul(0.37)).a).mul(0.22), scuffed = smoothstep(0.35, 0.62, grain(positionWorld.xz.mul(0.09)).g.add(patchy.mul(0.25)));
+  const speck = smoothstep(0.86, 0.96, grain(positionWorld.xz.mul(0.37)).a).mul(0.09), scuffed = smoothstep(0.35, 0.62, grain(positionWorld.xz.mul(0.09)).g.add(patchy.mul(0.25)));
   let c = mix(color(look.base).mul(pulp.add(1.02).sub(worn.mul(0.2)).sub(dirt.mul(0.26)).add(speck)), line, lines.mul(scuffed.mul(0.45).add(0.55)));
   // Corners get striped curbs, straights get plain edges.
   const curved = step(float(0.014), attribute('bend', 'float'));
@@ -31,10 +31,10 @@ function roadPaint(track, look, mirror, level) {
   if (!Q.mirror) {
     // The same road for weaker computers: stones as light and dark specks, slopes from two neighbours, and damp patches that mirror the photograph of the world.
     const p = positionWorld.xz.mul(0.71), near = smoothstep(48, 4, positionWorld.distance(cameraPosition)), here = grain(p), smooth = lines.mul(0.7).oneMinus();
-    paint = paint.mul(here.g.mul(0.55).add(here.b.mul(0.45)).sub(0.48).mul(near).mul(smooth).mul(0.85).add(1));
+    paint = paint.mul(here.g.mul(0.55).add(here.b.mul(0.45)).sub(0.48).mul(near).mul(smooth).mul(0.3).add(1));
     const slope = vec2(grain(p.add(vec2(1 / 256, 0))).g.sub(here.g), grain(p.add(vec2(0, 1 / 256))).g.sub(here.g)).mul(near).mul(smooth);
     const puddle = smoothstep(0.42, 0.66, grain(positionWorld.xz.mul(0.017)).r.add(worn.mul(0.12))), film = mix(0.35, 1, puddle).mul(look.wet);
-    const up = normalize(normalWorldGeometry.sub(vec3(slope.x, 0, slope.y).mul(puddle.oneMinus().mul(1.4).add(0.15)))), eye = normalize(positionWorld.sub(cameraPosition)), graze = pow(max(eye.y.negate(), 0).oneMinus(), 4);
+    const up = normalize(normalWorldGeometry.sub(vec3(slope.x, 0, slope.y).mul(puddle.oneMinus().mul(0.6).add(0.08)))), eye = normalize(positionWorld.sub(cameraPosition)), graze = pow(max(eye.y.negate(), 0).oneMinus(), 4);
     glow = (glow ?? vec3(0)).add(surroundings(reflect(eye, up), mix(3.4, 1.2, puddle)).mul(graze.mul(0.7).add(0.04)).mul(film));
     paint = paint.mul(film.mul(puddle.mul(0.3).add(0.12)).oneMinus());
     rough = rough.sub(puddle.mul(look.wet).mul(0.25));
@@ -43,13 +43,13 @@ function roadPaint(track, look, mirror, level) {
     // Close by you see the stones in the road: their slopes come from the difference between neighbouring grains.
     const p = positionWorld.xz.mul(0.43), d = 1 / 256, near = smoothstep(55, 5, positionWorld.distance(cameraPosition)), at = (x, y) => { const g = grain(p.add(vec2(x, y))); return g.g.mul(0.5).add(g.b.mul(0.35)).add(g.a.mul(0.15)); };
     const slope = vec2(at(d, 0).sub(at(-d, 0)), at(0, d).sub(at(0, -d))).mul(near), smooth = lines.mul(0.7).oneMinus(), stones = grain(p.mul(0.73)).b.mul(0.5).add(grain(p.mul(1.9)).b.mul(0.5));
-    more.normalNode = normalize(cameraViewMatrix.mul(vec4(normalWorldGeometry.sub(vec3(slope.x, 0, slope.y).mul(smooth).mul(1.1)), 0)).xyz);
-    paint = paint.mul(stones.sub(0.42).mul(near).mul(smooth).mul(0.5).add(1));
+    more.normalNode = normalize(cameraViewMatrix.mul(vec4(normalWorldGeometry.sub(vec3(slope.x, 0, slope.y).mul(smooth).mul(0.45)), 0)).xyz);
+    paint = paint.mul(stones.sub(0.42).mul(near).mul(smooth).mul(0.2).add(1));
     // A damp film in the hollows mirrors the world. It lies flat, so it only works at the height where you drive.
     const flat = mirror.uvNode, eye = normalize(cameraPosition.sub(positionWorld)), graze = pow(max(eye.y, 0).oneMinus(), 4), here = smoothstep(1.1, 0.25, abs(positionWorld.y.sub(level)));
     const puddle = smoothstep(0.42, 0.66, grain(positionWorld.xz.mul(0.017)).r.add(worn.mul(0.12))), film = mix(0.35, 1, puddle).mul(here).mul(look.wet);
-    mirror.uvNode = flat.add(slope.mul(0.09).mul(puddle.mul(0.75).oneMinus()));
-    mirror.levelNode = mix(3.2, 0.8, puddle);
+    mirror.uvNode = flat.add(slope.mul(0.03).mul(puddle.mul(0.75).oneMinus()));
+    mirror.levelNode = mix(3.6, 1.7, puddle);
     const share = graze.mul(0.8).add(0.05).mul(film);
     paint = paint.mul(film.mul(puddle.mul(0.3).add(0.12)).oneMinus());
     glow = (glow ?? vec3(0)).add(mirror.rgb.min(5).mul(share));

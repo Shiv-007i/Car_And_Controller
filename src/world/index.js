@@ -37,16 +37,19 @@ export async function loadWorld(id) {
   const { sun, road = {}, lamps = [], tick, look: watch } = await dress({ scene, map, track, solids, clear, night: map.mood === 'night' });
   const look = { ...ROAD, ...road };
 
+  // Most props stand here many times: each kind is built once, and then only copied.
+  const built = new Map(), copy = (name, args) => { const key = name + JSON.stringify(args); if (!built.has(key)) built.set(key, bake(model(name, args))); return built.get(key).clone(); };
   const chunks = new Map();
   for (const [name, args, x, z, turn = 0, , y = 0] of map.placed(track)) {
     if (name.startsWith('asset.')) continue; // a model of the 3D Engine: the world draws those itself
-    const key = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`, m = model(name, args);
+    const key = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`, m = copy(name, args);
     if (!chunks.has(key)) chunks.set(key, new THREE.Group());
     m.position.set(x, y, z);
     m.rotation.y = turn;
     chunks.get(key).add(m);
   }
   for (const group of chunks.values()) { const out = bake(group, lamps); for (const m of out.children) if (!isPaint(m.material)) shy(m.material); scene.add(out); }
+  for (const b of built.values()) b.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
   scene.traverse((o) => { if (o.isMesh && isPaint(o.material)) o.material = scenery(o.material); }); // before the road comes: that must stay whole under the camera
   const paved = buildRoad(track, solids, look);
   scene.add(paved, buildPads(track), startGate(track, look));

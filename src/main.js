@@ -432,7 +432,7 @@ function frame(now) {
   engine.skids.now.value = clock;
   const fast = Math.hypot(eye.seen.vx ?? 0, eye.seen.vz ?? 0);
   engine.flair.update(racing() && eye.model.root.visible ? eye.model.root : null, { share: fast / TUNE.nitroSpeed, boost: eye.seen.boost > 0, brake: !!eye.input?.brake }, dt);
-  lens.rush.value += ((racing() ? (eye.seen.boost > 0 ? 1 : Math.max(0, fast / TUNE.topSpeed - 0.55) * 0.75) : 0) - lens.rush.value) * (1 - Math.exp(-6 * dt));
+  lens.rush.value += ((racing() ? (eye.seen.boost > 0 ? 1 : Math.max(0, fast / TUNE.topSpeed - 0.6) * 0.45) : 0) - lens.rush.value) * (1 - Math.exp(-6 * dt));
   sound.update(me.body, me.input.gas, !racing());
   const cars = field.racers.filter((r) => r.kind !== 'ghost' && r.seen.x !== undefined && r.model.root.visible).map((r) => r.seen);
   if (engine.draw(now, eye.seen.x + Math.sin(eye.seen.heading) * 55, eye.seen.z + Math.cos(eye.seen.heading) * 55, cars)) weaker = true;
@@ -519,6 +519,7 @@ async function begin() {
   clearInterval(tips);
   loader.classList.add('go');
   setTimeout(() => loader.remove(), 2200);
+  if (Q.auto && Q.at < 2) setTimeout(() => toast(`Graphics: ${Q.name}, picked for this computer`, 3000), 900); // so nobody wonders why it looks plain
   if (mode !== 'online') driveAlone();
 }
 /** Once more, on the older way of drawing and with the lightest picture. False when that has been tried. */

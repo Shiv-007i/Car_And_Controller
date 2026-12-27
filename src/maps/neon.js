@@ -29,7 +29,7 @@ const houses = [1, -1].flatMap((side) => Array.from({ length: Math.floor(road.le
 }));
 
 export const neon = makeMap({
-  id: 'neon', world: 'neon', mood: 'night', name: 'Neon City', about: 'Rain, steam and neon. A race through the narrow streets of a city that never sleeps.', laps: 2, exposure: 1.5, tone: 'agx',
+  id: 'neon', world: 'neon', mood: 'night', name: 'Neon City', about: 'Rain, steam and neon. A race through the narrow streets of a city that never sleeps.', laps: 2, exposure: 1.5, tone: 'agx', hero: 0.5,
   size: [330, 246], walled: true, fenced: true, scale: SCALE, half: HALF, bank: 0.12, pads: [0.03, 0.52],
   points,
   gates: [0.014, 0.56].map((s) => ['neon.gate', [], s, [-1, 1].map((d) => ({ w: 6, d: 5, h: 24, dx: d * 18.6 }))]),
