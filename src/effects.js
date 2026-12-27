@@ -126,7 +126,8 @@ export class Headlights {
 }
 
 /** How the picture is finished. The low level only smooths edges and darkens the corners. */
-export function buildLens(renderer, scene, camera, { sun } = {}) {
+export function buildLens(renderer, scene, camera, { sun, map } = {}) {
+  const [colour, hard] = map?.tone === 'agx' ? [1.62, 1.3] : [1.14, 1.16]; // AgX is true to its hues but pale, so it gets more of both
   const focus = uniform(12), rush = uniform(0), depth = uniform(85), rays = uniform(0.5); // depth: how far behind the focus things are fully soft
   const vignette = smoothstep(1.05, 0.35, length(uv().sub(0.5).mul(vec2(1.05, 0.95)))).mul(0.38).add(0.62);
   const main = pass(scene, camera);
@@ -178,7 +179,7 @@ export function buildLens(renderer, scene, camera, { sun } = {}) {
       return color(sun.tint).mul(sum.div(9)).mul(pow(towards, 5).mul(1.2).add(pow(towards, 40)).add(0.05)).mul(rays); })());
   }
   // Grading, like film: a little more contrast and colour, cool shadows against warm light.
-  const bright = dot(lit, vec3(0.2126, 0.7152, 0.0722)), rich = mix(vec3(bright), lit, 1.14).max(0), graded = pow(rich.div(0.2), vec3(1.16)).mul(0.2);
+  const bright = dot(lit, vec3(0.2126, 0.7152, 0.0722)), rich = mix(vec3(bright), lit, colour).max(0), graded = pow(rich.div(0.2), vec3(hard)).mul(0.2);
   const toned = graded.mul(mix(vec3(0.95, 0.98, 1.08), vec3(1.04, 1.0, 0.95), smoothstep(0.02, 0.7, bright)));
   const pipeline = new THREE.RenderPipeline(renderer, vec4(toned.mul(vignette), 1));
   if (!Q.samples) { pipeline.outputColorTransform = false; pipeline.outputNode = fxaa(renderOutput(vec4(toned.mul(vignette), 1))); }

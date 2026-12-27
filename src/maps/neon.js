@@ -20,29 +20,30 @@ const points = [
 const road = new Track(points.map(([x, z, y]) => [x * SCALE, z * SCALE, y]), HALF);
 /** Beside the road, facing it. side: 1 left, -1 right. out: units from the middle of the road. */
 const by = (share, side, out, name, args = [], shape = null, y, turn = 0) => { const p = road.get(share * road.count); return [name, args, (p.x + p.tz * side * out) / SCALE, (p.z - p.tx * side * out) / SCALE, p.heading - side * Math.PI / 2 + turn, shape, y]; };
-const TALL = [70, 96, 58, 120, 82, 64], ring = (n, from, to, make) => Array.from({ length: n }, (_, i) => make(from + (to - from) * i / n, i, i % 2 ? 1 : -1));
-const post = (r, h) => ({ r, h }), block = (w, d, h) => ({ w, d, h });
+const ring = (n, from, to, make) => Array.from({ length: n }, (_, i) => make(from + (to - from) * i / n, i, i % 2 ? 1 : -1));
+const post = (r, h) => ({ r, h }), block = (w, d, h) => ({ w, d, h }), WIDE = 27, DEEP = 24;
+/** The street is a canyon: houses wall to wall on both sides. The world draws them itself, all in one go. Arguments: height and a number that decides everything else. */
+const houses = [1, -1].flatMap((side) => Array.from({ length: Math.floor(road.length / WIDE) }, (_, i) => {
+  const n = i * 2 + (side > 0 ? 1 : 0), r = Math.abs(Math.sin(n * 127.1 + 311.7) * 43758.5) % 1, h = Math.round((34 + r * r * 92 + (n % 11 === 0 ? 34 : 0)) / 6.4) * 6.4 + 11;
+  return by((i + 0.5) * WIDE / road.length, side, HALF + 1.2 + 8.6 + DEEP / 2 + (n * 7 % 5) * 0.7, 'asset.house', [h, n], block(WIDE + 0.6, DEEP, h));
+}));
 
 export const neon = makeMap({
-  id: 'neon', world: 'neon', mood: 'night', name: 'Neon City', about: 'Rain, neon and a skyway between the towers. Watch out for the police scan.', laps: 2, exposure: 1.18,
-  size: [318, 236], walled: true, scale: SCALE, half: HALF, bank: 0.12, pads: [0.03, 0.52],
+  id: 'neon', world: 'neon', mood: 'night', name: 'Neon City', about: 'Rain, steam and neon. A race through the narrow streets of a city that never sleeps.', laps: 2, exposure: 1.5, tone: 'agx',
+  size: [330, 246], walled: true, fenced: true, scale: SCALE, half: HALF, bank: 0.12, pads: [0.03, 0.52],
   points,
-  gates: [0.014, 0.3, 0.56, 0.8].map((s) => ['neon.gate', [], s, [-1, 1].map((d) => ({ w: 6, d: 5, h: 24, dx: d * 18.6 }))]),
+  gates: [0.014, 0.56].map((s) => ['neon.gate', [], s, [-1, 1].map((d) => ({ w: 6, d: 5, h: 24, dx: d * 18.6 }))]),
   props: [
-  ['neon.holoCat', [], -40, -40, 0.6, post(13, 40)],
-    ...ring(30, 0.02, 1, (s, i, d) => by(s, d, 31 + (i % 3) * 3, 'neon.tower', [(i * 5 + (i / 6 | 0)) % 6], block(26, 26, TALL[(i * 5 + (i / 6 | 0)) % 6]))),
-    ...ring(14, 0.05, 1, (s, i, d) => by(s, -d, 25, 'neon.shops', [i % 3], block(34, 14, 20))),
-    ...ring(9, 0.075, 1.02, (s, i, d) => by(s, d, 27, 'neon.billboard', [i % 4], block(30, 6, 34), undefined, d * 0.5)),
-    ...ring(26, 0.012, 1, (s, i, d) => by(s, d, 15.4, 'neon2.lamp', [], post(1.4, 17))),
-    ...ring(24, 0.03, 1, (s, i, d) => by(s, -d, 15.6, 'neon2.sign', [i % 6], post(1.3, 17), undefined, d * 0.9)),
-    ...ring(12, 0.045, 1, (s, i, d) => by(s, d, 18.5, 'neon2.tree', [], post(5.5, 17))),
-    ...ring(12, 0.065, 1, (s, i, d) => by(s, d, 16.5, 'neon2.vending', [i % 3], block(5, 4, 9))),
-    ...ring(6, 0.1, 1, (s, i, d) => by(s, d, 18.5, 'neon2.noodleCart', [], block(12, 8, 13))),
-    ...ring(5, 0.14, 1, (s, i, d) => by(s, -d, 18, 'neon2.robotCop', [], post(4.4, 15))),
-    ...ring(6, 0.17, 1, (s, i, d) => by(s, d, 17.5, 'neon2.arcade', [], block(7, 6, 12))),
-    ...ring(6, 0.19, 1, (s, i, d) => by(s, -d, 17, 'neon2.barrels', [], block(9, 7, 7))),
-    ...ring(5, 0.21, 1, (s, i, d) => by(s, d, 17, 'neon2.phoneBooth', [], block(6, 6, 13))),
+    ...ring(30, 0.012, 1, (s, i, d) => by(s, d, 13.6, 'neon2.lamp', [], post(1.2, 17))),
+    ...ring(14, 0.045, 1, (s, i, d) => by(s, d, 16.6, 'neon2.vending', [i % 3], block(5, 4, 9))),
+    ...ring(9, 0.07, 1, (s, i, d) => by(s, -d, 16.4, 'neon2.noodleCart', [], block(12, 6, 13))),
+    ...ring(6, 0.1, 1, (s, i, d) => by(s, -d, 16, 'neon2.robotCop', [], post(3.6, 15))),
+    ...ring(8, 0.13, 1, (s, i, d) => by(s, d, 16.6, 'neon2.arcade', [], block(7, 5, 12))),
+    ...ring(10, 0.025, 1, (s, i, d) => by(s, -d, 16.6, 'neon2.barrels', [], block(9, 6, 7))),
+    ...ring(7, 0.16, 1, (s, i, d) => by(s, d, 16.4, 'neon2.phoneBooth', [], block(6, 6, 13))),
+    ...ring(5, 0.19, 1, (s, i, d) => by(s, -d, 16.4, 'neon2.tree', [], post(4, 17))),
+    ...houses,
   ],
-  scatter: [['neon.tower', [[0], [1], [2], [3], [4], [5]], 16, block(26, 26, 90), 19], ['neon2.antenna', [[]], 6, post(3, 30), 6], ['neon2.tree', [[]], 14, post(5.5, 17), 6]],
-  loose: [['shrine.daruma', ['#ff2d95'], 1.9, 1.8, 0.8, [[0.12, 1], [0.24, -1], [0.62, 1], [0.86, -1]].map(([s, d]) => by(s, d, 21, '').slice(2, 4))]],
+  scatter: [['neon.tower', [[1], [3], [4]], 7, block(26, 26, 100), 19]],
+  loose: [['shrine.daruma', ['#ff8a3a'], 1.9, 1.8, 0.8, [[0.12, 1], [0.24, -1], [0.62, 1], [0.86, -1]].map(([s, d]) => by(s, d, 14.4, '').slice(2, 4))]],
 });

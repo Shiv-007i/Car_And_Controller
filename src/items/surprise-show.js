@@ -4,7 +4,7 @@ import { abs, color, float, length, mix, positionLocal, sin, smoothstep, step, t
 import { ToyMaterial, grain } from '../shader.js';
 import { bake, box, cyl, mesh, paint, slab } from '../shapes.js';
 import { Q } from '../quality.js';
-import { shore } from './surprise.js';
+import { PAD, shore } from './surprise.js';
 
 const ball = (r, n = 20) => new THREE.SphereGeometry(r, n, Math.round(n * 0.7));
 const still = (g) => { const b = bake(g); b.traverse((o) => { o.castShadow = true; }); return b; };
@@ -81,15 +81,25 @@ const MAKE = {
   },
 };
 
+/** Green arrows on the lane that is free, running forwards, from the warning on. */
+function arrows(track, p, kind) {
+  const g = new THREE.Group(), on = uniform(0), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), a = uv().x.sub(0.5).abs(), chevron = step(0.5, uv().y.mul(5).add(a.mul(1.5)).sub(time.mul(1.7)).fract()).mul(step(a, 0.44));
+  m.colorNode = color('#3dff8a').mul(1.9); m.opacityNode = chevron.mul(on).mul(smoothstep(0, 0.15, uv().y)).mul(smoothstep(1, 0.85, uv().y)).mul(0.85);
+  for (const from of [-50, -26]) { const at = track.get(p.i + from / track.gap), lane = -p.side * track.half * 0.5, o = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 17).rotateX(-Math.PI / 2).rotateY(Math.PI), m); o.position.set(at.x + at.tz * lane, track.surface(at, lane) + 0.12, at.z - at.tx * lane); o.rotation.y = at.heading; g.add(o); }
+  if (kind === 'train') { const at = track.get(p.i - PAD.before), lane = -p.side * PAD.lane * track.half, pad = still(new THREE.Group().add(mesh(cyl(3.3, 3.6, 0.35, 28), paint('#1f6f4a', { rough: 0.4 }), 0, 0.17, 0), mesh(cyl(2.7, 2.7, 0.14, 28), paint('#3dff8a', { rough: 0.3, glow: 0.5 }), 0, 0.4, 0), mesh(cyl(1.4, 1.4, 0.16, 20), paint('#fff6e6', { rough: 0.4 }), 0, 0.44, 0))); pad.position.set(at.x + at.tz * lane, track.surface(at, lane), at.z - at.tx * lane); g.add(pad); }
+  return { g, show: (now) => { on.value = now ? 1 : 0; m.visible = now; } };
+}
+
 export class SurpriseShow {
   constructor(surprise, parent, particles) {
     Object.assign(this, { surprise, particles });
-    this.all = surprise.at.map((p) => { const m = MAKE[surprise.kind](surprise.track, p), o = m.group ?? m.free; if (m.group) { const s = surprise.spot(p, { lane: 0, along: 0, up: 0 }); o.position.set(s.x, s.y, s.z); o.rotation.y = s.heading; } parent.add(o); return { p, m }; });
+    this.all = surprise.at.map((p) => { const m = MAKE[surprise.kind](surprise.track, p), o = m.group ?? m.free; if (m.group) { const s = surprise.spot(p, { lane: 0, along: 0, up: 0 }); o.position.set(s.x, s.y, s.z); o.rotation.y = s.heading; } const free = arrows(surprise.track, p, surprise.kind); parent.add(o, free.g); return { p, m, free }; });
   }
   #dust = (at, wide, c) => { if (Math.random() < Q.bits) this.particles.spawn(at.x + (Math.random() - 0.5) * wide * 2, at.y + 0.4, at.z + (Math.random() - 0.5) * wide * 2, { v: [(Math.random() - 0.5) * 6, 3 + Math.random() * 4, (Math.random() - 0.5) * 6], life: 0.7, size: 0.5, tint: c }); };
   update(t) {
-    for (const { p, m } of this.all) {
+    for (const { p, m, free } of this.all) {
       const a = this.surprise.age(p, t), parts = a === null ? [] : this.surprise.parts(p, Math.max(0, a));
+      free.show(a !== null);
       if (m.free) for (const q of parts) q.at = this.surprise.spot(p, q);
       m.update(a, a !== null && a < 0 && m.group ? [] : parts, t, this.#dust);
     }

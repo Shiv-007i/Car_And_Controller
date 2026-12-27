@@ -32,7 +32,7 @@ export function aside(track, [hw, hd], taken, x, z, turn, shape) {
  * loose: [model, arguments, radius, half height, weight, [[x, z, turn], ...]]: things to knock over.
  * kickers: [share of the lap, units left of the middle, width, length, height]: small ramps standing on the road.
  */
-export function makeMap({ size: [hw, hd], half, points, bank, pads, kickers = [], gates = [], props, loose = [], scatter = [], keep = [], beside = [], scale = 1, walled = false, ...rest }) {
+export function makeMap({ size: [hw, hd], half, points, bank, pads, kickers = [], gates = [], props, loose = [], scatter = [], keep = [], beside = [], scale = 1, walled = false, fenced = false, ...rest }) {
   [hw, hd] = [hw * scale, hd * scale];
   points = points.map(([x, z, y]) => [x * scale, z * scale, y]);
   props = props.map(([m, a, x, z, ...more]) => [m, a, x * scale, z * scale, ...more]);
@@ -90,7 +90,7 @@ export function makeMap({ size: [hw, hd], half, points, bank, pads, kickers = []
       for (const d of [-1, 1]) s.post(p.x + p.tz * d * (half + 4.5), p.z - p.tx * d * (half + 4.5), 1.9, 30); // the start gate
       if (walled) for (const d of [-1, 1]) { s.box(d * (hw + 3), 0, 6, hd * 2 + 12, 9); s.box(0, d * (hd + 3), hw * 2, 6, 9); }
       for (const k of this.kicks(track)) s.box(k.x, k.z, k.w, k.len, k.y, { rot: k.turn, h2: k.y + k.h, tag: 'kick' });
-      s.rails = guardRails(track, s);
+      s.rails = guardRails(track, s, fenced);
       return s;
     },
   };

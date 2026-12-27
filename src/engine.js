@@ -39,6 +39,7 @@ export class Engine {
   async load(id) {
     const [world] = await Promise.all([loadWorld(id), fetchCars(), fetchThings(MAPS[id])]), old = this.world;
     this.world = world;
+    this.renderer.toneMapping = world.map.tone === 'agx' ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping; // ACES bends the colours of neon
     this.renderer.toneMappingExposure = world.map.exposure ?? 0.82;
     const s = ROOM.sky.value, day = Math.min(1, 0.3 + (s.r + s.g + s.b) / 3);
     AIR.value.set(s.r, s.g, s.b).multiplyScalar(0.35).addScalar(day * 0.75).min(new THREE.Vector3(1, 1, 1));
