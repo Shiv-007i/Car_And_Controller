@@ -2,6 +2,7 @@
 // Each computer decides only about the cars it drives itself: what you see is what hits you. No graphics here.
 import { across, course, laneOf, spot } from './course.js';
 import { roll } from './list.js';
+import { Surprise } from './surprise.js';
 
 export const RULES = { spin: 1.1, safe: 2, boxBack: 4, wheel: 0.9, bubble: 7, fizz: 2.4, sticky: 1.7, marble: 118, marbleLife: 4, plane: 150, planeLife: 9, jamLife: 26, warn: 260 };
 const FLAT = 3; // how high above the ground a car must be to clear something
@@ -13,6 +14,7 @@ export class Things {
     Object.assign(this, { field, track: field.world.track, send });
     Object.assign(this, course(this.track, field.world.solids));
     for (const b of this.boxes) b.goneAt = -99;
+    this.surprise = Surprise.of(field.world.map ?? {}, this.track);
     for (const r of field.racers) this.guide(r);
   }
   /** Computer drivers look out for obstacles. */
@@ -92,8 +94,13 @@ export class Things {
         break;
       }
       if (r !== this.field.me && r.item && t > r.useAt) this.use(r);
+      const wild = this.surprise?.touch(body, race.mark, t) ?? null;
+      if (r === this.field.me && this.surprise) { const p = this.surprise.near(race.mark, t); if (p && !(p.toldAt > t - this.surprise.lasts - 4)) { p.toldAt = t; this.emit('surprise', r, { say: this.surprise.say, kind: this.surprise.kind }); } }
+      if (wild?.flood) { const k = (wild.back ? -14 : 46) * dt; body.vx += wild.flood[0] * k; body.vz += wild.flood[1] * k; body.slick = Math.max(body.slick, 0.35); if (!(r.wetAt > t - 1)) { r.wetAt = t; this.emit('wet', r); } }
+      else if (wild?.scan) { if (!(body.boost > 0) && !(r.scanAt > t - 2.5)) { r.scanAt = t; body.sticky = 1.1; this.emit('scan', r); } }
+      else if (wild?.spring) { if (!(r.sprungAt > t - 1) && body.hop()) { r.sprungAt = t; r.safeUntil = Math.max(r.safeUntil ?? 0, t + 0.4); this.emit('boing', r); } }
       if (t < (r.safeUntil ?? 0)) continue;
-      const hit = this.#touches(r, t);
+      const hit = wild?.push ? { n: 0, push: wild.push } : this.#touches(r, t);
       if (!hit) continue;
       if (hit.bumper) { // like a pinball: thrown back, but not spun
         const [x, z] = hit.push, into = Math.min(0, body.vx * x + body.vz * z);

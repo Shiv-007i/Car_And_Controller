@@ -7,10 +7,10 @@ import path from 'node:path';
 import WebSocket from 'ws';
 
 /** Puts four cars on the road before it, already moving. */
-const PLACE = (what) => `const {field:f,engine:e}=game, t=e.world.track, h=f.things, i=${Number(what) || 0}?Math.round(${Number(what) || 0}*t.count):'${what}'==='box'?h.boxes[0].i:'${what}'==='pins'?h.pins[0].i:h.hazards.find(x=>x.kind==='${what}').i;
+const PLACE = (what) => `const {field:f,engine:e}=game, t=e.world.track, h=f.things, sup=/^s(\\d)@(.*)/.exec('${what}'), i=sup?h.surprise.at[sup[1]].i:${Number(what) || 0}?Math.round(${Number(what) || 0}*t.count):'${what}'==='box'?h.boxes[0].i:'${what}'==='pins'?h.pins[0].i:h.hazards.find(x=>x.kind==='${what}').i;
   document.head.append(Object.assign(document.createElement('style'),{textContent:'#hud,#tags{display:none!important}'}));
   const put=(r,back,lane,v)=>{const q=t.get(i-back); r.body.reset({x:q.x+q.tz*lane,z:q.z-q.tx*lane,y:t.surface(q,lane),heading:q.heading},0.05); Object.assign(r.race,{mark:i-back,phase:'racing'}); r.body.vx=q.tx*v; r.body.vz=q.tz*v; r.safeUntil=0;};
-  const others=f.racers.filter(r=>r!==f.me); put(f.me,30,-2.2,46); put(others[0],25,3,46); put(others[1],20,-3.8,46); put(others[2],33,4.6,46); others.slice(3).forEach((r,k)=>put(r,-20-k*8,k*3-2,46)); e.chase.reset();
+  const others=f.racers.filter(r=>r!==f.me); put(f.me,30,-2.2,46); put(others[0],25,3,46); put(others[1],20,-3.8,46); put(others[2],33,4.6,46); others.slice(3).forEach((r,k)=>put(r,-20-k*8,k*3-2,46)); e.chase.reset(); if(sup){ const u=h.surprise; f.time=9+u.at[sup[1]].late+u.every*2+Number(sup[2])-0.42; }
   dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}));`;
 const [first, ...rest] = process.argv.slice(2), port = 9700 + (process.pid % 200), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'photos-')), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const chrome = spawn(process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--no-first-run', '--force_high_performance_gpu', '--disable-background-timer-throttling', 'about:blank'], { stdio: 'ignore' });
@@ -27,6 +27,6 @@ try {
     await until(`window.game?.race?.phase === 'racing' && document.body.dataset.screen === 'race' && game.engine.world.map.id === '${track}'`);
     await wait(1500); await run(PLACE(what)); await wait(420);
     const png = path.join(dir, `${track}.png`); fs.writeFileSync(png, Buffer.from((await say('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
-    spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', png, '-vf', 'scale=960:-1:flags=lanczos', '-q:v', '4', process.env.OUT ? `${process.env.OUT}/${track}-${process.env.GRAPHICS ?? 3}-${what}.jpg` : `public/maps/${track}.jpg`], { stdio: 'inherit' }); console.log(track, 'done');
+    spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', png, '-vf', 'scale=960:-1:flags=lanczos', '-q:v', '4', process.env.OUT ? `${process.env.OUT}/${track}-${process.env.GRAPHICS ?? 3}-${what.replace('@', '-')}.jpg` : `public/maps/${track}.jpg`], { stdio: 'inherit' }); console.log(track, 'done');
   }
 } finally { chrome.kill(); }

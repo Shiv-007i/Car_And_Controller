@@ -76,11 +76,15 @@ export function vending(kind = 0) {
     }
   }
 
-  // Recessed glowing display bay on front (+z)
-  g.add(mesh(box(2.75, 4.15, 0.12, 0.04), winBack, -0.45, 4.75, 0.95));
-  g.add(mesh(box(2.98, 4.35, 0.2, 0.06), trim, -0.45, 4.75, 1.24));
-  // Thin glowing glass shelf pane in front of items (recessed behind frame)
-  g.add(mesh(cube(2.65, 3.85, 0.05), glass, -0.45, 4.75, 1.33));
+  // Recessed glowing display bay on front (+z) with open frame & glossy highlight strips
+  g.add(mesh(box(2.75, 4.15, 0.12, 0.04), winBack, -0.45, 4.75, 0.92));
+  g.add(mesh(box(2.98, 0.24, 0.24, 0.06), trim, -0.45, 6.82, 1.24));
+  g.add(mesh(box(2.98, 0.24, 0.24, 0.06), trim, -0.45, 2.68, 1.24));
+  g.add(mesh(box(0.24, 4.38, 0.24, 0.06), trim, -1.82, 4.75, 1.24));
+  g.add(mesh(box(0.24, 4.38, 0.24, 0.06), trim, 0.92, 4.75, 1.24));
+  // Diagonal glossy glass reflection strips across the display bay
+  g.add(mesh(place(cube(0.14, 3.7, 0.04), 0, 0, -0.35), glass, -0.75, 4.75, 1.35));
+  g.add(mesh(place(cube(0.08, 3.7, 0.04), 0, 0, -0.35), glass, -0.35, 4.75, 1.35));
 
   // 3 shelves & 12 3D toy products (cans, hot bottles, or capsules)
   for (let row = 0; row < 3; row++) {
@@ -163,7 +167,7 @@ export function noodleCart() {
   const neonAmber = paint('#ffb000', { rough: 0.3, glow: 1.2 });
   const neonOrange = paint('#ff5a36', { rough: 0.3, glow: 1.3 });
   const cream = paint('#fff2dc', { rough: 0.45 });
-  const steamMat = paint('#b9d6f2', { rough: 0.45, glow: 0.35 });
+  const steamMat = paint('#dbe9f5', { rough: 0.5 });
 
   // Heavy industrial legs & glowing stabilizer pads touching y = 0
   for (const lx of [-3.55, 3.55]) {
@@ -227,14 +231,14 @@ export function noodleCart() {
     }
   }
 
-  // Tall steam exhaust pipe on left-back (x = -4.65, z = -1.7, y up to 12.6)
+  // Tall steam exhaust pipe on left-back (x = -4.65, z = -1.7, y up to 12.65)
   g.add(mesh(box(0.95, 0.75, 0.95, 0.1), darkBody, -4.45, 4.75, -1.7));
-  g.add(mesh(cyl(0.34, 0.38, 7.6, 10), steel, -4.65, 8.7, -1.7));
-  for (const fy of [6.5, 9.2, 11.6]) {
+  g.add(mesh(cyl(0.34, 0.38, 7.1, 10), steel, -4.65, 8.45, -1.7));
+  for (const fy of [6.5, 9.0, 11.2]) {
     g.add(mesh(cyl(0.46, 0.46, 0.22, 10), darkBody, -4.65, fy, -1.7));
   }
-  g.add(mesh(cyl(0.52, 0.36, 0.42, 10), darkBody, -4.65, 12.55, -1.7));
-  g.add(mesh(wire([[-4.65, 12.7, -1.7], [-4.4, 12.88, -1.55]], 0.16, 6, 6), steamMat));
+  g.add(mesh(cyl(0.52, 0.36, 0.42, 10), darkBody, -4.65, 12.05, -1.7));
+  g.add(mesh(wire([[-4.65, 12.2, -1.7], [-4.4, 12.55, -1.55]], 0.15, 6, 6), steamMat));
 
   // Sloped ribbed cyber-awning (x: -5.1..5.1, z: -2.7..2.5)
   const awning = new THREE.Group();
@@ -616,14 +620,14 @@ export function hoverCar(tint = '#ff2d95') {
     }
   }
 
-  // Bubble canopy cabin & interior console glow (y = 2.6..4.75)
+  // Bubble canopy cabin (y = 2.6..4.75) & glowing hood intake bar
   const cabin = taper(box(4.6, 2.15, 7.6, 0.36), 0.76, 0.72);
   g.add(mesh(cabin, glass, 0, 3.65, -0.4));
   g.add(mesh(box(3.55, 0.32, 5.5, 0.14), body, 0, 4.72, -0.45));
   for (const sx of [-1.7, 1.7]) {
     g.add(mesh(place(box(0.24, 2.2, 0.28, 0.06), -0.48, 0, sx * 0.18), dark, sx * 1.15, 3.65, 2.55));
   }
-  g.add(mesh(cube(2.2, 0.35, 0.2), cyan, 0, 2.85, 2.0));
+  g.add(mesh(cube(2.4, 0.22, 0.18), cyan, 0, 1.85, 9.52));
 
   // Rooftop glowing taxi light box (y up to 5.88 <= 6.0)
   g.add(mesh(box(2.2, 0.88, 1.2, 0.14), dark, 0, 5.32, 0.2));
@@ -778,14 +782,17 @@ export function barrels() {
   g.add(mesh(cube(2.2, 0.22, 0.14), orange, 2.15, 1.7, 0.24));
   g.add(mesh(cube(2.2, 0.22, 0.14), orange, 2.15, 1.7, -2.54));
 
-  // Stacked hazard crate & tall glowing bio-liquid glass tank on top (y up to 6.95 <= 7.0)
+  // Stacked hazard crate & caged glowing bio-liquid tank on top (y up to 6.88 <= 7.0)
   g.add(mesh(box(2.3, 1.65, 1.95, 0.1), violet, 2.2, 3.72, -1.15));
   g.add(mesh(cube(0.14, 0.9, 1.4), cyan, 3.38, 3.72, -1.15));
-  g.add(mesh(cyl(0.75, 0.75, 0.28, 10), steel, 2.2, 4.68, -1.15));
-  g.add(mesh(cyl(0.68, 0.68, 1.75, 12), glass, 2.2, 5.65, -1.15));
-  g.add(mesh(cyl(0.52, 0.52, 1.35, 10), slime, 2.2, 5.5, -1.15));
-  g.add(mesh(cyl(0.78, 0.78, 0.32, 10), dark, 2.2, 6.68, -1.15));
-  g.add(mesh(cyl(0.28, 0.28, 0.18, 8), amber, 2.2, 6.9, -1.15));
+  g.add(mesh(cyl(0.75, 0.75, 0.24, 10), steel, 2.2, 4.66, -1.15));
+  g.add(mesh(cyl(0.58, 0.58, 1.55, 12), slime, 2.2, 5.55, -1.15));
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    g.add(mesh(cyl(0.06, 0.06, 1.6, 8), steel, 2.2 + Math.cos(a) * 0.68, 5.55, -1.15 + Math.sin(a) * 0.68));
+  }
+  g.add(mesh(cyl(0.78, 0.78, 0.3, 10), dark, 2.2, 6.48, -1.15));
+  g.add(mesh(cyl(0.28, 0.28, 0.18, 8), amber, 2.2, 6.72, -1.15));
 
   // Hose connecting sealed drum to cargo crate
   g.add(mesh(wire([[-2.2, 3.7, 1.6], [-0.4, 3.1, 0.4], [1.1, 2.6, -0.4]], 0.08, 10, 6), dark));
@@ -808,10 +815,10 @@ export function phoneBooth() {
   const pink = paint('#ff2d95', { rough: 0.28, glow: 1.4 });
   const amber = paint('#ffb000', { rough: 0.3, glow: 1.25 });
 
-  // Heavy steel plinth touching y = 0 & entry ramp at +z
+  // Heavy steel plinth touching y = 0 & entry ramp at +z (z <= 2.95)
   g.add(mesh(box(5.2, 0.7, 5.2, 0.12), dark, 0, 0.35, 0));
-  g.add(mesh(box(3.4, 0.35, 0.75, 0.08), steel, 0, 0.175, 2.6));
-  g.add(mesh(cube(3.2, 0.1, 0.12), cyan, 0, 0.38, 2.95));
+  g.add(mesh(box(3.4, 0.35, 0.68, 0.08), steel, 0, 0.175, 2.55));
+  g.add(mesh(cube(3.2, 0.1, 0.1), cyan, 0, 0.38, 2.88));
 
   // 4 corner structural columns with vertical glowing neon edge strips
   for (const cx of [-2.15, 2.15]) {
@@ -858,10 +865,10 @@ export function phoneBooth() {
   g.add(mesh(cube(4.72, 0.16, 4.72), cyan, 0, 11.4, 0));
   g.add(mesh(box(3.1, 0.45, 3.1, 0.1), steel, 0, 11.9, 0));
 
-  // Rooftop neon handset icon + beacon antenna peaking at y = 12.95
-  g.add(mesh(wire([[-1.1, 12.25, 0], [-0.5, 12.75, 0], [0.5, 12.75, 0], [1.1, 12.25, 0]], 0.14, 10, 6), pink));
-  g.add(mesh(cyl(0.08, 0.12, 0.75, 8), steel, 1.8, 12.45, -1.8));
-  g.add(mesh(ball(0.14, 8, 8), cyan, 1.8, 12.88, -1.8));
+  // Rooftop neon handset icon + beacon antenna peaking at y = 12.92
+  g.add(mesh(wire([[-1.1, 12.25, 0], [-0.5, 12.72, 0], [0.5, 12.72, 0], [1.1, 12.25, 0]], 0.14, 10, 6), pink));
+  g.add(mesh(cyl(0.08, 0.12, 0.68, 8), steel, 1.8, 12.4, -1.8));
+  g.add(mesh(ball(0.14, 8, 8), cyan, 1.8, 12.78, -1.8));
 
   return g;
 }
@@ -911,18 +918,18 @@ export function tree() {
     g.add(place(mesh(ring(0.75 - (cy - 4) * 0.06, 0.09, 10), darkSteel, 0, cy, 0), Math.PI / 2, 0, 0));
   }
 
-  // 10 sweeping wire branches fanning out into 3D canopy (within |x|, |z| <= 4.6, y <= 15.6)
+  // 10 sweeping wire branches fanning out into 3D canopy (blossoms stay within |x|, |z| <= 5.3, y <= 16.5)
   const branchSpecs = [
-    [0, 1.0, 0, 0.0, 4.1, 15.8],
-    [0.15, 0.7, 0.4, 2.9, 2.8, 13.8],
-    [-0.15, 0.7, 0.4, -3.1, 2.6, 13.6],
-    [0.15, 0.7, -0.4, 2.6, 2.9, 13.9],
-    [-0.15, 0.7, -0.4, -2.8, 2.7, 13.5],
-    [0.3, 0.5, 0.1, 4.2, 0.6, 11.4],
-    [-0.3, 0.5, -0.1, -4.2, -0.7, 11.5],
-    [0.1, 0.5, 0.35, -0.7, 4.1, 11.8],
-    [-0.1, 0.5, -0.35, 0.8, -4.1, 11.6],
-    [0.0, 0.9, 0.1, 1.1, -1.6, 15.2],
+    [0, 1.0, 0, 0.0, 3.2, 15.3],
+    [0.15, 0.7, 0.4, 2.6, 2.5, 13.7],
+    [-0.15, 0.7, 0.4, -2.7, 2.4, 13.5],
+    [0.15, 0.7, -0.4, 2.4, 2.6, 13.8],
+    [-0.15, 0.7, -0.4, -2.5, 2.4, 13.4],
+    [0.3, 0.5, 0.1, 3.6, 0.6, 11.4],
+    [-0.3, 0.5, -0.1, -3.6, -0.7, 11.5],
+    [0.1, 0.5, 0.35, -0.7, 3.6, 11.8],
+    [-0.1, 0.5, -0.35, 0.8, -3.6, 11.6],
+    [0.0, 0.9, 0.1, 1.0, -1.4, 15.0],
   ];
 
   const bMats = [blossomHot, blossomSoft, blossomWarm];
@@ -1041,13 +1048,13 @@ export function antenna() {
     g.add(mesh(cube(1.85, 0.12, 0.12), steel, 0, ry, 0));
   }
 
-  // Four glowing red aviation lamps (2 outriggers at y = 17.6, 1 collar at y = 22.5, 1 crown at y = 29.75)
+  // Four glowing red aviation lamps (2 outriggers at y = 17.6, 1 collar at y = 22.5, 1 crown at y = 29.55)
   for (const sx of [-1.85, 1.85]) {
     g.add(mesh(cube(0.85, 0.14, 0.14), steel, sx * 0.78, 17.55, 0));
     g.add(mesh(ball(0.24, 8, 8), redLamp, sx, 17.75, 0));
   }
   g.add(mesh(ball(0.26, 8, 8), redLamp, 0, 22.45, 0.95));
-  g.add(mesh(ball(0.32, 10, 8), redLamp, 0, 29.68, 0));
+  g.add(mesh(ball(0.32, 10, 8), redLamp, 0, 29.55, 0));
 
   return g;
 }
@@ -1098,9 +1105,9 @@ export function arcade() {
     }
 
     // Upper screen housing & tilted bright screen (y = 4.6..8.2)
-    cab.add(mesh(box(4.55, 3.6, 1.9, 0.1), body, 0, 6.3, 1.0));
+    cab.add(mesh(box(4.55, 3.6, 1.35, 0.1), body, 0, 6.3, 0.72));
     const scr = new THREE.Group();
-    scr.position.set(0, 6.15, 1.92);
+    scr.position.set(0, 6.15, 1.78);
     scr.rotation.x = -0.22;
     scr.add(mesh(box(3.85, 2.75, 0.16, 0.06), dir > 0 ? screenFront : screenBack, 0, 0, 0));
     // 3D bright neon pixel graphics on the screen

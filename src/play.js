@@ -118,7 +118,9 @@ $('away').onclick = () => {
   setTimeout(() => { if (performance.now() >= sure) $('away').textContent = 'Hand over'; }, 2550);
 };
 let shown = '';
-pad.addEventListener('lost', (e) => { shown = ''; line(e.detail.replaced ? 'Playing in another tab' : 'Reconnecting…'); });
+let giveUp = 0;
+pad.addEventListener('seat', () => { clearTimeout(giveUp); if (again && !document.body.classList.contains('playing')) { again = null; $('join').hidden = $('share').hidden = true; $('pad').hidden = false; document.body.classList.add('playing'); } }); // it came back by itself
+pad.addEventListener('lost', (e) => { shown = ''; clearTimeout(giveUp); if (!e.detail.replaced) giveUp = setTimeout(() => { if (document.body.classList.contains('playing')) offer('No connection to the game. Check your Wi-Fi or mobile data. The game keeps trying.', 'Connect again', false); }, 9000); line(e.detail.replaced ? 'Playing in another tab' : 'Reconnecting…'); });
 const cells = [...$('cells').children];
 pad.addEventListener('tell', ({ detail: d }) => {
   if (!d || typeof d !== 'object') return;

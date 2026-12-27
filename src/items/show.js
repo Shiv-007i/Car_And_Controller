@@ -7,6 +7,7 @@ import { box, cyl, mesh, paint } from '../shapes.js';
 import { Crowd } from '../world/crowd.js';
 import { Loose } from '../world/loose.js';
 import { HANG, across, spot, themeOf } from './course.js';
+import { SurpriseShow } from './surprise-show.js';
 import { RULES } from './things.js';
 
 const NAMES = ['prize', 'jam', 'marble', 'plane', 'skittle', 'mallet', 'stand', 'fizz', 'spring'], item = (n) => lod(`items/${n}`), look = (map) => { const t = themeOf(map); return { ...t, walkerName: lod(`walkers/${t.walker}`), rollerName: lod(`rollers/${t.roller}`) }; };
@@ -54,6 +55,7 @@ export class Show {
       this.#group.add(m);
       return { h, m, body, roll: 0, last: null };
     });
+    this.surprise = things.surprise && new SurpriseShow(things.surprise, this.#group, particles);
     // Bowling pins, ten in a triangle, there to be hit.
     this.pins = new Loose(this.#group, world.solids);
     const spots = things.pins.flatMap(({ i, lane }) => { const p = spot(track, i, lane), out = []; for (let row = 0; row < 4; row++) for (let k = 0; k <= row; k++) { const side = (k - row / 2) * 1.75, on = row * 1.55, q = track.get(i); out.push([p.x + q.tz * side + q.tx * on, p.z - q.tx * side + q.tz * on, 0]); } return out; });
@@ -76,6 +78,7 @@ export class Show {
       const back = Math.min(1, Math.max(0, (t - b.goneAt - RULES.boxBack) / 0.35)), p = spot(track, b.i, b.lane, 2.1 + Math.sin(t * 2.2 + n) * 0.22);
       this.boxes.place(n, M.compose(P.set(p.x, p.y, p.z), R.setFromEuler(E.set(0.3 * Math.sin(t * 0.9 + n), t * 1.3 + n * 0.7, 0.25 * Math.cos(t * 0.8 + n))), S.setScalar(back * 0.86)));
     });
+    this.surprise?.update(t);
     for (const o of this.hazards) {
       if (o.bumper) { const age = t - (o.h.hitAt ?? -9), k = age < 0.6 ? Math.sin(age * 30) * Math.exp(-age * 7) * 0.3 : 0; o.bumper.scale.set(1 + k, 1 - k * 0.7, 1 + k); }
       if (!o.m) continue;

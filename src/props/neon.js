@@ -3,7 +3,6 @@ import * as THREE from 'three/webgpu';
 import { box, cyl, mesh, paint, roundedRectOutline, slab, taper, wire } from '../shapes.js';
 
 const cube = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const ball = (r, w = 10, h = 8) => new THREE.SphereGeometry(r, w, h);
 const ring = (r, tube, seg = 12, arc = Math.PI * 2) => new THREE.TorusGeometry(r, tube, 6, seg, arc);
 
 function place(m, rx = 0, ry = 0, rz = 0) {
@@ -235,7 +234,7 @@ export function tower(kind = 0) {
 
   if (k === 0) {
     // Kind 0: Stepped Ziggurat (26 x 26 x 70)
-    addTowerStreetBase(g, 22.0, 22.0, k, mats, neonA, neonB, winA, winB);
+    addTowerStreetBase(g, 20.8, 20.4, k, mats, neonA, neonB, winA, winB);
 
     const tiers = [
       { y0: 14, h: 20, w: 18.6, rows: 5 },
@@ -279,7 +278,7 @@ export function tower(kind = 0) {
     g.add(mesh(cyl(0.14, 0.25, 4.5, 8), mats.steel, -2.5, 65.2, 2.2));
   } else if (k === 1) {
     // Kind 1: Twisted Slabs (26 x 26 x 96)
-    addTowerStreetBase(g, 21.6, 21.6, k, mats, neonA, neonB, winA, winB);
+    addTowerStreetBase(g, 20.8, 20.4, k, mats, neonA, neonB, winA, winB);
     // Central structural core
     g.add(mesh(box(10.6, 72, 10.6, 0.25), mats.navy, 0, 50, 0));
 
@@ -319,7 +318,7 @@ export function tower(kind = 0) {
     g.add(mesh(cyl(0.32, 0.32, 0.4, 8), neonB, 1.6, 95.8, 1.2));
   } else if (k === 2) {
     // Kind 2: Round-Corner Tower (26 x 26 x 58)
-    addTowerStreetBase(g, 21.8, 21.8, k, mats, neonA, neonB, winA, winB);
+    addTowerStreetBase(g, 20.8, 20.4, k, mats, neonA, neonB, winA, winB);
 
     const shaftOutline = roundedRectOutline(18.6, 18.6, 4.4, 3);
     const shaftGeo = place(slab(shaftOutline, 35.5, 0), -Math.PI / 2, 0, 0);
@@ -357,7 +356,7 @@ export function tower(kind = 0) {
     g.add(mesh(cyl(0.32, 0.32, 0.36, 8), neonA, -1.8, 57.82, -1.0));
   } else if (k === 3) {
     // Kind 3: Twin Towers with Sky Bridge (26 x 26 x 120)
-    addTowerStreetBase(g, 23.0, 19.0, k, mats, neonA, neonB, winA, winB);
+    addTowerStreetBase(g, 23.0, 18.6, k, mats, neonA, neonB, winA, winB);
 
     for (const side of [-1, 1]) {
       const tx = side * 6.8;
@@ -417,7 +416,7 @@ export function tower(kind = 0) {
     g.add(mesh(cyl(0.36, 0.36, 0.44, 8), neonB, 6.8, 119.78, 0));
   } else if (k === 4) {
     // Kind 4: Pyramid-Top Cyber Obelisk (26 x 26 x 82)
-    addTowerStreetBase(g, 22.4, 22.4, k, mats, neonA, neonB, winA, winB);
+    addTowerStreetBase(g, 20.8, 20.4, k, mats, neonA, neonB, winA, winB);
 
     // Tapered shaft y = 14..56
     const shaft = taper(box(19.6, 42, 19.6, 0.25), 0.72, 0.72);
@@ -437,9 +436,9 @@ export function tower(kind = 0) {
       }
     }
 
-    // Pyramid top y = 56..77 (4-sided cyl rotated 45 deg)
+    // Pyramid top y = 56..77
     g.add(mesh(box(15.4, 1.2, 15.4, 0.18), mats.steel, 0, 56.6, 0));
-    const pyr = place(cyl(0.5, 10.6, 20.0, 4), 0, Math.PI / 4, 0);
+    const pyr = taper(box(15.0, 20.0, 15.0, 0.15), 0.05, 0.05);
     g.add(mesh(pyr, mats.violet, 0, 67.2, 0));
 
     // Glowing horizontal pyramid collars
@@ -449,8 +448,8 @@ export function tower(kind = 0) {
     // 4 sloped neon corner ribs along pyramid edges
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      const rib = mesh(cube(0.32, 21.0, 0.32), neonA, Math.cos(a) * 5.2, 67.2, Math.sin(a) * 5.2);
-      rib.rotation.set(-Math.sin(a) * 0.44, 0, Math.cos(a) * 0.44);
+      const rib = mesh(cube(0.34, 21.0, 0.34), neonA, Math.cos(a) * 5.65, 67.2, Math.sin(a) * 5.65);
+      rib.rotation.set(-Math.sin(a) * 0.34, 0, Math.cos(a) * 0.34);
       g.add(rib);
     }
 
@@ -462,7 +461,7 @@ export function tower(kind = 0) {
     g.add(mesh(cyl(0.4, 0.4, 0.5, 8), neonA, 0, 81.75, 0));
   } else {
     // Kind 5: Industrial Pipes & Tanks Tower (26 x 26 x 64)
-    addTowerStreetBase(g, 22.0, 22.0, k, mats, neonA, neonB, winA, winB);
+    addTowerStreetBase(g, 20.8, 20.4, k, mats, neonA, neonB, winA, winB);
 
     // Main asymmetric armored shaft
     g.add(mesh(box(14.8, 40, 15.2, 0.22), mats.navy, -1.6, 34.0, -1.2));
@@ -546,16 +545,16 @@ export function shops(kind = 0) {
   g.add(mesh(box(33.6, 0.6, 13.6, 0.14), mats.graphite, 0, 0.3, 0));
 
   // Three distinct shop bays along x
-  const bayW = 10.6;
+  const bayW = 10.2;
   const bayHeights = [
-    [11.8, 13.0, 11.4],
-    [12.6, 11.6, 12.8],
-    [11.4, 12.4, 13.2],
+    [11.4, 12.4, 11.0],
+    [12.0, 11.2, 12.2],
+    [11.0, 12.0, 12.4],
   ][k];
   const bayCols = [mats.indigo, mats.navy, mats.violet];
 
   for (let i = 0; i < 3; i++) {
-    const bx = (i - 1) * 10.8;
+    const bx = (i - 1) * 10.4;
     const bh = bayHeights[i];
     const bMat = bayCols[(i + k) % 3];
     const wMat = wins[(i + k) % 3];
@@ -593,9 +592,9 @@ export function shops(kind = 0) {
   }
 
   // Side details on -x and +x walls
-  addShutterBay(g, -16.1, 3.2, -1.0, 4.2, 4.4, 3, mats.steel, mats.graphite, neonA);
-  addAcUnit(g, 16.1, 5.2, -1.2, 1, mats.slate, mats.graphite, neonB);
-  for (const px of [-16.3, 16.3]) {
+  addShutterBay(g, -15.5, 3.2, -1.0, 4.2, 4.4, 3, mats.steel, mats.graphite, neonA);
+  addAcUnit(g, 15.5, 5.2, -1.2, 1, mats.slate, mats.graphite, neonB);
+  for (const px of [-15.75, 15.75]) {
     g.add(mesh(cyl(0.24, 0.24, 11.2, 8), mats.steel, px, 6.2, 2.0));
   }
 
@@ -1009,9 +1008,9 @@ export function train() {
     }
     g.add(mesh(box(1.4, 0.6, 0.4, 0.08), mats.steel, bodyCx, 8.65, 0));
 
-    // Aerodynamic tapered nose/tail cab for outer cars (extending cleanly to x = +-35.0)
+    // Aerodynamic tapered nose/tail cab for outer cars (extending cleanly to x = +-34.82 <= 35)
     if (c.dir !== 0) {
-      const noseX = c.cx + c.dir * 8.4; // inner join around +-11.4 - 2.6 => end reaches +-35.0
+      const noseX = c.cx + c.dir * 8.0;
       const nosePts = c.dir > 0
         ? [[-3.2, 0], [3.0, 0], [2.2, 3.2], [-3.2, 5.2]]
         : [[3.2, 0], [-3.0, 0], [-2.2, 3.2], [3.2, 5.2]];
@@ -1171,9 +1170,9 @@ export function holoCat() {
   g.add(mesh(wire([[-0.7, 27.4, 6.0], [0.7, 27.4, 6.0], [0, 26.6, 6.2], [-0.7, 27.4, 6.0]], 0.16, 6, 5), pink));
   g.add(mesh(wire([[-1.5, 25.8, 5.8], [-0.7, 25.1, 5.9], [0, 25.8, 6.0], [0.7, 25.1, 5.9], [1.5, 25.8, 5.8]], 0.16, 10, 6), cyan));
 
-  // Giant 3D Wireframe Pointed Cat Ears reaching y = 39.8 <= 40.0
+  // Giant 3D Wireframe Pointed Cat Ears reaching y = 39.92 <= 40.0
   for (const s of [-1, 1]) {
-    const tip = [s * 4.2, 39.8, 0.8];
+    const tip = [s * 4.2, 39.7, 0.8];
     const b1 = [s * 1.6, 33.0, 2.2];
     const b2 = [s * 5.2, 32.0, 1.4];
     const b3 = [s * 3.6, 32.6, -1.6];

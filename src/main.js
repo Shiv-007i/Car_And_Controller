@@ -203,10 +203,12 @@ function partyNews(e) {
   if (type === 'pop') { sound.play('pop'); toast('Bubble saved you', 1200); phones.buzz(SEAT, 40); }
   if (type === 'dodge') { sound.play('strike'); toast('Dodged!', 1200); }
   if (type === 'splash') { sound.play('splash'); toast('Sticky jam!', 1000); phones.buzz(SEAT, [40, 20, 40, 20, 40]); }
+  if (type === 'surprise') { toast(e.say, 1900); sound.play('alarm'); phones.buzz(SEAT, [60, 40, 60]); }
+  if (type === 'scan') { toast('Caught by the scan!', 1300); sound.play('alarm'); phones.buzz(SEAT, [50, 30, 50, 30, 50]); }
   if (type === 'wet') { sound.play('splash', 0.6); phones.buzz(SEAT, 25); }
 }
 function strike() { const { body } = field.me; body.nitro = Math.min(3, body.nitro + 1); toast('Strike! +1 nitro', 1500); sound.play('strike'); phones.buzz(SEAT, [30, 30, 30, 30, 80]); }
-let beeped = 0;
+let beeped = 0, slowFor = 0, hinted = false;
 /** The item in your hand, and a warning when a plane is coming. */
 function showItems() {
   const { me, things, time } = field, slot = $('item');
@@ -273,6 +275,7 @@ keys.onPress = (code, action) => {
   if (racing()) {
     if (code === 'KeyH') document.body.classList.toggle('numbers');
     else if (code === 'KeyR') rescue();
+    else if (code === 'KeyG') { const s = engine.lighter(); toast(s > 0.9 ? 'Picture: full sharpness' : s > 0.7 ? 'Picture: faster' : 'Picture: fastest', 1500); }
     else if (code.startsWith('Shift')) nitro();
     else if (code === 'KeyE' || code === 'Enter') useItem();
   } else if (code === 'Enter') primary();
@@ -413,6 +416,7 @@ function frame(now) {
   sound.update(me.body, me.input.gas, !racing());
   const cars = field.racers.filter((r) => r.kind !== 'ghost' && r.seen.x !== undefined && r.model.root.visible).map((r) => r.seen);
   if (engine.draw(now, me.seen.x + Math.sin(me.seen.heading) * 55, me.seen.z + Math.cos(me.seen.heading) * 55, cars)) weaker = true;
+  if (racing() && race.phase === 'racing' && engine.fps < 27) { slowFor += dt; if (slowFor > 6 && !hinted) { hinted = true; toast('Not smooth? Press G', 3500); } } else slowFor = 0;
   if (weaker && !busy && !raceOn()) { weaker = false; setLevel(Q.level - 1); rebuild(); }
 
   if (room && now - sent > 50 && racing() && room.state.phase === 'racing') {
@@ -480,7 +484,8 @@ async function begin() {
   for (let i = 0; i < 6; i++) { await new Promise((r) => requestAnimationFrame(r)); frame(performance.now()); }
   // Then see how fast this computer really is, and give it the picture it deserves.
   loading = loading.then(async () => { if (field?.me) for (let i = 0; i < 3 && !raceOn() && await engine.fitComputer(() => frame(performance.now())); i++) { $('loading-tip').textContent = `Tuning the picture for this computer: ${Q.name}`; minimap = new MiniMap(engine.world.track); if (raceOn()) break; field?.clear(); field = null; party?.dispose(); party = null; if (mode === 'online') parade(); else stand(); } });
-  await loading;
+  // If measuring fails, start on the lightest picture and leave the choice to the player.
+  await loading.catch(async (e) => { console.warn('measuring failed', e); choose(0); $('graphics').value = '0'; loading = Promise.resolve(); await engine.setQuality(0); minimap = new MiniMap(engine.world.track); field?.clear(); field = null; party?.dispose(); party = null; if (mode === 'online') parade(); else stand(); setTimeout(() => toast('Graphics set to Low. Change it below, or press G while driving', 5000), 2500); });
   nameLevel();
   engine.renderer.setAnimationLoop(frame);
   step(0.92);
@@ -492,7 +497,12 @@ async function begin() {
   setTimeout(() => loader.remove(), 2200);
   if (mode !== 'online') driveAlone();
 }
-begin().catch((e) => { console.error(e); $('loading-tip').textContent = `The game could not start: ${e.message}`; });
+begin().catch((e) => {
+  console.error(e);
+  const url = new URL(location.href);
+  if (!url.searchParams.has('webgl')) { url.searchParams.set('webgl', ''); url.searchParams.set('graphics', '0'); location.replace(url); return; } // once more, on the older and simpler way of drawing
+  $('loading-tip').textContent = `The game could not start: ${e.message}. Update your browser, or turn on "graphics acceleration" in its settings.`;
+});
 
 if (import.meta.env.DEV) {
   const diary = window.diary = [], news = new BroadcastChannel('tilt-test');

@@ -72,6 +72,8 @@ export class Engine {
     return this.world && this.load(this.world.map.id);
   }
 
+  /** The player wants it smoother, now, also in the middle of a race: fewer pixels at once, nothing to build again. Returns the share of full sharpness. */
+  lighter() { const steps = [1, 0.75, 0.55]; this.#most = this.#scale = steps[(steps.findIndex((s) => this.#scale >= s - 0.01) + 1) % steps.length] ?? 1; this.#slow = this.#fast = 0; this.fit(); return this.#scale; }
   /** Wait until the graphics card has finished everything asked of it. */
   async #idle() {
     const { device, gl } = this.renderer.backend;
