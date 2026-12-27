@@ -74,15 +74,18 @@ test('a whole race: load, start together, see each other, finish in order, go ag
   await wait(50); assert.equal(a.state.results.length, 0);
   a.say({ t: 'time', c: 1 }); await a.when(() => a.time, 'the clock'); assert.equal(a.time.c, 1);
 }));
-test('finishing times are kept and the race ends when all people are home', () => serve({ leadMs: -20_000 }, async (player) => {
+test('finishing times are kept and the race ends when all people are home', () => serve({ leadMs: -40_000 }, async (player) => {
   const a = await player({ room: 'new', name: 'A' }), b = await player({ room: a.state.code, name: 'B' });
   a.say({ t: 'set', bots: 1, laps: 1 }); await b.when(() => b.state.laps === 1, 'one lap'); await wheel(a, b); a.say({ t: 'go' });
   await a.when(() => a.state.phase === 'loading', 'loading'); a.say({ t: 'loaded' }); b.say({ t: 'loaded' });
   await a.when(() => a.state.phase === 'racing', 'the race');
-  b.say({ t: 'done', id: b.state.you, time: 21.25, best: 21.25 }); await a.when(() => a.state.results.length === 1, 'B home');
-  b.say({ t: 'done', id: b.state.you, time: 18 }); a.say({ t: 'done', id: a.state.you, time: 20.5, best: 20.5 });
+  b.say({ t: 'done', id: b.state.you, time: 41.25, best: 41.25 }); await wait(30); assert.equal(a.state.results.length, 0); // nobody saw that car drive
+  for (const p of [a, b]) p.ws.send(pack([spot(p.state.you, { lap: 1 })])); await wait(30);
+  b.say({ t: 'done', id: b.state.you, time: 5, best: 5 }); await wait(30); assert.equal(a.state.results.length, 0); // faster than any car
+  b.say({ t: 'done', id: b.state.you, time: 41.25, best: 41.25 }); await a.when(() => a.state.results.length === 1, 'B home');
+  b.say({ t: 'done', id: b.state.you, time: 38 }); a.say({ t: 'done', id: a.state.you, time: 40.5, best: 40.5 });
   await a.when(() => a.state.phase === 'results', 'the results');
-  assert.deepEqual(a.state.results.map((r) => [r.name, r.time]).slice(0, 2), [['A', 20.5], ['B', 21.25]]);
+  assert.deepEqual(a.state.results.map((r) => [r.name, r.time]).slice(0, 2), [['A', 40.5], ['B', 41.25]]);
   assert.equal(a.state.results[2].time, null); // the computer was still on its way
   assert.deepEqual(a.state.results.map((r) => r.won), [10, 8, 6]); assert.equal(a.state.seats.find((s) => s.name === 'B').points, 8);
   b.say({ t: 'again' }); await wait(30); assert.equal(a.state.phase, 'results'); a.say({ t: 'again' });
@@ -129,7 +132,7 @@ test('the host waits for every phone, and one code finds every laptop', () => se
   await b.when(() => seat(b, 'A').wheel === 'phone', "A's phone"); await wait(30);
   assert.equal(seat(b, 'B').ready, false); // no wheel, not ready
   assert.ok(!JSON.stringify(b.state).includes('ABCDE')); // where a phone finds a laptop is nobody else's business
-  assert.deepEqual(hub.laptops(a.state.code, req), [{ name: 'B', car: seat(b, 'B').car, phone: 'FGHJK', taken: false }, { name: 'A', car: seat(b, 'A').car, phone: 'ABCDE', taken: true }]); // A has a phone already, but someone else may take over
+  assert.deepEqual(hub.laptops(a.state.code, req), [{ name: 'B', car: seat(b, 'B').car, phone: 'FGHJK', taken: false }, { name: 'A', car: seat(b, 'A').car, taken: true }]); // A has a phone already: that code stays on A's own screen
   a.say({ t: 'go' }); await wait(30); assert.equal(a.state.phase, 'lobby');
   b.say({ t: 'wheel', how: 'phone', code: 'FGHJK' }); b.say({ t: 'ready', on: true }); await a.when(() => seat(a, 'B').ready, 'B ready');
   b.say({ t: 'wheel', how: null }); await a.when(() => !seat(a, 'B').ready, 'a lost phone to undo Ready');
@@ -144,13 +147,14 @@ test('what is thrown reaches everybody once, with a number and a time', () => se
   await wheel(a, b); a.say({ t: 'item', do: 'use', id: a.state.you, kind: 'jam', mark: 1, lane: 0 }); a.say({ t: 'go' });
   await a.when(() => a.state.phase === 'loading', 'loading'); a.say({ t: 'loaded' }); b.say({ t: 'loaded' }); await b.when(() => b.state.phase === 'racing' && a.state.phase === 'racing', 'the race');
   const me = a.state.you, bot = a.state.seats.find((s) => s.bot).id;
-  a.say({ t: 'item', do: 'use', id: me, kind: 'marble', mark: 40.5, lane: -2, extra: 'x' });
+  a.say({ t: 'item', do: 'use', id: me, kind: 'marble', mark: 1, lane: 0 }); // never picked anything up
+  a.say({ t: 'item', do: 'box', id: me, n: 2 }); a.say({ t: 'item', do: 'use', id: me, kind: 'marble', mark: 40.5, lane: -2, extra: 'x' });
   for (const bad of [{ kind: 'bomb' }, { kind: 'jam', mark: 'x' }, { kind: 'jam', lane: 1e9 }, { do: 'explode' }]) a.say({ t: 'item', do: 'use', id: me, mark: 1, lane: 1, ...bad });
   b.say({ t: 'item', do: 'hit', id: bot, n: 1 }); // the computers belong to the host
   a.say({ t: 'item', do: 'hit', id: bot, n: 1 }); b.say({ t: 'item', do: 'box', id: b.state.you, n: 3 });
-  await b.when(() => b.items?.length >= 3, 'the news'); await wait(30);
-  assert.deepEqual(b.items.map((m) => [m.do, m.id, m.n]), [['use', me, 1], ['hit', bot, 1], ['box', b.state.you, 3]]);
-  assert.ok(b.items[0].at > 0 && !('extra' in b.items[0])); assert.equal(a.items.length, 3);
+  await b.when(() => b.items?.length >= 4, 'the news'); await wait(30);
+  assert.deepEqual(b.items.map((m) => [m.do, m.id, m.n]), [['box', me, 2], ['use', me, 1], ['hit', bot, 1], ['box', b.state.you, 3]]);
+  assert.ok(b.items[1].at > 0 && !('extra' in b.items[1])); assert.equal(a.items.length, 4);
 }));
 test('Quick race never says full: with every seat of a running race taken, the next stranger gets a new room', () => serve({}, async (player, hub) => {
   const three = []; for (const name of ['A', 'B', 'C']) three.push(await player({ room: 'quick', name }));

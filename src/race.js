@@ -35,7 +35,7 @@ export class Race {
     return { x: p.x + p.tz * r, y: this.track.surface(p, r), z: p.z - p.tx * r, heading: p.heading };
   }
   /** How far round the whole race, for the order. */
-  get progress() { return (this.lap - 1) * this.track.count + this.mark; }
+  get progress() { return (this.phase === 'done' ? this.laps : this.lap - 1) * this.track.count + this.mark; } // a car that is home has driven all its laps
 
   step(car, dt) {
     if (this.phase === 'lights') {

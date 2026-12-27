@@ -50,7 +50,7 @@ async function whichLaptop(room) {
   if (now !== question) return;
   if (!res.ok) { $('who').hidden = true; $('ask').hidden = $('start').hidden = false; $('wrong').textContent = res.status === 429 ? 'Too many wrong codes. Wait a minute.' : 'No room has that code. Look at the laptop and try again.'; return; }
   $('ask').hidden = $('start').hidden = true; $('who').hidden = false; $('none').hidden = seats.length > 0;
-  $('laptops').replaceChildren(...seats.map((s) => Object.assign(document.createElement('button'), { type: 'button', textContent: s.taken ? `${s.name} (has a phone)` : s.name, onclick: () => take(s.phone) })));
+  $('laptops').replaceChildren(...seats.map((s) => Object.assign(document.createElement('button'), { type: 'button', textContent: s.taken ? `${s.name} (has a phone)` : s.name, onclick: () => (s.taken ? ($('wrong').textContent = `${s.name} has a phone already. To take over, scan the code on that laptop.`) : take(s.phone)) })));
   $('laptops').childNodes.forEach((b, i) => b.style.setProperty('--tint', CARS[seats[i].car]?.tint));
   asking = setTimeout(() => whichLaptop(room), 2000); // friends keep arriving
 }

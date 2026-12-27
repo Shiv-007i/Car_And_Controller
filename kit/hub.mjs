@@ -7,6 +7,7 @@ const RECLAIM_MS = 120_000; // how long a lost phone's seat, or a lost game's ro
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // none that look alike
 const CODE = /^[A-HJKMNP-Z2-9]{5}$/, SECRET = /^[0-9a-f]{32}$/;
 const RELAYED = new Set(['in', 'pong', 'rtc']); // all a phone may say to its game
+const TOLD = new Set(['ping', 'buzz', 'tell', 'rtc', 'out']); // and a game to its phones
 
 /**
  * Who is calling. Online every visitor comes in through the hosting company, which writes their address in cf-connecting-ip (Render
@@ -15,7 +16,7 @@ const RELAYED = new Set(['in', 'pong', 'rtc']); // all a phone may say to its ga
 export const addressOf = (req, online) => (online && (req.headers['cf-connecting-ip'] ?? req.headers['x-forwarded-for']?.split(',')[0])?.trim()) || req.socket.remoteAddress;
 
 /** online: strangers share this server, so a phone must always bring a code. */
-export function createHub({ online = false, maxRooms = 500, maxPerAddress = 200, maxWrongCodes = 120 } = {}) {
+export function createHub({ online = false, maxRooms = 500, maxPerAddress = 200, maxWrongCodes = 120, helloMs = 30_000 } = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 8192 });
   const rooms = new Map(); // code -> { code, key, host, max, seats, lostAt }
   const addresses = new Map(); // address -> { open, wrong }
@@ -89,6 +90,7 @@ export function createHub({ online = false, maxRooms = 500, maxPerAddress = 200,
 
   wss.on('connection', (ws, address) => {
     Object.assign(ws, { alive: true, address, said: 0 });
+    setTimeout(() => { if (!ws.room) ws.terminate(); }, helloMs).unref(); // a line that never says what it wants only takes up room
     ws.on('pong', () => { ws.alive = true; });
     ws.on('error', () => {});
     ws.on('message', (raw) => {
@@ -98,7 +100,7 @@ export function createHub({ online = false, maxRooms = 500, maxPerAddress = 200,
       if (!msg || typeof msg !== 'object') return;
       if (ws.isHost) {
         // The game may talk to one of its own seats: ping, buzz, status, direct link.
-        if (msg.t === 'free') { if (ws.room && Number.isInteger(msg.seat)) free(ws.room, msg.seat, 'freed'); } else if (Number.isInteger(msg.to)) send(ws.room?.seats[msg.to]?.socket, msg);
+        if (msg.t === 'free') { if (ws.room && Number.isInteger(msg.seat)) free(ws.room, msg.seat, 'freed'); } else if (Number.isInteger(msg.to) && TOLD.has(msg.t)) send(ws.room?.seats[msg.to]?.socket, msg);
       } else if (ws.seat !== undefined) { if (msg.t === 'bye') free(ws.room, ws.seat); else if (RELAYED.has(msg.t)) send(ws.room.host, { ...msg, seat: ws.seat }); }
       else if (msg.t === 'host') setHost(ws, msg);
       else if (msg.t === 'phone') seatPhone(ws, msg);

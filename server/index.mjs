@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
@@ -5,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import QRCode from 'qrcode';
-import { createHub } from '../kit/hub.mjs';
+import { addressOf, createHub } from '../kit/hub.mjs';
 import { createRaceHub } from '../net/race-hub.mjs';
 import { ensureCert, lanAddresses } from './network.mjs';
 
@@ -28,6 +29,20 @@ function squeeze(file, body) {
   return small.get(file);
 }
 
+/** What a page may load and who may frame it. The few scripts written inside our own pages are known by their fingerprint, so nothing slipped into a page can run. */
+const inside = DEV ? [] : [...new Set(fs.readdirSync(DIST, { withFileTypes: true }).filter((f) => f.name.endsWith('.html')).flatMap((f) => [...fs.readFileSync(path.join(DIST, f.name), 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`)))];
+const GUARD = {
+  'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin', 'Cross-Origin-Opener-Policy': 'same-origin',
+  'Permissions-Policy': 'accelerometer=(self), gyroscope=(self), camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), midi=()',
+  ...(PUBLIC && { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' }),
+  ...(!DEV && { 'Content-Security-Policy': `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' ${inside.join(' ')}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` }),
+};
+const HOST = /^[a-z0-9.-]{1,120}(:\d{1,5})?$|^\[[0-9a-f:]+\](:\d{1,5})?$/i;
+/** How often one address asks the two questions that cost us something, per minute. */
+const asked = new Map();
+setInterval(() => asked.clear(), 60_000).unref();
+const tooOften = (req) => { const who = addressOf(req, PUBLIC), n = (asked.get(who) ?? 0) + 1; asked.set(who, n); return n > 240; };
+
 /** Films are big, so they are never held in memory: they flow from the disk, or just the piece a browser asks for. */
 function film(req, res, file, page) {
   fs.stat(file, (err, info) => {
@@ -44,9 +59,12 @@ function film(req, res, file, page) {
 }
 
 async function handle(req, res, isPhone) {
-  if (!URL.canParse(req.url, 'http://x')) return res.writeHead(400).end();
+  for (const [k, v] of Object.entries(GUARD)) res.setHeader(k, v);
+  if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { Allow: 'GET, HEAD', Connection: 'close' }).end();
+  if (req.url.length > 2000 || !URL.canParse(req.url, 'http://x') || !HOST.test(req.headers.host ?? '')) return res.writeHead(400).end();
   const url = new URL(req.url, 'http://x');
   if (isPhone && url.pathname === '/') return res.writeHead(302, { Location: '/play' }).end();
+  if (url.pathname.startsWith('/api/') && tooOften(req)) return res.writeHead(429, { 'Content-Type': 'text/plain', 'Retry-After': '60' }).end('Too many questions');
   if (url.pathname === '/api/join') {
     const room = url.searchParams.get('room') ?? '', tail = `/play${/^\w{5}$/.test(room) ? `?room=${room}` : ''}`;
     const homes = PUBLIC ? [`https://${req.headers.host}`] : lanAddresses().map((ip) => `https://${ip}:${PHONE_PORT}`);
@@ -60,8 +78,10 @@ async function handle(req, res, isPhone) {
     const code = url.searchParams.get('code') ?? '', seats = /^\d{6}$/.test(code) ? races.laptops(code, req) : null;
     return res.writeHead(seats ? 200 : seats === null ? 404 : 429, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store' }).end(JSON.stringify({ seats: seats ?? [] }));
   }
+  if (PUBLIC && url.pathname.startsWith('/test')) return res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found'); // a workshop page, not for the internet
   let page;
   try { page = PAGES[url.pathname] ?? decodeURIComponent(url.pathname); } catch { return res.writeHead(400).end(); }
+  if (page.includes('\0')) return res.writeHead(400).end();
   if (/^\/+(\.|@fs)/.test(path.posix.normalize(page.replaceAll('\\', '/')))) return res.writeHead(403).end(); // private files, such as the certificate key
   if (vite) { req.url = (PAGES[url.pathname] ?? url.pathname) + url.search; return vite.middlewares(req, res); }
   const file = path.join(DIST, page);
@@ -83,9 +103,11 @@ if (!DEV && !fs.existsSync(DIST)) { console.error('Run "npm start" so the game i
 
 const hub = createHub({ online: PUBLIC }), races = createRaceHub({ online: PUBLIC });
 const guard = (isPhone) => (req, res) => handle(req, res, isPhone).catch((e) => { console.error(e); if (!res.headersSent) res.writeHead(500); res.end(); });
-const servers = [[http.createServer(guard(false)), PORT, process.env.HOST ?? (PUBLIC ? '0.0.0.0' : '127.0.0.1')]];
+const servers = [[http.createServer({ maxHeaderSize: 12_288 }, guard(false)), PORT, process.env.HOST ?? (PUBLIC ? '0.0.0.0' : '127.0.0.1')]];
 if (!PUBLIC) servers.push([https.createServer(await ensureCert(path.join(ROOT, '.certs')), guard(true)), PHONE_PORT, '0.0.0.0']);
 for (const [server, port, address] of servers) {
+  // A visitor who sends his question one letter at a time must not hold a line for ever.
+  Object.assign(server, { headersTimeout: 10_000, requestTimeout: 20_000, keepAliveTimeout: 8_000, maxHeadersCount: 60, maxConnections: 4000 });
   server.on('upgrade', (req, socket, head) => {
     socket.on('error', () => {}); // a stranger hanging up must not stop everybody's game
     if (req.url === '/ws') hub.upgrade(req, socket, head); else if (req.url === '/race') races.upgrade(req, socket, head); else socket.destroy();
