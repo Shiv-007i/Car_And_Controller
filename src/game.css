@@ -76,3 +76,11 @@ body:is([data-screen=race]:not(.handover), [data-screen=wait]) #phone, body:is([
 @media (max-height: 760px) { h1 { font-size: 62px; } .pitch { margin: 10px 0; } .door { padding: 9px 18px 10px; } .door b { font-size: 29px; } .track span { font-size: 13.5px; min-height: 33px; } .rows { margin-top: 9px; gap: 5px; } .step button { height: 34px; } .big { font-size: 31px; padding: 6px; } }
 @media (max-width: 1000px) { body:not([data-screen=lobby]) .card { display: none; } }
 @media (prefers-reduced-motion: reduce) { .panel { transition: none !important; } #toast.on { animation-timing-function: linear; } }
+/* The speed, beside the car. */
+#pace { left: 0; top: 0; display: grid; justify-items: center; will-change: transform; font: italic 700 22px/1 var(--tape); font-variant-numeric: tabular-nums; paint-order: stroke fill; -webkit-text-stroke: 5px #1f2440; text-shadow: 0 3px 0 #1f244088; }
+#pace em { font-size: 44px; line-height: .8; color: #ff5470; transform: rotate(-6deg); } .alone #pace em { display: none; } #pace b { font-size: 60px; line-height: .86; letter-spacing: -.02em; }
+#pace i { width: 104px; height: 11px; margin-top: 7px; border-radius: 9px; border: 2.5px solid var(--paper); box-shadow: 0 0 0 2.5px #1f2440; background: linear-gradient(90deg, #59e08a var(--full, 0%), #1f2440 var(--full, 0%)); } .boosting #pace i { background: linear-gradient(90deg, #ff4fa0 var(--full, 0%), #1f2440 var(--full, 0%)); }
+/* Home already: the camera has cut to somebody who is still racing. */
+#watch { left: 50%; bottom: 46px; translate: -50% 0; display: grid; justify-items: center; gap: 4px; padding: 10px 28px 12px; border-radius: 12px; background: #1f2440e0; text-align: center; } #watch[hidden] { display: none; } #watch b { font: italic 700 36px/1 var(--tape); } #watch span { font-size: 17px; opacity: .85; }
+.watching #cells, .watching #item, .watching #drift, .watching .help, .watching #pace em, .watching #pace i { visibility: hidden; }
+#cut { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: #fff1d6; opacity: 0; } #cut.on { animation: cut .45s ease-out; } @keyframes cut { 0% { opacity: .95; } 100% { opacity: 0; } } @media (prefers-reduced-motion: reduce) { #cut.on { animation: none; } }

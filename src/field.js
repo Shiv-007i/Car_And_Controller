@@ -76,10 +76,11 @@ export class Field {
         if (!r.race) continue;
         const { body, race } = r;
         for (const k of POSE) r.was[k] = body[k];
-        const others = all.filter((c) => c !== body);
-        // Once home, your car is driven on for you.
+        const others = race.phase === 'done' ? [] : all.filter((c) => c !== body && !c.home && c.lap !== 255); // nobody runs into a car that has finished
         const mine = r === this.me && race.phase !== 'done' && !this.auto, racing = race.phase === 'racing' || race.phase === 'done';
         r.input = mine ? input : racing ? r.bot.think(body, race) : {};
+        body.home = race.phase === 'done';
+        if (body.home && r === this.me && !this.auto) { r.input = { steer: body.speed > 6 ? r.input.steer : 0, gas: false, brake: body.speed > 4 }; if (body.speed <= 4) { body.vx *= 0.94; body.vz *= 0.94; } } // your race is over: roll to a stop
         if (!mine && r.input.nitro && race.phase === 'racing') body.fireNitro();
         body.pull = slipstream(body, others) * (mine ? 1 : r.bot.speed);
         const pedals = racing ? r.input : { steer: r.input.steer ?? 0 };

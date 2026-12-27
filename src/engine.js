@@ -4,6 +4,7 @@ import { fetchCars } from './cars/index.js';
 import { ChaseCamera } from './chase-camera.js';
 import { AIR, Blobs, Headlights, Particles, Skids, buildLens } from './effects.js';
 import { Q, fitting, highest, learn, restore, setLevel } from './quality.js';
+import { Flair } from './flair.js';
 import { fetchThings } from './items/show.js';
 import { MAPS } from './maps/index.js';
 import { ROOM, photograph } from './shader.js';
@@ -45,6 +46,7 @@ export class Engine {
     AIR.value.set(s.r, s.g, s.b).multiplyScalar(0.35).addScalar(day * 0.75).min(new THREE.Vector3(1, 1, 1));
     this.particles = new Particles(world.scene);
     this.skids = new Skids(world.scene);
+    this.flair = new Flair(world.scene);
     this.beams = world.map.mood === 'night' && Q.level ? new Headlights(world.scene, MOST_CARS) : null;
     this.blobs = Q.live ? null : new Blobs(world.scene, MOST_CARS);
     this.chase = new ChaseCamera(this.camera, world.solids, world.screens);
@@ -90,11 +92,12 @@ export class Engine {
     const picture = () => { this.renderer._nodes.nodeFrame.update(); draw(); };
     const some = async (n) => { const from = performance.now(); for (let i = 0; i < n; i++) picture(); await this.#idle(); return (performance.now() - from) / n; };
     this.#most = this.#scale = 1; this.fit();
-    for (const from = performance.now(); performance.now() - from < 500;) await some(4); // a graphics card at rest is slow: wake it up first
-    this.cost = await some(12);
-    const old = Q.level;
+    this.cost = await some(2);
+    // A graphics card at rest is slow: wake it up first. One that needs ages for a picture is not asleep, and must not be made to draw dozens.
+    if (this.cost < 90) { for (const from = performance.now(); performance.now() - from < 500;) await some(4); this.cost = await some(12); }
+    const old = Q.at;
     let level = fitting(old, this.cost, highest());
-    if (level < old) { this.cost = Math.min(this.cost, await some(12)); level = fitting(old, this.cost, highest()); } // something else may have been busy
+    if (level < old && this.cost < 90) { this.cost = Math.min(this.cost, await some(12)); level = fitting(old, this.cost, highest()); } // something else may have been busy
     learn(level, level < old ? level : undefined);
     if (level !== old) { await this.setQuality(level); return true; }
     this.#most = this.#scale = Math.min(1, Math.max(0.67, Math.sqrt(SMOOTH / this.cost)));
@@ -121,8 +124,8 @@ export class Engine {
     if (this.#slow >= 3) {
       this.#slow = 0;
       if (this.#busy < 600 / this.fps) return false; // it mostly waits, so something else holds the pictures back, such as a browser that saves the battery
-      if (this.#scale > 0.7) { this.#scale *= 0.84; this.fit(); } else if (Q.auto && Q.level > 0) { learn(Q.level - 1, Q.level - 1); return true; }
-      else if (this.#scale > 0.5) { this.#scale *= 0.88; this.fit(); }
+      if (this.#scale > 0.7) { this.#scale *= 0.84; this.fit(); } else if (Q.auto && Q.at > -1) { learn(Q.at - 1, Q.at - 1); return true; }
+      else if (this.#scale > 0.45) { this.#scale *= 0.88; this.fit(); }
     } else if (this.#fast >= 12 && this.#scale < this.#most) { this.#fast = 0; this.#scale = Math.min(this.#most, this.#scale * 1.08); this.fit(); }
     return false;
   }

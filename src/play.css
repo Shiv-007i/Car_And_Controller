@@ -54,3 +54,4 @@ h1 i { color: #ffb29f; font-style: normal; letter-spacing: -.12em; margin-right:
 #who { display: grid; gap: 12px; justify-items: center; } #laptops { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; } #laptops button { font: italic 700 32px 'Barlow Condensed', sans-serif; padding: 14px 28px; background: var(--tint, #ff6b4a); color: #fff; text-shadow: 0 2px 0 #0005; box-shadow: 0 0 0 3px #fff1d6, 0 8px 0 #0006; }
 #wrong:empty { display: none; } #wrong { font-weight: 600; color: #ffd9cf; }
 @media (max-height: 400px) { #join { gap: 9px; } #join h1 { font-size: 48px; } #start { font-size: 28px; padding: 10px 30px; } }
+#fill { display: none; } .playing.unfilled #fill { display: block; position: fixed; z-index: 6; left: 50%; top: 8px; transform: translateX(-50%); margin: 0; padding: 8px 20px; border-radius: 20px; background: #ffc53d; color: var(--ink); font-size: 19px; font-weight: 700; pointer-events: none; white-space: nowrap; }

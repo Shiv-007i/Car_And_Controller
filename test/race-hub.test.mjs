@@ -98,6 +98,14 @@ test('the maker of a room stays its host, cannot be thrown out, and whoever is t
   c.ws.terminate(); await back.when(() => !back.state.seats.find((s) => s.name === 'C').here, 'C away'); back.say({ t: 'kick', id: b.state.you }); await b.when(() => b.no === 'kicked', 'the door'); await back.when(() => back.state.code !== old, 'a new number');
   assert.equal((await player({ room: old, name: 'B', key: b.key })).no, 'room'); const c2 = await player({ room: old, name: 'C', key: c.key }); assert.equal(c2.state.code, back.state.code); assert.equal(hub.rooms.size, 1); // C lost the line meanwhile, and still finds home
 }));
+test('a new name replaces the old one: no second car of the same player stays behind', () => serve({ keepMs: 60 }, async (player) => {
+  const a = await player({ room: 'new', name: 'A' }), code = a.state.code, b = await player({ room: code, name: 'Old', car: 'scoop' }), seat = b.state.you, people = () => a.state.seats.filter((s) => !s.bot).map((s) => s.name).sort();
+  b.ws.terminate(); await a.when(() => !a.state.seats.find((s) => s.id === seat).here, 'B away');
+  const again = await player({ room: code, name: 'New', key: b.key, soft: true }); assert.equal(again.state.you, seat); await a.when(() => people().join() === 'A,New', 'the new name');
+  const tab = await player({ room: code, name: 'Other tab', key: again.key, soft: true }); assert.notEqual(tab.state.you, seat); assert.equal(again.closed, undefined); // somebody sits there: a second tab gets its own seat
+  tab.ws.terminate(); await wait(1200); assert.deepEqual(people(), ['A', 'New']); // and an empty seat does not stay in the room
+  a.ws.terminate(); await wait(1300); const maker = await player({ room: code, name: 'A2', key: a.key }); await maker.when(() => maker.state.leader === maker.state.you, 'the maker is host again, even from a new seat');
+}));
 test('nobody wins by saying so: too early, laps nobody can have driven yet, or a time the clock does not know', () => serve({ leadMs: -40_000 }, async (player) => {
   const a = await player({ room: 'new', name: 'A' }), b = await player({ room: a.state.code, name: 'B' }); a.say({ t: 'set', bots: 0, laps: 2 }); await b.when(() => b.state.laps === 2, 'two laps'); await wheel(a, b); a.say({ t: 'go' });
   await a.when(() => a.state.phase === 'loading', 'loading'); a.say({ t: 'loaded' }); b.say({ t: 'loaded' }); await a.when(() => a.state.phase === 'racing', 'the race');

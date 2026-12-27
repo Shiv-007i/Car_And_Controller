@@ -1,4 +1,5 @@
 // Everything on the page that is not the 3D view. Knows no rules: it shows what it is told and reports clicks.
+import { Vector3 } from 'three/webgpu';
 import { CARS } from './cars/index.js';
 import { MAPS } from './maps/index.js';
 import { clockText } from './race.js';
@@ -95,13 +96,20 @@ export function showHud({ race, car, laps, order, me, best, gap, finished }) {
   $('gap').textContent = gap === null ? '' : `${gap < 0 ? '−' : '+'}${Math.abs(gap).toFixed(2)}`;
   $('gap').className = gap < 0 ? 'ahead' : 'behind';
   document.body.classList.toggle('alone', order.length < 2);
+  $('pace').style.setProperty('--full', `${Math.min(1, car.nitro / 3) * 100}%`);
   if (order.length < 2) return;
   const n = order.indexOf(me) + 1, text = nth(n);
-  if ($('place').dataset.n !== String(n)) { $('place').dataset.n = n; $('place').replaceChildren(String(n), make('sup', { textContent: text.slice(String(n).length) })); }
+  if ($('place').dataset.n !== String(n)) { $('place').dataset.n = n; $('place').replaceChildren(String(n), make('sup', { textContent: text.slice(String(n).length) })); $('pace-place').textContent = n; }
   const key = order.map((r) => r.id).join() + finished.length;
   if ($('order').dataset.key !== key) { $('order').dataset.key = key; $('order').replaceChildren(...order.map((r) => tint(make('li', { className: r === me ? 'me' : '' }, make('i'), make('span', { textContent: `${finished.includes(r.id) ? '⚑ ' : ''}${r.name}` })), r.car))); }
 }
-export function showSpeed(car) { $('speed').textContent = Math.round(Math.hypot(car.vx, car.vz) * KMH); }
+/** The speed stands beside the car, where your eyes are. */
+const beside = new Vector3(), right = new Vector3();
+export function showSpeed(car, root, camera) {
+  $('speed').textContent = Math.round(Math.hypot(car.vx, car.vz) * KMH);
+  beside.copy(root.position).addScaledVector(right.setFromMatrixColumn(camera.matrixWorld, 0), -3.3); beside.y += 2.3; beside.project(camera);
+  const x = Math.max(130, (beside.x + 1) / 2 * innerWidth), y = Math.min(innerHeight - 90, Math.max(150, (1 - beside.y) / 2 * innerHeight)); $('pace').style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-100%, -50%)`;
+}
 /** The drift counter: shown while sliding, and until the chain is banked or lost. */
 export function showDrift(score, car) {
   const on = score.points > 60;

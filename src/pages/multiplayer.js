@@ -13,5 +13,5 @@ if (/^\d{6}(\d\d)?$/.test(room ?? '')) {
 }
 $('name').value = pick.name;
 $('name').oninput = () => choose({ name: $('name').value.trim() });
-$('number').oninput = () => { const n = $('number').value.replace(/\D/g, '').slice(0, 6); $('number').value = n.length > 3 ? `${n.slice(0, 3)} ${n.slice(3)}` : n; };
-$('enter').onsubmit = (e) => { e.preventDefault(); const n = $('number').value.replace(/\D/g, ''); if (n.length === 6) location.href = `/race?room=${n}`; else $('news').textContent = 'A room code has six digits.'; };
+$('number').oninput = () => { const n = $('number').value.replace(/\D/g, '').slice(0, 8); $('number').value = n.length > 3 ? `${n.slice(0, 3)} ${n.slice(3)}` : n; };
+$('enter').onsubmit = (e) => { e.preventDefault(); const n = $('number').value.replace(/\D/g, ''); if (n.length === 6 || n.length === 8) location.href = `/race?room=${n}`; else $('news').textContent = 'Type the whole number your friend sees.'; };

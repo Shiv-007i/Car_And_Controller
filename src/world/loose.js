@@ -8,7 +8,7 @@ const GRAVITY = 58, BACK = 9; // BACK: seconds until something knocked over stan
 const near = (cars, x, z, d) => cars.some((c) => Math.hypot(c.x - x, c.z - z) < d);
 let RAPIER = null;
 /** Fetch the physics before the first world is built. */
-export async function startPhysics() { if (!RAPIER) { const lib = (await import('@dimforge/rapier3d-compat')).default; await lib.init(); RAPIER = lib; } }
+export async function startPhysics() { if (!RAPIER) { try { const lib = (await import('@dimforge/rapier3d-compat')).default; await lib.init(); RAPIER = lib; } catch (e) { console.warn('no physics in this browser: nothing lies about', e); } } }
 
 /** Everything that stands still: the ground, props, rails, ramps and raised roads. */
 function standing(world, solids) {
@@ -34,13 +34,14 @@ function standing(world, solids) {
 
 export class Loose {
   items = []; #cars = []; #groups = []; #time = 0;
-  constructor(scene, solids) { Object.assign(this, { scene, solids }); this.world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 }); standing(this.world, solids); }
+  constructor(scene, solids) { Object.assign(this, { scene, solids }); this.world = RAPIER && new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 }); if (this.world) standing(this.world, solids); }
 
   /**
    * spots: [x, z, turn, how high its foot stands above the ground]. half: height of the middle above the foot.
    * box: a block instead of something round. together: how many belong to one another and go home at the same time.
    */
   add(model, spots, radius, half, weight = 1, { box = false, together = 1 } = {}) {
+    if (!this.world) return;
     const crowd = new Crowd(model, spots.length);
     this.scene.add(crowd);
     let group;
@@ -68,6 +69,7 @@ export class Loose {
 
   /** cars: the first one is the player's, the only one slowed down by what it hits. onKnock: it ran into something. onFall: something fell because of it. */
   update(cars, dt, onKnock, onFall) {
+    if (!this.world) return;
     this.#time += dt;
     let busy = false;
     for (const it of this.items) {
@@ -114,7 +116,7 @@ export class Loose {
       if (Math.hypot(to.x - was.x, to.y - was.y, to.z - was.z) > 5) { body.setTranslation(to, false); body.setRotation(turn, false); } else { body.setNextKinematicTranslation(to); body.setNextKinematicRotation(turn); }
     });
   }
-  dispose() { this.world.free(); }
+  dispose() { this.world?.free(); }
 }
 
 /** A line of dominoes. Knock one and the wave runs along, in the direction it was pushed. */

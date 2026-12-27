@@ -18,7 +18,7 @@ export function light(scene, { tint = '#FFD9B0', power = 5, from = [-0.5, 0.8, -
   const dir = new THREE.Vector3(...from).normalize();
   ROOM.sky.value.set(mirror.sky ?? sky); ROOM.ground.value.set(mirror.ground ?? ground); ROOM.glow.value.set(mirror.glow ?? tint); ROOM.sun.value.copy(dir); ROOM.bounce.value = bounce;
   const sun = new THREE.DirectionalLight(tint, power), cam = sun.shadow.camera;
-  sun.castShadow = true;
+  sun.castShadow = !Q.least;
   Object.assign(cam, { left: -reach, right: reach, top: reach, bottom: -reach, near: 10, far: 900 });
   sun.shadow.mapSize.set(Q.shadow, Q.shadow);
   sun.shadow.bias = -0.0004;

@@ -17,8 +17,9 @@ export class Room extends EventTarget {
   /** where: a room number, 'quick' or 'new'. back: return to the seat this browser had there. */
   constructor({ name, car, where, back = false }) {
     super();
-    const saved = back ? lastRoom.get() : seat.get();
-    this.#asked = { t: 'enter', name, car, room: where, key: saved?.room === where ? saved.key : undefined };
+    // The seat this browser had in that room. From another tab only if nobody sits there any more: soft.
+    const own = back ? lastRoom.get() : seat.get(), left = lastRoom.get(), saved = own?.room === where ? own : left?.room === where ? left : null;
+    this.#asked = { t: 'enter', name, car, room: where, key: saved?.key, soft: saved && saved !== own ? true : undefined };
     this.#open();
     this.clock = setInterval(() => this.#sync(), 2500);
   }

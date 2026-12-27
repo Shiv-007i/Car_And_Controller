@@ -3,6 +3,7 @@ export class Sound {
   muted = false;
   unlock() {
     if (this.ctx) return this.ctx.resume();
+    if (!globalThis.AudioContext) return; // a race without sound is better than none
     const c = this.ctx = new AudioContext();
     this.out = c.createDynamicsCompressor();
     this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.5;

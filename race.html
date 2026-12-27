@@ -42,8 +42,9 @@
   </main>
 
   <!-- part: phone -->
-  <footer id="settings"><label>Graphics <select id="graphics"><option value="auto">Auto</option><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option></select></label><a id="faster" href="/how-to-play#graphics-help" target="_blank" hidden>Look better?</a><button id="mute" type="button">Sound on</button></footer>
+  <footer id="settings"><label>Graphics <select id="graphics"><option value="auto">Auto</option><option value="-1">Lowest</option><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option></select></label><a id="faster" href="/how-to-play#graphics-help" target="_blank" hidden>Look better?</a><button id="mute" type="button">Sound on</button></footer>
 
+  <div id="cut" aria-hidden="true"></div>
   <div id="hud" aria-hidden="true">
     <div class="lapbox"><b id="lap"></b><span id="clock">0:00.00</span><small id="last"></small></div>
     <div class="place"><b id="place"></b><ol id="order"></ol></div>
@@ -53,7 +54,9 @@
     <div id="lights"><i></i><i></i><i></i></div>
     <div id="drift"><span id="drift-name"></span><b id="drift-points"></b><em id="drift-times"></em><i></i></div>
     <canvas id="map" width="360" height="260"></canvas>
-    <div class="dash"><div class="speed"><b id="speed">0</b><span>km/h</span></div><div id="cells"><i></i><i></i><i></i></div></div>
+    <div class="dash"><div id="cells"><i></i><i></i><i></i></div></div>
+    <div id="pace"><em id="pace-place"></em><b id="speed">0</b><span>km/h</span><i></i></div>
+    <p id="watch" hidden><b id="watch-who"></b><span id="watch-how"></span></p>
     <p id="toast"></p>
     <dl id="debug"></dl>
     <p class="help"><kbd class="change">P</kbd> <span>change phone</span> <kbd>WASD</kbd> <span>drive</span> <kbd>Space</kbd> <span>handbrake</span> <kbd>Shift</kbd> <span>nitro</span> <kbd>E</kbd> <span>item</span> <kbd>R</kbd> <span>back on the road</span> <kbd>Esc</kbd> <span>leave</span> <kbd>G</kbd> <span>smoother</span> <kbd>M</kbd> <span>sound</span> <kbd>H</kbd> <span>numbers</span></p>

@@ -55,7 +55,6 @@ async function whichLaptop(room) {
   $('laptops').childNodes.forEach((b, i) => b.style.setProperty('--tint', CARS[seats[i].car]?.tint));
   asking = setTimeout(() => whichLaptop(room), 2000); // friends keep arriving
 }
-if (/^\d{6}(\d\d)?$/.test(code)) whichLaptop(code);
 $('room').onkeydown = (e) => { if (e.key === 'Enter') $('start').click(); };
 
 $('start').onclick = () => {
@@ -65,6 +64,10 @@ $('start').onclick = () => {
   $('room').blur();
   if (/^\d{6}(\d\d)?$/.test(room)) whichLaptop(room); else take(room);
 };
+// A phone often throws the page away while its player looks at something else. Then the wheel is taken again without a question.
+const WHEEL = 'tilt-wheel', wheel = { get() { try { const w = JSON.parse(localStorage.getItem(WHEEL)); return w && Date.now() - w.at < 600_000 && (!code || w.code === code) ? w : null; } catch { return null; } }, set(room) { try { if (room) localStorage.setItem(WHEEL, JSON.stringify({ room, code, at: Date.now() })); else localStorage.removeItem(WHEEL); } catch { /* not remembered */ } } };
+const canFill = !!document.documentElement.requestFullscreen, filled = () => document.body.classList.toggle('unfilled', canFill && !document.fullscreenElement);
+document.addEventListener('fullscreenchange', filled); document.addEventListener('visibilitychange', filled);
 let mine = ''; // the laptop this phone steers, or steered
 function take(room, force = false) {
   mine = room;
@@ -79,13 +82,15 @@ function take(room, force = false) {
     useTouch(true);
     // An iPhone player may still be reading the question about motion access.
     pad.addEventListener('tilt', () => { useTouch(false); line('Tilt to steer'); }, { once: true });
-    line(isSecureContext ? 'No tilt sensor found. Slide to steer.' : 'Tilt needs the https address. Slide to steer.');
+    line(globalThis.DeviceOrientationEvent?.requestPermission ? 'Tap once to steer by tilting' : isSecureContext ? 'No tilt sensor found. Slide to steer.' : 'Tilt needs the https address. Slide to steer.');
   }, 1800);
 }
 addEventListener('popstate', () => history.pushState(null, ''));
 addEventListener('contextmenu', (e) => e.preventDefault());
 
-pad.addEventListener('seat', (e) => line(e.detail.host ? 'Connected' : 'Waiting for the laptop'));
+pad.addEventListener('seat', (e) => { line(e.detail.host ? 'Connected' : 'Waiting for the laptop'); wheel.set(mine); filled(); });
+setInterval(() => { if (pad.seat !== null && document.visibilityState === 'visible') wheel.set(mine); }, 15_000);
+for (const gone of ['out', 'noroom', 'full']) pad.addEventListener(gone, () => wheel.set(null));
 pad.addEventListener('host', (e) => line(e.detail.on ? 'Connected' : 'Waiting for the laptop'));
 /** Back to the first screen. */
 function out(why) {
@@ -95,7 +100,7 @@ function out(why) {
   $('pad').hidden = true;
   document.body.classList.remove('playing');
 }
-pad.addEventListener('noroom', () => { out('No game has that code. Look at the laptop and try again.'); $('ask').hidden = false; $('hello').hidden = false; $('start').textContent = 'Take the wheel'; again = null; });
+pad.addEventListener('noroom', () => { if (/^\d{6}(\d\d)?$/.test(code)) { out(''); return whichLaptop(code); } out('No game has that code. Look at the laptop and try again.'); $('ask').hidden = false; $('hello').hidden = false; $('start').textContent = 'Take the wheel'; again = null; });
 // One car, many hands: the next driver scans the code on the laptop, opens the link, or simply takes over.
 let again = null; // what the big button does once this phone has a laptop
 function offer(why, button, force) {
@@ -151,3 +156,6 @@ pad.addEventListener('tell', ({ detail: d }) => {
   $('wheel').style.transform = `rotate(${pad.x * 85}deg)`; // answers at once, before the laptop does
   requestAnimationFrame(draw);
 })();
+// Straight back behind the wheel, or the usual questions.
+const before = wheel.get();
+if (before) take(before.room); else if (/^\d{6}(\d\d)?$/.test(code)) whichLaptop(code);

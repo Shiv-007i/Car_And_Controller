@@ -47,8 +47,8 @@ export class ChaseCamera {
     this.angle += Math.atan2(Math.sin(want - this.angle), Math.cos(want - this.angle)) * ease(5.5, dt);
     this.y += (Math.max(car.y, 0) - this.y) * ease(car.grounded ? 9 : 4, dt);
     const speed = Math.min(1.5, moving / TUNE.topSpeed), boost = car.boost > 0 ? 1 : 0;
-    this.back += (11 + speed * 1.6 + boost * 1.6 - this.back) * ease(3, dt);
-    this.fov += (53 + speed * 19 + boost * 10 - this.fov) * ease(4, dt);
+    this.back += (11 + speed * 0.6 + boost * 0.5 - this.back) * ease(3, dt);
+    this.fov += (53 + speed * 20 + boost * 8 - this.fov) * ease(4, dt);
 
     const a = this.angle, sx = Math.sin(a), cz = Math.cos(a);
     // Look over a row of dominoes instead of into it.

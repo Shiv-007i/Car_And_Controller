@@ -11,5 +11,6 @@ const parts = {
 export default defineConfig({
   plugins: [parts],
   define: { BUILD: JSON.stringify(Date.now().toString(36)) }, // goes behind the address of a model, so browsers may keep it for good
-  build: { target: 'esnext', chunkSizeWarningLimit: 2000, rollupOptions: { input: PAGES.map((p) => `${p}.html`) } },
+  build: { target: ['es2022', 'chrome100', 'firefox110', 'safari15.4'], // older laptops, above all Macs, cannot get a newer browser
+     chunkSizeWarningLimit: 2000, rollupOptions: { input: PAGES.map((p) => `${p}.html`) } },
 });

@@ -27,7 +27,7 @@ export class Keyboard extends THREE.Group {
       });
     });
     const n = this.keys.length;
-    const byWidth = Map.groupBy(this.keys, (k) => k.w);
+    const byWidth = new Map(); for (const k of this.keys) byWidth.set(k.w, [...(byWidth.get(k.w) ?? []), k]); // not Map.groupBy: Safari has that only since 17.4
     for (const [w, keys] of byWidth) {
       const g = box(w - 1, 1.6, PITCH - 1, 0.45);
       const p = g.attributes.position; // taper towards the top like a real cap

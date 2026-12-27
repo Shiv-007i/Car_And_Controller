@@ -153,6 +153,22 @@ function home(r) {
   if (mode === 'online') room.say({ t: 'done', id: r.id, time: r.race.clock, best: Math.min(...r.race.times) }); else finished.push(r.id);
   if (r === field.me) { doneFor = 0; const n = field.order(mode === 'online' ? room.state.results.map((x) => x.id) : finished).indexOf(r) + 1; toast(field.racers.length > 1 ? `Finished ${nth(n)}!` : 'Finished!', 2200); }
 }
+/** Whose car the camera follows. When you are home it cuts to whoever is still racing, first to last, so nobody waits in front of a standing car. */
+let watched = null;
+const still = () => field.order(finished).filter((r) => r !== field.me && !r.done && !finished.includes(r.id) && r.seen.x !== undefined && !r.rival?.quiet);
+function star() {
+  const { me } = field;
+  if (!racing() || me.race.phase !== 'done' || doneFor < 1.7) { if (watched) watch(null); return me; }
+  const left = still();
+  if (left.length && !left.includes(watched)) watch(left[0]);
+  return watched ?? me;
+}
+function watch(r) {
+  watched = r; document.body.classList.toggle('watching', !!r); $('watch').hidden = !r;
+  if (!r) return;
+  engine.chase.reset(); $('cut').classList.remove('on'); void $('cut').offsetWidth; $('cut').classList.add('on');
+}
+function watchNext(by) { const left = still(); if (watched && left.length > 1) watch(left[(left.indexOf(watched) + by + left.length) % left.length]); }
 function results() {
   const { me } = field;
   if (mode === 'online') {
@@ -168,6 +184,7 @@ function results() {
     $('results-news').textContent = score.total ? `Drift points: ${score.total.toLocaleString('en')}` : '';
     $('again').hidden = false; $('again').textContent = 'Race again';
   }
+  watch(null);
   goTo('results');
   doneFor = 0;
 }
@@ -232,7 +249,7 @@ function leaveTraces(dt) {
   if (puff) trail = 0;
   for (const r of field.racers) {
     const c = r.seen, mine = r === field.me;
-    if (r.kind === 'ghost' || c.x === undefined || (!mine && Math.hypot(c.x - field.me.seen.x, c.z - field.me.seen.z) > 80)) continue;
+    if (r.kind === 'ghost' || c.x === undefined || (!mine && Math.hypot(c.x - (watched ?? field.me).seen.x, c.z - (watched ?? field.me).seen.z) > 80)) continue;
     const s = Math.sin(c.heading), k = Math.cos(c.heading), at = (x, f, up) => [c.x - k * x + s * f, c.y + up, c.z + s * x + k * f];
     const sliding = c.grounded && (c.sliding || Math.abs(c.side) > 7 || (r.input.brake && !r.input.gas && c.speed > 12)), slip = Math.abs(c.slip);
     if (mine) { if (sliding) { engine.skids.lay(0, ...at(-0.98, -1.35, 0)); engine.skids.lay(1, ...at(0.98, -1.35, 0)); } else engine.skids.lift(); }
@@ -277,6 +294,7 @@ keys.onPress = (code, action) => {
     else if (code === 'KeyR') rescue();
     else if (code === 'KeyG') { const s = engine.lighter(); toast(s > 0.9 ? 'Picture: full sharpness' : s > 0.7 ? 'Picture: faster' : 'Picture: fastest', 1500); }
     else if (code.startsWith('Shift')) nitro();
+    else if (watched) { if (action === 'left' || action === 'right') watchNext(action === 'left' ? -1 : 1); else if (code === 'Enter' && mode !== 'online') results(); }
     else if (code === 'KeyE' || code === 'Enter') useItem();
   } else if (code === 'Enter') primary();
   else if (action === 'left' || action === 'right') changeCar(action === 'left' ? -1 : 1);
@@ -295,6 +313,7 @@ function readInput(dt) {
     if (pressed & BUTTON.E) changeCar(1);
     return { steer: Math.sin(clock * 1.1) * 0.6, gas: false, brake: false, drift: false };
   }
+  if (watched && pressed & BUTTON.A) { if (mode === 'online') watchNext(1); else results(); }
   if (pressed & BUTTON.F) nitro();
   if (pressed & BUTTON.G) useItem();
   if (pressed & BUTTON.C) rescue();
@@ -402,40 +421,42 @@ function frame(now) {
     party.update(dt, field.time, [me.body, ...field.racers.filter((r) => r !== me && r.seen.x !== undefined).map((r) => r.body ?? r.seen)], strike, (power) => hear('knock', power));
     showItems();
   }
-  const lapTime = me.race.clock - me.race.lapStart;
+  const eye = star(), lapTime = me.race.clock - me.race.lapStart;
   if (racing() && me.race.phase === 'racing') recorder.add(me.body, lapTime, me.race.mark);
   if (ghost) { const g = me.race.phase === 'racing' ? best.at(lapTime) : null; ghost.model.root.visible = !!g; if (g) { ghost.seen = { ...ghost.seen, ...g, speed: Math.hypot(g.vx, g.vz), side: 0, steer: 0, lateral: 0, forward: 0, sliding: Math.abs(g.slip) > 0.1 }; ghost.model.update(ghost.seen, {}, dt); } }
 
   if (racing() && me.race.phase === 'racing') { const won = score.step(me.body, dt); if (won) toast(`${won.name} +${won.points.toLocaleString('en')}`, 1500); }
-  if (racing()) { leaveTraces(dt); lens.focus.value = chase.update(me.seen, dt) + 1.5; clearView(); tags.draw(field.racers, me, engine.camera); showSpeed(me.body); showDrift(score, me.body); } else lens.focus.value = field.lobby ? chase.crowd(me.seen, clock) : chase.show(me.seen, clock);
+  if (racing()) { leaveTraces(dt); lens.focus.value = chase.update(eye.seen, dt) + 1.5; clearView(eye); tags.draw(field.racers, eye, engine.camera); showSpeed(eye.seen, eye.model.root, engine.camera); showDrift(score, me.body); } else lens.focus.value = field.lobby ? chase.crowd(me.seen, clock) : chase.show(me.seen, clock);
   lens.depth.value = racing() ? 600 : 110; // a race is sharp to the horizon; the car on show stands out from what is behind it
   engine.particles.update(dt);
   engine.skids.now.value = clock;
-  const fast = Math.hypot(me.body.vx, me.body.vz);
-  lens.rush.value += ((racing() ? (me.body.boost > 0 ? 1 : Math.max(0, fast / TUNE.topSpeed - 0.75) * 0.35) : 0) - lens.rush.value) * (1 - Math.exp(-6 * dt));
+  const fast = Math.hypot(eye.seen.vx ?? 0, eye.seen.vz ?? 0);
+  engine.flair.update(racing() && eye.model.root.visible ? eye.model.root : null, { share: fast / TUNE.nitroSpeed, boost: eye.seen.boost > 0, brake: !!eye.input?.brake }, dt);
+  lens.rush.value += ((racing() ? (eye.seen.boost > 0 ? 1 : Math.max(0, fast / TUNE.topSpeed - 0.55) * 0.75) : 0) - lens.rush.value) * (1 - Math.exp(-6 * dt));
   sound.update(me.body, me.input.gas, !racing());
   const cars = field.racers.filter((r) => r.kind !== 'ghost' && r.seen.x !== undefined && r.model.root.visible).map((r) => r.seen);
-  if (engine.draw(now, me.seen.x + Math.sin(me.seen.heading) * 55, me.seen.z + Math.cos(me.seen.heading) * 55, cars)) weaker = true;
+  if (engine.draw(now, eye.seen.x + Math.sin(eye.seen.heading) * 55, eye.seen.z + Math.cos(eye.seen.heading) * 55, cars)) weaker = true;
   if (racing() && me.race.phase === 'racing' && engine.fps < 27) { slowFor += dt; if (slowFor > 6 && !hinted) { hinted = true; toast('Not smooth? Press G', 3500); } } else slowFor = 0;
-  if (weaker && !busy && !raceOn()) { weaker = false; setLevel(Q.level - 1); rebuild(); }
+  if (weaker && !busy && !raceOn()) { weaker = false; setLevel(Q.at - 1); rebuild(); }
 
   if (room && now - sent > 50 && racing() && room.state.phase === 'racing') {
     sent = now;
     room.send(field.racers.filter((r) => r.kind === 'me' || r.kind === 'bot').map((r) => ({ id: r.id, x: r.body.x, y: r.body.y, z: r.body.z, heading: r.body.heading, vx: r.body.vx, vz: r.body.vz, yaw: r.body.yaw, slip: r.body.slip, steer: r.body.steer, lap: r.race.phase === 'done' ? 255 : r.race.lap, mark: r.race.mark, grounded: r.body.grounded, sliding: r.body.sliding, boost: r.body.boost, braking: !!r.input.brake })));
   }
   if (now - told > 100) { told = now; slowThings(lapTime); }
-  if (mode !== 'online' && racing() && me.race.phase === 'done' && doneFor > 2.6) results();
+  if (mode !== 'online' && racing() && me.race.phase === 'done' && doneFor > (still().length ? 12 : 2.6)) results();
 }
 /** A car right in front of the lens is not drawn, or it would hide your own. */
-function clearView() {
+function clearView(eye) {
   const c = engine.camera.position;
-  for (const r of field.racers) if (r !== field.me && r.kind !== 'ghost' && r.seen.x !== undefined) r.model.root.visible = !r.rival?.quiet && Math.hypot(r.seen.x - c.x, r.seen.y - c.y, r.seen.z - c.z) > 7.5;
+  for (const r of field.racers) if (r !== eye && r.kind !== 'ghost' && r.seen.x !== undefined) r.model.root.visible = !r.rival?.quiet && Math.hypot(r.seen.x - c.x, r.seen.y - c.y, r.seen.z - c.z) > 7.5;
 }
 let nagged = 0;
 /** Ten times a second is enough for words and numbers. */
 function slowThings(lapTime) {
   const { me } = field, { race, body } = me, car = CARS[me.car], s = screen();
   if (racing()) {
+    if (watched) { const place = nth(field.order(finished).indexOf(watched) + 1), text = `Watching ${watched.name}, ${place}`; if ($('watch-who').textContent !== text) { $('watch-who').textContent = text; $('watch-how').textContent = `You finished ${nth(field.order(finished).indexOf(me) + 1)}. ${mode === 'online' ? (still().length > 1 ? 'Arrow keys or gas: next car' : '') : 'Enter or gas: results'}`; } }
     showHud({ race, car: body, laps: field.laps, order: field.order(finished), me, best: best?.time, gap: ghost && best && race.phase === 'racing' && race.mark > 5 ? best.gap(lapTime, race.mark) : null, finished });
     minimap.draw(field.racers, me);
     if (clock - nagged > 2.5 && race.phase === 'racing' && (race.wrong > 0.8 || race.lost > 0.7)) { nagged = clock; toast(race.wrong > 0.8 ? 'Wrong way' : 'Get back on the track'); }
@@ -456,7 +477,7 @@ function rebuild() {
   loading = loading.catch(() => {}).then(async () => {
     if (raceOn()) return; // takes effect with the next track
     busy++; $('busy').textContent = 'Setting up the picture…';
-    try { field?.clear(); field = null; party?.dispose(); party = null; await engine.setQuality(Q.level); minimap = new MiniMap(engine.world.track); } finally { busy--; $('busy').textContent = ''; }
+    try { field?.clear(); field = null; party?.dispose(); party = null; await engine.setQuality(Q.at); minimap = new MiniMap(engine.world.track); } finally { busy--; $('busy').textContent = ''; }
     nameLevel(); parade();
   });
 }
@@ -465,15 +486,18 @@ function rebuild() {
 
 const TIPS = ['Your phone is the steering wheel.', 'Nitro is above the brake, under your left thumb.', 'Tap Brake in a turn to drift. Keep the gas down.', 'Link drifts to multiply your points.', 'Press the gas just before green for a flying start.', 'Drive close behind a rival to go faster.', 'Glowing arrows on the road give you speed.', 'All cars drive the same. Pick your favourite.', 'Knock down six pins for a strike and free nitro.', 'A paper plane is after you? Nitro shakes it off.', 'A bubble blocks one hit. Save it for the last lap.'];
 async function begin() {
-  const loader = $('loading'), step = (p) => { loader.style.setProperty('--p', p); $('loading-count').textContent = Math.round(p * 100); };
+  const loader = $('loading'); let step = (p) => { loader.style.setProperty('--p', p); $('loading-count').textContent = Math.round(p * 100); };
   const tips = setInterval(() => { const t = $('loading-tip'); t.classList.add('swap'); setTimeout(() => { t.textContent = TIPS[(TIPS.indexOf(t.textContent) + 1) % TIPS.length]; t.classList.remove('swap'); }, 260); }, 2300);
   const opened = performance.now();
+  // Stuck for a minute at one step: some graphics drivers never answer. Then once more, as simple as possible.
+  let moved = performance.now(); const dog = setInterval(() => { if (document.hidden) moved = performance.now(); if (performance.now() - moved > 60_000) { clearInterval(dog); simpler(); } }, 2000), step0 = step;
+  step = (p) => { moved = performance.now(); if (p === 1) clearInterval(dog); step0(p); };
   step(0.08);
-  await Promise.all(['600 40px "Barlow Condensed"', 'italic 700 40px "Barlow Condensed"', '800 40px "Bricolage Grotesque Variable"'].map((f) => document.fonts.load(f)));
+  await Promise.allSettled(['600 40px "Barlow Condensed"', 'italic 700 40px "Barlow Condensed"', '800 40px "Bricolage Grotesque Variable"'].map((f) => document.fonts.load(f)));
   step(0.2);
   engine.onLost = () => { $('busy').textContent = 'The graphics chip stopped. Starting again…'; startAgain(); };
   await engine.init($('view'));
-  $('graphics').value = Q.auto ? 'auto' : String(Q.level);
+  $('graphics').value = Q.auto ? 'auto' : String(Q.at);
   step(0.42);
   if (mode === 'online') { enterRoom(asked.get('room')); await new Promise((r) => { const wait = setInterval(() => { if (room?.state) { clearInterval(wait); r(); } }, 50); }); }
   await loadTrack(room?.state?.map ?? pick.map);
@@ -485,7 +509,7 @@ async function begin() {
   // Then see how fast this computer really is, and give it the picture it deserves.
   loading = loading.then(async () => { if (field?.me) for (let i = 0; i < 3 && !raceOn() && await engine.fitComputer(() => frame(performance.now())); i++) { $('loading-tip').textContent = `Tuning the picture for this computer: ${Q.name}`; minimap = new MiniMap(engine.world.track); if (raceOn()) break; field?.clear(); field = null; party?.dispose(); party = null; if (mode === 'online') parade(); else stand(); } });
   // If measuring fails, start on the lightest picture and leave the choice to the player.
-  await loading.catch(async (e) => { console.warn('measuring failed', e); choose(0); $('graphics').value = '0'; loading = Promise.resolve(); await engine.setQuality(0); minimap = new MiniMap(engine.world.track); field?.clear(); field = null; party?.dispose(); party = null; if (mode === 'online') parade(); else stand(); setTimeout(() => toast('Graphics set to Low. Change it below, or press G while driving', 5000), 2500); });
+  await loading.catch(async (e) => { console.warn('measuring failed', e); choose(-1); $('graphics').value = '-1'; loading = Promise.resolve(); await engine.setQuality(-1); minimap = new MiniMap(engine.world.track); field?.clear(); field = null; party?.dispose(); party = null; if (mode === 'online') parade(); else stand(); setTimeout(() => toast('Graphics set to Lowest. Change it below, or press G while driving', 5000), 2500); });
   nameLevel();
   engine.renderer.setAnimationLoop(frame);
   step(0.92);
@@ -497,10 +521,11 @@ async function begin() {
   setTimeout(() => loader.remove(), 2200);
   if (mode !== 'online') driveAlone();
 }
+/** Once more, on the older way of drawing and with the lightest picture. False when that has been tried. */
+function simpler() { const url = new URL(location.href); if (url.searchParams.has('webgl')) return false; url.searchParams.set('webgl', ''); url.searchParams.set('graphics', '-1'); location.replace(url); return true; }
 begin().catch((e) => {
   console.error(e);
-  const url = new URL(location.href);
-  if (!url.searchParams.has('webgl')) { url.searchParams.set('webgl', ''); url.searchParams.set('graphics', '0'); location.replace(url); return; } // once more, on the older and simpler way of drawing
+  if (simpler()) return;
   $('loading-tip').textContent = `The game could not start: ${e.message}. Update your browser, or turn on "graphics acceleration" in its settings.`;
 });
 

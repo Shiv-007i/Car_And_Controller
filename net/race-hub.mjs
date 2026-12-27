@@ -24,7 +24,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 1000, maxP
   const people = (r) => r.seats.filter((s) => s && !s.bot), here = (r) => people(r).filter((s) => s.ws);
 
   /** How long a lost player's seat waits. Among strangers not long. */
-  const keep = (r) => (r.open ? Math.min(20_000, keepMs) : keepMs);
+  const keep = (r) => (r.open ? Math.min(20_000, keepMs) : r.phase === 'lobby' ? Math.min(25_000, keepMs) : keepMs); // before a race an empty car is only in the way
   /** Is somebody in this race, or gone for so short a time that they may be back in a moment? */
   const underway = (r) => people(r).some((s) => s.racing && (s.ws || now() - s.goneAt < graceMs));
   function open(isPublic, by) {
@@ -80,7 +80,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 1000, maxP
         if (from && ++from.wrong > maxWrong) return ws.close(4003, 'too many wrong numbers');
         return say(ws, { t: 'no', why: 'room' });
       }
-      if (typeof msg.key === 'string') seat = room.seats.findIndex((s) => s && !s.bot && s.key === msg.key); // back after a lost line
+      if (typeof msg.key === 'string') seat = room.seats.findIndex((s) => s && !s.bot && s.key === msg.key && !(msg.soft === true && s.ws)); // back after a lost line
     } else if (msg.room === 'quick') room = [...rooms.values()].filter((r) => r.open && (r.seats.includes(null) || (r.phase === 'lobby' && people(r).length < SEATS))).sort((a, b) => (a.phase === 'lobby' ? 0 : 1) - (b.phase === 'lobby' ? 0 : 1) || people(b).length - people(a).length)[0] ?? open(true, ws.address);
     else room = open(false, ws.address);
     if (!room) return say(ws, { t: 'no', why: 'busy' });
@@ -88,9 +88,10 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 1000, maxP
       seat = room.seats.findIndex((s) => !s);
       if (seat < 0 && room.phase === 'lobby') { seat = room.seats.findLastIndex((s) => s.bot); room.seats[seat] = null; } // a person replaces a computer
       if (seat < 0) return say(ws, { t: 'no', why: 'full' });
-      room.seats[seat] = { key: randomBytes(12).toString('hex'), name, car: freeCar(room, msg.car), wheel: null, points: 0, ready: false, racing: false, loaded: false };
+      room.seats[seat] = { key: msg.key === room.owner && room.owner ? room.owner : randomBytes(12).toString('hex'), name, car: freeCar(room, msg.car), wheel: null, points: 0, ready: false, racing: false, loaded: false };
     }
     const s = room.seats[seat];
+    if (room.phase === 'lobby') { s.name = name; if (msg.car !== s.car && typeof msg.car === 'string') { const old = s.car; s.car = null; s.car = freeCar(room, msg.car) === msg.car ? msg.car : old; } } // they may have changed both on the way
     if (s.ws && s.ws !== ws) { s.ws.room = undefined; s.ws.close(4001, 'opened somewhere else'); }
     Object.assign(s, { ws, goneAt: 0 });
     Object.assign(ws, { room, seat });

@@ -28,7 +28,9 @@ export class PhonePad extends EventTarget {
     setInterval(() => this.#check(), 500);
     setInterval(() => this.#send(), 16); // keeps held buttons alive even if the sensor pauses
     // Not waited for: some browsers never answer. Turning the page needs the full screen first.
-    (async () => { try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* still playable */ } try { await screen.orientation.lock('landscape'); } catch { /* the page asks them to turn it */ } })();
+    this.#fill();
+    // A trip to the phone's own home screen ends full screen, and only a tap may ask for it again. So every tap does, until it is back.
+    for (const tap of ['pointerup', 'touchend']) addEventListener(tap, () => { if (this.#lost) return; if (!document.fullscreenElement) this.#fill(); if (!this.tiltWorks) globalThis.DeviceOrientationEvent?.requestPermission?.().catch(() => {}); }, { passive: true });
     this.#stayAwake();
     await Promise.all(asked);
     addEventListener('deviceorientation', (e) => this.#onTilt(e));
@@ -86,6 +88,7 @@ export class PhonePad extends EventTarget {
     }
   }
 
+  async #fill() { try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* still playable */ } try { await screen.orientation.lock('landscape'); } catch { /* the page asks them to turn it */ } }
   async #stayAwake() { try { this.lock = await navigator.wakeLock.request('screen'); } catch { /* low battery */ } }
   #emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
   #gone(replaced = false) { this.seat = null; this.#emit('lost', { replaced }); }
