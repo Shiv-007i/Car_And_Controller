@@ -40,6 +40,23 @@ The server only introduces a phone to its laptop. After that they talk straight 
 
 To try it locally: `npm run build`, then start with `PUBLIC=1`.
 
+### Many players at once
+
+Measured with `node test/crowd.mjs 300 3`: 800 people racing in 270 rooms of friends take about a third of one fast processor core and 143 MB. Count on 1,500 to 2,000 racers for a full core, and on far fewer for a free plan, which gives a tenth of one. Driving alone hardly touches the server.
+
+One server is one process. For more people start more of them, each with its own address. Every room number and laptop code then starts with two signs that name its server, so friends always meet. The site is built once with the list, and each server knows its number:
+
+| Setting | Where | Example |
+|---|---|---|
+| `VITE_SERVERS` | when building the site, and on the server that serves it | `https://g0.example,https://g1.example` |
+| `SERVER_NO` | each game server, counting from 0 | `0` |
+| `SITES` | each game server: which site may use it | `https://game.example` |
+| `SHARED_KEY` | the same long secret on all of them | from `openssl rand -hex 32` |
+
+Put a CDN such as Cloudflare in front of the site: everything in `/assets` may be kept for a year, and the films are most of the traffic.
+
+`node test/attack.mjs <address>` attacks your own server the way a nasty player would, and says whether an innocent room lived through it.
+
 ## Controls
 
 | | Phone | Keyboard |

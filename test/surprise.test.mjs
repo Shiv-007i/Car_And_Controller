@@ -10,8 +10,8 @@ for (const id of Object.keys(SURPRISES)) test(`${id}: ${SURPRISES[id].kind} can 
   const map = MAPS[id], track = map.track(), solids = map.solids(track), s = Surprise.of(map, track), { half } = track; let met = 0;
   for (const p of s.at) for (let late = 0; late < s.every; late += 0.31) {
     // Somebody comes along the free lane at racing speed, whatever the moment, and is never hit, slowed or washed away.
-    const lane = -p.side * half * 0.5, from = track.get(p.i - 90), car = new Car({ x: from.x + from.tz * lane, z: from.z - from.tx * lane, y: track.surface(from, lane), heading: from.heading }, map); car.reset(car.spawn, 0.02); car.vx = from.tx * 58; car.vz = from.tz * 58;
-    let mark = p.i - 90, t = 60 + late;
+    const lane = -p.side * half * 0.5, from = track.get(p.i - 60), car = new Car({ x: from.x + from.tz * lane, z: from.z - from.tx * lane, y: track.surface(from, lane), heading: from.heading }, map); car.reset(car.spawn, 0.02); car.vx = from.tx * 58; car.vz = from.tz * 58;
+    let mark = p.i - 60, t = 60 + late;
     for (let k = 0; k < 120 * 9; k++, t += 1 / 120) {
       const at = track.near(car.x, car.z, mark, 4, 8); mark = at.i; if (mark > p.i + 40) break;
       car.step(drive(car, track, mark, { drifts: false, pace: 0.95, lane }), solids, 1 / 120);
