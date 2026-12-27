@@ -34,10 +34,10 @@ if (what === 'shot') {
   for (let i = 1; i < parts.length; i++) { graph.push(`[${last}][v${i}]xfade=transition=fade:duration=${FADE}:offset=${(at - FADE).toFixed(3)}[x${i}]`); last = `x${i}`; at += (i === parts.length - 1 ? FADE : long(list[i])) - FADE; }
   const all = path.join(folder, 'film.mkv');
   ff([...parts.flatMap((f) => ['-i', f]), '-filter_complex', graph.join(';'), '-map', `[${last}]`, ...COLOUR, '-c:v', 'libx264', '-preset', 'ultrafast', '-threads', '4', '-crf', '6', '-pix_fmt', 'yuv444p10le', all]);
-  // 4K for those who can see and play it, 1080 for everyone else (made from the 4K pictures, so it is sharp too), and a still to show first.
-  ff(['-i', all, '-c:v', 'libsvtav1', '-preset', '5', '-crf', process.env.CRF ?? '38', '-svtav1-params', 'tune=0:film-grain=6:film-grain-denoise=0', '-g', '300', ...COLOUR, '-pix_fmt', 'yuv420p10le', 'src/film-4k.webm']);
-  ff(['-i', all, '-vf', 'scale=1920:-2:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-crf', '25', ...COLOUR, '-pix_fmt', 'yuv420p', '-movflags', '+faststart', 'src/film.mp4']);
+  // A sharp one for those who can see and play it, a light one for everyone else, and a still to show first. Small on purpose: with many visitors the film is most of the traffic.
+  ff(['-i', all, '-c:v', 'libsvtav1', '-preset', '5', '-crf', process.env.CRF ?? '46', '-svtav1-params', 'tune=0', '-g', '300', ...COLOUR, '-pix_fmt', 'yuv420p10le', 'src/film-sharp.webm']);
+  ff(['-i', all, '-vf', 'scale=1366:-2:flags=lanczos,fps=30', '-c:v', 'libx264', '-preset', 'slow', '-crf', '29', ...COLOUR, '-pix_fmt', 'yuv420p', '-movflags', '+faststart', 'src/film.mp4']);
   ff(['-i', all, '-frames:v', '1', '-vf', 'scale=2560:-2:flags=lanczos', '-quality', '82', 'public/film.webp']);
-  for (const f of [all, 'src/film-4k.webm', 'src/film.mp4', 'public/film.webp']) console.log(f, (fs.statSync(f).size / 1048576).toFixed(1), 'MB');
+  for (const f of [all, 'src/film-sharp.webm', 'src/film.mp4', 'public/film.webp']) console.log(f, (fs.statSync(f).size / 1048576).toFixed(1), 'MB');
   console.log(long(all).toFixed(1), 's');
 }
