@@ -23,10 +23,10 @@ try {
   await say('Emulation.setDeviceMetricsOverride', { width: 960, height: 600, deviceScaleFactor: 1.5, mobile: false });
   for (const job of [first, ...rest]) {
     const [track, what] = job.split(':');
-    await say('Page.navigate', { url: `http://localhost:3210/race?track=${track}&graphics=3` });
+    await say('Page.navigate', { url: `http://localhost:3210/race?track=${track}&graphics=${process.env.GRAPHICS ?? 3}` });
     await until(`window.game?.race?.phase === 'racing' && document.body.dataset.screen === 'race' && game.engine.world.map.id === '${track}'`);
     await wait(1500); await run(PLACE(what)); await wait(420);
     const png = path.join(dir, `${track}.png`); fs.writeFileSync(png, Buffer.from((await say('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
-    spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', png, '-vf', 'scale=960:-1:flags=lanczos', '-q:v', '4', `public/maps/${track}.jpg`], { stdio: 'inherit' }); console.log(track, 'done');
+    spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', png, '-vf', 'scale=960:-1:flags=lanczos', '-q:v', '4', process.env.OUT ? `${process.env.OUT}/${track}-${process.env.GRAPHICS ?? 3}-${what}.jpg` : `public/maps/${track}.jpg`], { stdio: 'inherit' }); console.log(track, 'done');
   }
 } finally { chrome.kill(); }
