@@ -1,5 +1,6 @@
 // The game's side of the phone kit. Games only hear: joined, left, and the current input of a seat.
 import { Direct } from './direct.js';
+import { lineTo } from './where.js';
 
 export const BUTTON = { A: 1, B: 2, C: 4, D: 8, E: 16, F: 32, G: 64 }; // right thumb, left thumb, then small ones
 
@@ -10,7 +11,7 @@ const KEY = 'tilt-room';
 
 export class PhoneHost extends EventTarget {
   room = null; connected = false; seats = new Map();
-  #links = 0;
+  #links = 0; #failed = 0;
 
   constructor({ players = 1 } = {}) {
     super();
@@ -22,15 +23,15 @@ export class PhoneHost extends EventTarget {
   }
 
   #open() {
-    const ws = this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-    ws.onopen = () => { this.connected = true; this.#send({ t: 'host', players: this.players, ...this.saved }); };
+    const ws = this.ws = new WebSocket(lineTo(this.saved.room, '/ws'));
+    ws.onopen = () => { this.connected = true; this.#failed = 0; this.#send({ t: 'host', players: this.players, ...this.saved }); };
     ws.onmessage = (e) => this.#read(JSON.parse(e.data));
     ws.onclose = (e) => {
       this.connected = false;
       // Phones on a direct line do not need the server any more.
       for (const [seat, s] of [...this.seats]) if (!s.direct?.open || e.code === 4002) this.#leave(seat);
       if (e.code === 4002) this.#emit('replaced');
-      else setTimeout(() => this.#open(), 1500);
+      else { if (++this.#failed > 8 && !this.seats.size) this.saved = {}; setTimeout(() => this.#open(), 1500); } // that server is gone for good: any other will do
     };
   }
 

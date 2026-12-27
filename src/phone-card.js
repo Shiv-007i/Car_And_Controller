@@ -1,4 +1,5 @@
 // The card with the QR code. The same on every page: it says how to connect a phone, or that one is connected.
+import { serverOf } from '../kit/where.js';
 const $ = (id) => document.getElementById(id);
 
 /** changed(on): a phone joined or left. */
@@ -18,7 +19,7 @@ export function phoneCard(phones, changed = () => {}) {
 export function roomCode(code) { $('code-name').textContent = 'type'; $('code').textContent = `${code.slice(0, 3)} ${code.slice(3)}`; $('code').dataset.room = 'yes'; }
 
 async function show(code) {
-  const { online, links } = await (await fetch(`/api/join?room=${encodeURIComponent(code)}`)).json();
+  const { online, links } = await (await fetch(`${serverOf(code)}/api/join?room=${encodeURIComponent(code)}`)).json();
   let i = 0;
   const put = () => { $('qr').innerHTML = links[i].qr; $('link').textContent = online ? '' : links[i].link; };
   if (!links.length) { $('link').textContent = 'This computer is not on a network. Connect to Wi-Fi and reload.'; return; }

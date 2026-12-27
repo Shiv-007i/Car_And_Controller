@@ -1,5 +1,6 @@
 // The phone's side of the kit: joining, tilt, shake, buttons, reconnecting. Knows nothing about cars.
 import { Direct } from './direct.js';
+import { lineTo } from './where.js';
 import { OneEuro, ShakeDetector, bankDegrees, shapeSteer } from './motion.js';
 
 const KEY = 'tilt-seat-secret';
@@ -92,7 +93,7 @@ export class PhonePad extends EventTarget {
   #open() {
     this.#lost = false;
     const old = this.ws;
-    const ws = this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    const ws = this.ws = new WebSocket(lineTo(this.room, '/ws'));
     ws.onopen = () => ws.send(JSON.stringify({ t: 'phone', secret: store.get(), room: this.room, direct: !!this.#direct?.open, ...(this.take && { take: true }) }));
     ws.onmessage = (e) => { if (ws === this.ws) this.#read(JSON.parse(e.data)); };
     ws.onclose = (e) => {

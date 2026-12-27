@@ -6,7 +6,7 @@ const asked = new URLSearchParams(location.search), room = asked.get('room'), wh
 if (Object.hasOwn(WHY, why ?? '')) $('news').textContent = WHY[why];
 const last = lastRoom.get();
 if (last && !room && why !== 'kicked') { $('invited').hidden = false; $('invited').href = `/race?room=${last.room}&back`; $('invited').dataset.main = 'Back to your room'; $('invited').firstElementChild.textContent = 'Back to your room'; $('invited-to').textContent = `Room ${last.room.slice(0, 3)} ${last.room.slice(3)} still has your seat`; }
-if (/^\d{6}$/.test(room ?? '')) {
+if (/^\d{6}(\d\d)?$/.test(room ?? '')) {
   $('invited').hidden = false; $('invited').href = `/race?room=${room}`; $('invited').dataset.main = 'Join your friend';
   $('invited-to').textContent = `Room ${room.slice(0, 3)} ${room.slice(3)}`;
   $('create').classList.remove('hot'); delete $('create').dataset.main;

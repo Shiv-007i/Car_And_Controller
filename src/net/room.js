@@ -1,4 +1,5 @@
 // This laptop's place in an online room.
+import { lineTo } from '../../kit/where.js';
 import { Rival } from './rival.js';
 import { pack, unpack } from './wire.js';
 
@@ -11,7 +12,7 @@ export const lastRoom = { get() { try { const r = JSON.parse(localStorage.getIte
 
 export class Room extends EventTarget {
   state = null; rivals = new Map(); offset = 0; delay = null;
-  #samples = []; #asked = null; #tries = 0; #closed = false; #heard = 0; #down = 0; // heard: the last word from the server. down: since when the line is gone
+  #samples = []; #asked = null; #tries = 0; #closed = false; #heard = 0; #down = 0; #full = 0; // heard: the last word from the server. down: since when the line is gone
 
   /** where: a room number, 'quick' or 'new'. back: return to the seat this browser had there. */
   constructor({ name, car, where, back = false }) {
@@ -23,7 +24,7 @@ export class Room extends EventTarget {
   }
 
   #open() {
-    const ws = this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/race`);
+    const ws = this.ws = new WebSocket(lineTo(this.#asked.room, '/race'));
     ws.binaryType = 'arraybuffer';
     this.#heard = performance.now();
     ws.onopen = () => { this.#heard = performance.now(); ws.send(JSON.stringify(this.#asked)); for (const ms of [0, 250, 600]) setTimeout(() => { if (ws === this.ws) this.#sync(); }, ms); };
@@ -49,7 +50,7 @@ export class Room extends EventTarget {
       this.offset = best.offset; this.delay = best.rtt;
     } else if (m.t === 'in') { this.#tries = this.#down = 0; this.#asked.key = m.key; this.far = m.far; if (!this.#samples.length) this.offset = m.now - performance.now(); this.#emit('line', { up: true }); }
     else if (m.t === 'item') this.#emit('item', m);
-    else if (m.t === 'no') this.#end(m.why);
+    else if (m.t === 'no') { if (m.why === 'busy' && this.#full++ < 3) this.ws.close(); else this.#end(m.why); } // full: the next try may find another server
     else if (m.t === 'room') {
       this.#asked.room = m.code;
       seat.set({ room: m.code, key: this.#asked.key }); lastRoom.set({ room: m.code, key: this.#asked.key });

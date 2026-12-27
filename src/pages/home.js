@@ -3,7 +3,7 @@ import light from '../film.mp4?url';
 import { $ } from './site.js';
 
 const old = new URLSearchParams(location.search).get('race'); // invitations sent before the pages were split
-if (/^\d{6}$/.test(old ?? '')) location.replace(`/multiplayer?room=${old}`);
+if (/^\d{6}(\d\d)?$/.test(old ?? '')) location.replace(`/multiplayer?room=${old}`);
 
 /** 4K is for screens that show the difference and chips that play it without effort. */
 async function canSharp() {

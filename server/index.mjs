@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import QRCode from 'qrcode';
 import { addressOf, createHub } from '../kit/hub.mjs';
+import { signs } from '../kit/where.js';
 import { createRaceHub } from '../net/race-hub.mjs';
 import { ensureCert, lanAddresses } from './network.mjs';
 
@@ -35,8 +36,10 @@ const GUARD = {
   'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin', 'Cross-Origin-Opener-Policy': 'same-origin',
   'Permissions-Policy': 'accelerometer=(self), gyroscope=(self), camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), midi=()',
   ...(PUBLIC && { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' }),
-  ...(!DEV && { 'Content-Security-Policy': `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' ${inside.join(' ')}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` }),
+  ...(!DEV && { 'Content-Security-Policy': `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' ${inside.join(' ')}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss: blob: ${process.env.VITE_SERVERS?.replaceAll(',', ' ') ?? ''}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` }),
 };
+/** For big crowds: the pages that may use this game server from another address, and the game servers our own pages use. */
+const SITES = new Set((process.env.SITES ?? '').split(',').map((s) => s.trim()).filter(Boolean));
 const HOST = /^[a-z0-9.-]{1,120}(:\d{1,5})?$|^\[[0-9a-f:]+\](:\d{1,5})?$/i;
 /** How often one address asks the two questions that cost us something, per minute. */
 const asked = new Map();
@@ -62,12 +65,13 @@ async function handle(req, res, isPhone) {
   for (const [k, v] of Object.entries(GUARD)) res.setHeader(k, v);
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { Allow: 'GET, HEAD', Connection: 'close' }).end();
   if (req.url.length > 2000 || !URL.canParse(req.url, 'http://x') || !HOST.test(req.headers.host ?? '')) return res.writeHead(400).end();
-  const url = new URL(req.url, 'http://x');
+  const url = new URL(req.url, 'http://x'), site = SITES.has(req.headers.origin) ? req.headers.origin : null;
+  if (site) { res.setHeader('Access-Control-Allow-Origin', site); res.setHeader('Vary', 'Origin'); res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'); }
   if (isPhone && url.pathname === '/') return res.writeHead(302, { Location: '/play' }).end();
   if (url.pathname.startsWith('/api/') && tooOften(req)) return res.writeHead(429, { 'Content-Type': 'text/plain', 'Retry-After': '60' }).end('Too many questions');
   if (url.pathname === '/api/join') {
-    const room = url.searchParams.get('room') ?? '', tail = `/play${/^\w{5}$/.test(room) ? `?room=${room}` : ''}`;
-    const homes = PUBLIC ? [`https://${req.headers.host}`] : lanAddresses().map((ip) => `https://${ip}:${PHONE_PORT}`);
+    const room = url.searchParams.get('room') ?? '', tail = `/play${/^\w{5}(\w\w)?$/.test(room) ? `?room=${room}` : ''}`;
+    const homes = PUBLIC ? [site ?? `https://${req.headers.host}`] : lanAddresses().map((ip) => `https://${ip}:${PHONE_PORT}`);
     const links = await Promise.all(homes.map(async (home) => {
       const link = home + tail;
       return { link, qr: await QRCode.toString(link, { type: 'svg', margin: 1 }) };
@@ -75,7 +79,7 @@ async function handle(req, res, isPhone) {
     return res.writeHead(200, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store' }).end(JSON.stringify({ online: PUBLIC, links }));
   }
   if (url.pathname === '/api/room') { // a phone asks which laptops are in this room
-    const code = url.searchParams.get('code') ?? '', seats = /^\d{6}$/.test(code) ? races.laptops(code, req) : null;
+    const code = url.searchParams.get('code') ?? '', seats = /^\d{6}(\d\d)?$/.test(code) ? races.laptops(code, req) : null;
     return res.writeHead(seats ? 200 : seats === null ? 404 : 429, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store' }).end(JSON.stringify({ seats: (seats ?? []).map((s) => (s.phone ? { ...s, phone: hub.ticket(s.phone) } : s)).filter((s) => s.taken || s.phone) }));
   }
   let page;
@@ -102,7 +106,8 @@ async function handle(req, res, isPhone) {
 
 if (!DEV && !fs.existsSync(DIST)) { console.error('Run "npm start" so the game is built first.'); process.exit(1); }
 
-const hub = createHub({ online: PUBLIC }), races = createRaceHub({ online: PUBLIC });
+const mine = process.env.SERVER_NO ? signs(Number(process.env.SERVER_NO)) : {};
+const hub = createHub({ online: PUBLIC, sites: SITES, letters: mine.letters, secretKey: process.env.SHARED_KEY }), races = createRaceHub({ online: PUBLIC, sites: SITES, digits: mine.digits });
 const guard = (isPhone) => (req, res) => handle(req, res, isPhone).catch((e) => { console.error(e); if (!res.headersSent) res.writeHead(500); res.end(); });
 const servers = [[http.createServer({ maxHeaderSize: 12_288 }, guard(false)), PORT, process.env.HOST ?? (PUBLIC ? '0.0.0.0' : '127.0.0.1')]];
 if (!PUBLIC) servers.push([https.createServer(await ensureCert(path.join(ROOT, '.certs')), guard(true)), PHONE_PORT, '0.0.0.0']);

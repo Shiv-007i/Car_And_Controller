@@ -1,4 +1,5 @@
 import { PhonePad } from '../kit/phone.js';
+import { serverOf } from '../kit/where.js';
 import { CARS } from './cars/list.js';
 import { ITEMS } from './items/list.js';
 
@@ -46,7 +47,7 @@ async function whichLaptop(room) {
   clearTimeout(asking);
   const now = ++question;
   let res, seats;
-  try { res = await fetch(`/api/room?code=${room}`); ({ seats } = await res.json()); } catch { if (now === question) asking = setTimeout(() => whichLaptop(room), 2000); return; }
+  try { res = await fetch(`${serverOf(room)}/api/room?code=${room}`); ({ seats } = await res.json()); } catch { if (now === question) asking = setTimeout(() => whichLaptop(room), 2000); return; }
   if (now !== question) return;
   if (!res.ok) { $('who').hidden = true; $('ask').hidden = $('start').hidden = false; $('wrong').textContent = res.status === 429 ? 'Too many wrong codes. Wait a minute.' : 'No room has that code. Look at the laptop and try again.'; return; }
   $('ask').hidden = $('start').hidden = true; $('who').hidden = false; $('none').hidden = seats.length > 0;
@@ -54,7 +55,7 @@ async function whichLaptop(room) {
   $('laptops').childNodes.forEach((b, i) => b.style.setProperty('--tint', CARS[seats[i].car]?.tint));
   asking = setTimeout(() => whichLaptop(room), 2000); // friends keep arriving
 }
-if (/^\d{6}$/.test(code)) whichLaptop(code);
+if (/^\d{6}(\d\d)?$/.test(code)) whichLaptop(code);
 $('room').onkeydown = (e) => { if (e.key === 'Enter') $('start').click(); };
 
 $('start').onclick = () => {
@@ -62,7 +63,7 @@ $('start').onclick = () => {
   const room = ($('ask').hidden ? code : $('room').value).replace(/\s/g, '').toUpperCase();
   $('wrong').textContent = '';
   $('room').blur();
-  if (/^\d{6}$/.test(room)) whichLaptop(room); else take(room);
+  if (/^\d{6}(\d\d)?$/.test(room)) whichLaptop(room); else take(room);
 };
 let mine = ''; // the laptop this phone steers, or steered
 function take(room, force = false) {

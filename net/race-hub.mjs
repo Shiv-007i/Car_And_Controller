@@ -13,10 +13,11 @@ const SEATS = 8, MAP_IDS = Object.keys(MAPS), POINTS = [10, 8, 6, 5, 4, 3, 2, 1]
 const lengths = new Map(), SPRINT = 92; // SPRINT: units a second with nitro, the fastest a car can go
 /** The least time a race can take, in seconds. */
 const least = (map, laps) => { if (!lengths.has(map)) lengths.set(map, MAPS[map].track().length); return lengths.get(map) / SPRINT * laps; };
-const PHONE = /^[A-HJKMNP-Z2-9]{5}$/; // a laptop's code in the phone hub
+const PHONE = /^[A-HJKMNP-Z2-9]{5}([A-HJKMNP-Z2-9]{2})?$/; // a laptop's code in the phone hub
 const clean = (name) => (typeof name === 'string' ? name.normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14).trim() : '') || 'Racer';
 
-export function createRaceHub({ online = false, tick = 50, maxRooms = 1000, maxPerAddress = 800, maxWrong = 600, /* a whole college shares one address */ loadMs = 25_000, leadMs = 4500, lateMs = 45_000, keepMs = 180_000, graceMs = 30_000, lapMs = 180_000, helloMs = 15_000, autoMs = 25_000 } = {}) {
+export function createRaceHub({ online = false, tick = 50, maxRooms = 1000, maxPerAddress = 800, maxWrong = 600, /* a whole college shares one address */ loadMs = 25_000, leadMs = 4500, lateMs = 45_000, keepMs = 180_000, graceMs = 30_000, lapMs = 180_000, helloMs = 15_000, autoMs = 25_000, sites = new Set(), digits = '' } = {}) {
+  const newCode = () => { for (;;) { const code = digits + randomInt(100_000, 1_000_000); if (!rooms.has(code)) return code; } };
   const wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
   const rooms = new Map(), addresses = new Map(), now = () => Math.round(performance.now());
   const say = (ws, msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -28,8 +29,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 1000, maxP
   const underway = (r) => people(r).some((s) => s.racing && (s.ws || now() - s.goneAt < graceMs));
   function open(isPublic, by) {
     if (rooms.size >= maxRooms || [...rooms.values()].filter((r) => r.by === by).length >= maxRooms / 2) return null; // one visitor may not take all rooms
-    let code;
-    do code = String(randomInt(100_000, 1_000_000)); while (rooms.has(code));
+    const code = newCode();
     const room = { code, by, boxes: new Map(), open: isPublic, phase: 'lobby', map: isPublic ? MAP_IDS[randomInt(MAP_IDS.length)] : 'desk', laps: 2, things: 0, bots: isPublic ? 5 : 3, seats: Array(SEATS).fill(null), leader: null, owner: null, was: new Set(), startAt: 0, autoAt: 0, results: [], dirty: new Set(), timer: null };
     rooms.set(code, room);
     return room;
@@ -72,7 +72,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 1000, maxP
   function enter(ws, msg) {
     const name = clean(msg.name);
     let room, seat = -1;
-    if (typeof msg.room === 'string' && /^\d{6}$/.test(msg.room)) {
+    if (typeof msg.room === 'string' && /^\d{6}(\d\d)?$/.test(msg.room)) {
       room = rooms.get(msg.room) ?? (typeof msg.key === 'string' ? [...rooms.values()].find((r) => r.was.has(msg.room) && r.seats.some((s) => s && !s.bot && s.key === msg.key)) : undefined); // the number changed while this player was away
       if (!room) {
         const from = addresses.get(ws.address);
@@ -174,7 +174,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 1000, maxP
       if (id !== r.leader || m.id === id || r.open || !s || s.bot || s.key === r.owner) return 'told';
       const { ws } = s;
       // A new number for the room, or whoever is thrown out walks straight back in.
-      rooms.delete(r.code); r.was.add(r.code); do r.code = String(randomInt(100_000, 1_000_000)); while (rooms.has(r.code)); rooms.set(r.code, r);
+      rooms.delete(r.code); r.was.add(r.code); r.code = newCode(); rooms.set(r.code, r);
       if (ws) ws.room = undefined;
       gone(r, m.id, true);
       say(ws, { t: 'no', why: 'kicked' });
@@ -292,7 +292,7 @@ export function createRaceHub({ online = false, tick = 50, maxRooms = 1000, maxP
     },
     upgrade(req, socket, head) {
       let origin;
-      try { origin = new URL(req.headers.origin).host; } catch { /* not a browser page */ }
+      try { origin = sites.has(req.headers.origin) ? req.headers.host : new URL(req.headers.origin).host; } catch { /* not a browser page */ }
       const address = addressOf(req, online), from = addresses.get(address) ?? { open: 0, wrong: 0 };
       if (origin !== req.headers.host || from.open >= maxPerAddress) return socket.destroy();
       from.open++;

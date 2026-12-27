@@ -1,0 +1,17 @@
+// How many friends' rooms does one server hold? Every group has its own room and sends as much as the real game.
+// node test/crowd.mjs [rooms] [people in each]   Starts its own server on this computer; about 25 seconds.
+import { spawn } from 'node:child_process';
+import WebSocket from 'ws';
+import { pack } from '../src/net/wire.js';
+const ROOMS = +(process.argv[2] ?? 150), EACH = +(process.argv[3] ?? 3), PORT = 3951, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const meter = "let c=process.cpuUsage(),t=performance.now();setInterval(()=>{const d=process.cpuUsage(c),n=performance.now();console.log('@'+JSON.stringify({cpu:(d.user+d.system)/10/(n-t),mb:Math.round(process.memoryUsage().rss/1e6)}));c=process.cpuUsage();t=n},1000).unref()";
+const server = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(meter)}`, 'server/index.mjs'], { env: { ...process.env, PUBLIC: '1', PORT }, stdio: ['ignore', 'pipe', 'inherit'] });
+let seen = [], bytes = 0, late = []; server.stdout.on('data', (d) => { for (const l of String(d).split('\n')) if (l[0] === '@') seen.push(JSON.parse(l.slice(1))); }); await wait(1500);
+const person = async (room) => { const ws = new WebSocket(`ws://localhost:${PORT}/race`, { origin: `http://localhost:${PORT}` }), p = { ws, say: (m) => ws.send(JSON.stringify(m)) }; ws.on('error', () => {}); ws.on('message', (d, bin) => { bytes += d.length; if (bin) return; const m = JSON.parse(d); if (m.t === 'room') p.state = m; else if (m.t === 'time') late.push(performance.now() - m.c); }); await new Promise((r) => { ws.on('open', r); ws.on('close', r); }); if (ws.readyState !== 1) return null; p.say({ t: 'enter', room, name: 'P' }); for (let i = 0; i < 400 && !p.state; i++) await wait(5); return p.state ? p : null; };
+const group = async () => { const a = await person('new'); if (!a) return []; const r = [a, ...await Promise.all(Array.from({ length: EACH - 1 }, () => person(a.state.code)))].filter(Boolean); for (const p of r) { p.say({ t: 'wheel', how: 'keys' }); p.say({ t: 'ready', on: true }); } await wait(150); a.say({ t: 'go' }); return r; };
+const all = []; for (let i = 0; i < ROOMS; i += 10) all.push(...await Promise.all(Array.from({ length: Math.min(10, ROOMS - i) }, group)));
+await wait(300); for (const r of all) for (const p of r) p.say({ t: 'loaded' }); await wait(6000); let k = 0;
+const drive = setInterval(() => { k++; for (const r of all) r.forEach((p, i) => { p.ws.send(pack(p.state.seats.filter((s) => s.id === p.state.you || (s.bot && i === 0)).map((s) => ({ id: s.id, x: k, y: 0, z: 2, heading: 0, vx: 90, vz: 0, yaw: 0, slip: 0, steer: 0, lap: 1, mark: k % 900, time: 1 })))); if (k % 20 === 0) p.say({ t: 'time', c: performance.now() }); }); }, 50);
+await wait(1500); seen = []; bytes = 0; late = []; const from = performance.now(); await wait(9000); clearInterval(drive); const sec = (performance.now() - from) / 1000, people = all.flat().length; late.sort((a, b) => a - b);
+console.log(`${ROOMS} rooms of ${EACH}: ${people} players, ${all.filter((r) => r[0]?.state.phase === 'racing').length} rooms racing | ${(seen.reduce((s, v) => s + v.cpu, 0) / seen.length).toFixed(0)}% of one core, ${seen.at(-1)?.mb} MB | ${(bytes / sec / 1024 / people).toFixed(1)} kB/s down each | answers ${late[late.length >> 1]?.toFixed(0)} ms, worst 1% ${late[Math.floor(late.length * 0.99)]?.toFixed(0)} ms`);
+server.kill(); process.exit();

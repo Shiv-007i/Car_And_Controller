@@ -1,11 +1,11 @@
 // Joins phones to game screens. Every game gets a room with a short code, so many can play at once.
 // Knows about rooms, seats and messages, nothing about cars.
-import { randomBytes, randomInt } from 'node:crypto';
+import { createCipheriv, createDecipheriv, randomBytes, randomInt, scryptSync } from 'node:crypto';
 import { WebSocketServer } from 'ws';
+import { LETTERS } from './where.js';
 
 const RECLAIM_MS = 120_000; // how long a lost phone's seat, or a lost game's room, is kept for it
-const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // none that look alike
-const CODE = /^[A-HJKMNP-Z2-9]{5}$/, SECRET = /^[0-9a-f]{32}$/;
+const CODE = /^[A-HJKMNP-Z2-9]{5}([A-HJKMNP-Z2-9]{2})?$/, SECRET = /^[0-9a-f]{32}$/;
 const RELAYED = new Set(['in', 'pong', 'rtc']); // all a phone may say to its game
 const TOLD = new Set(['ping', 'buzz', 'tell', 'rtc', 'out']); // and a game to its phones
 
@@ -16,17 +16,20 @@ const TOLD = new Set(['ping', 'buzz', 'tell', 'rtc', 'out']); // and a game to i
 export const addressOf = (req, online) => (online && (req.headers['cf-connecting-ip'] ?? req.headers['x-forwarded-for']?.split(',')[0])?.trim()) || req.socket.remoteAddress;
 
 /** online: strangers share this server, so a phone must always bring a code. */
-export function createHub({ online = false, maxRooms = 1500, maxPerAddress = 800, maxWrongCodes = 600, /* a whole college shares one address */ helloMs = 30_000 } = {}) {
+export function createHub({ online = false, maxRooms = 1500, maxPerAddress = 800, maxWrongCodes = 600, /* a whole college shares one address */ helloMs = 30_000, sites = new Set(), letters = '', secretKey = randomBytes(32).toString('hex') } = {}) {
+  const key = scryptSync(secretKey, 'tickets', 32);
   const wss = new WebSocketServer({ noServer: true, maxPayload: 8192 });
-  const tickets = new Map(); // a guest's way to a laptop that has no phone yet: leads there, but can never push another phone out
-  const drop = (room) => { rooms.delete(room.code); tickets.delete(room.ticket); };
+  /** A guest's way to a laptop that has no phone yet: leads there, but shows no code and can never push another phone out. Every server with the same key can read it. */
+  const ticket = (code) => { const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', key, iv), body = Buffer.concat([c.update(code), c.final()]); return `${code.slice(0, code.length - 5)}T${Buffer.concat([iv, c.getAuthTag(), body]).toString('hex').toUpperCase()}`; };
+  const opened = (t) => { try { const b = Buffer.from(/^(?:..)?T([0-9A-F]{60,72})$/.exec(t)[1], 'hex'), d = createDecipheriv('aes-256-gcm', key, b.subarray(0, 12), { authTagLength: 16 }); d.setAuthTag(b.subarray(12, 28)); return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString(); } catch { return null; } };
+  const drop = (room) => rooms.delete(room.code);
   const rooms = new Map(); // code -> { code, key, host, max, seats, lostAt }
   const addresses = new Map(); // address -> { open, wrong }
   const send = (ws, msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); };
   const secret = () => randomBytes(16).toString('hex');
 
   function newCode() {
-    for (;;) { const code = Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); if (!rooms.has(code)) return code; }
+    for (;;) { const code = letters + Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); if (!rooms.has(code)) return code; }
   }
 
   function setHost(ws, msg) {
@@ -69,7 +72,7 @@ export function createHub({ online = false, maxRooms = 1500, maxPerAddress = 800
   }
 
   function seatPhone(ws, msg) {
-    const guest = tickets.get(msg.room), code = guest ?? (typeof msg.room === 'string' ? msg.room.toUpperCase() : '');
+    const guest = typeof msg.room === 'string' ? opened(msg.room) : null, code = guest ?? (typeof msg.room === 'string' ? msg.room.toUpperCase() : '');
     const room = rooms.get(code) ?? (!online && !code && rooms.size === 1 ? [...rooms.values()][0] : undefined);
     if (!room) {
       const from = addresses.get(ws.address);
@@ -144,11 +147,11 @@ export function createHub({ online = false, maxRooms = 1500, maxPerAddress = 800
   return {
     rooms,
     /** For the page that lists the laptops of a room. */
-    ticket(code) { const room = rooms.get(code); if (!room) return null; if (!room.ticket) tickets.set(room.ticket = `T${secret().toUpperCase()}`, code); return room.ticket; },
+    ticket,
     upgrade(req, socket, head) {
       // Only pages we served may connect, not any other website.
       let origin;
-      try { origin = new URL(req.headers.origin).host; } catch { /* no origin: not a browser page */ }
+      try { origin = sites.has(req.headers.origin) ? req.headers.host : new URL(req.headers.origin).host; } catch { /* no origin: not a browser page */ }
       const address = addressOf(req, online);
       const from = addresses.get(address) ?? { open: 0, wrong: 0 };
       if (origin !== req.headers.host || from.open >= maxPerAddress) return socket.destroy();
