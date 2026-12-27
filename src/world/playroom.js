@@ -1,6 +1,6 @@
 // A child's room: a big rug with a city on it. night: moon and lamps. Otherwise a sunny afternoon.
 import * as THREE from 'three/webgpu';
-import { abs, color, float, floor as down, fract, hash, length, max, min, mix, positionWorld, sin, smoothstep, step, uv, vec2 } from 'three/tsl';
+import { abs, color, float, floor as down, fract, hash, length, max, min, mix, positionWorld, sin, smoothstep, step, time, uv, vec2 } from 'three/tsl';
 import { bake, box, cyl, mesh, paint } from '../shapes.js';
 import { ToyMaterial, grain } from '../shader.js';
 import { beams, dome, dots, drift, floor, light, pool } from './stage.js';
@@ -9,7 +9,7 @@ function rug([hw, hd], night) {
   const p = positionWorld.xz, cell = p.div(62), id = down(cell), q = fract(cell).sub(0.5).abs();
   const square = smoothstep(0.41, 0.4, max(q.x, q.y).add(min(q.x, q.y).mul(0.06))); // printed city blocks with round corners
   const pick = hash(id.x.add(id.y.mul(57)).add(500));
-  const [a, b, c, d] = night ? ['#4C4A8E', '#7A4F92', '#2F7480', '#A05A78'] : ['#6FB7A8', '#F0C36A', '#E88F6E', '#8FA6DA'];
+  const [a, b, c, d] = night ? ['#4C4A8E', '#7A4F92', '#2F7480', '#A05A78'] : ['#3FA68F', '#F2B23E', '#EC6A4C', '#5F83DC'];
   let k = mix(mix(color(a), color(b), step(0.35, pick)), mix(color(c), color(d), step(0.82, pick)), step(0.62, pick));
   k = mix(color(night ? '#3A3468' : '#F1E3C8'), k, square);
   const river = abs(p.y.sub(sin(p.x.mul(0.012)).mul(60)).add(20)).sub(17); // a river winds through town
@@ -21,14 +21,41 @@ function rug([hw, hd], night) {
   return { color: k.mul(wool.add(0.62)), rough: 0.95 };
 }
 
+/** A landscape somebody painted on the walls: hills, a rainbow, clouds and balloons. At night its stars glow. */
+function mural(night) {
+  const m = new THREE.MeshBasicNodeMaterial({ fog: false }), p = positionWorld, x = p.x.add(p.z), y = p.y; // one long picture that runs round the corners
+  const brush = grain(vec2(x, y).mul(0.004)).g.sub(0.5).mul(0.12).add(1), c = (d, n) => color(night ? n : d);
+  let k = mix(c('#FFE7B8', '#6A4FA8'), c('#8FD6F5', '#2B2F78'), smoothstep(30, 190, y)); k = mix(k, c('#4BA6E8', '#141A4C'), smoothstep(170, 420, y));
+  const from = vec2(fract(x.div(1500)).sub(0.42).mul(1500), y.sub(10)), bow = length(from).sub(250).div(58), hue = mix(mix(color('#7A5CE0'), color('#3FB7E8'), smoothstep(0, 0.25, bow)), mix(color('#7CD65A'), mix(color('#FFD23F'), color('#FF5D5D'), smoothstep(0.75, 1, bow)), smoothstep(0.5, 0.75, bow)), smoothstep(0.25, 0.5, bow));
+  k = mix(k, hue, step(0, bow).mul(step(bow, 1)).mul(night ? 0.35 : 0.85));
+  const puff = grain(vec2(x.div(900), y.div(330)).add(vec2(time.mul(0.0006), 0))).r, high = smoothstep(120, 200, y).mul(smoothstep(430, 330, y));
+  k = mix(k, c('#FFFFFF', '#8C7FD0'), smoothstep(0.55, 0.62, puff).mul(high).mul(0.9)); k = mix(k, c('#DCEBFA', '#6A5DB4'), smoothstep(0.62, 0.72, puff).mul(high).mul(0.6));
+  const range = (size, base, tall, a, b) => { const top = sin(x.div(size)).mul(tall).add(sin(x.div(size * 0.37)).mul(tall * 0.45)).add(base); k = mix(k, mix(c(...a), c(...b), smoothstep(0, 46, top.sub(y))), smoothstep(1, -1, y.sub(top))); };
+  range(170, 128, 34, ['#8FB6F0', '#4A4CA0'], ['#7AA2E4', '#3C3E8C']); range(120, 84, 24, ['#6FCB8E', '#2F5E8C'], ['#54B57A', '#274F7A']); range(85, 46, 15, ['#8ADB5C', '#2A6E74'], ['#5FBF46', '#1F5862']);
+  const cell = vec2(x.div(210), y.sub(215).div(120)), id = down(cell), at = fract(cell).sub(0.5).add(vec2(hash(id.x.add(40)).sub(0.5).mul(0.5), sin(time.mul(0.3).add(id.x)).mul(0.03))).mul(vec2(210, 120)), ball = length(at.mul(vec2(1, 0.86))), on = step(0, id.y).mul(step(id.y, 0)).mul(step(0.45, hash(id.x.add(7)))); // hot air balloons
+  k = mix(k, mix(color('#FF5D5D'), color('#FFD23F'), step(0.5, fract(at.x.div(13)))), step(ball, 27).mul(on)); k = mix(k, color('#8B5636'), step(abs(at.x), 6).mul(step(abs(at.y.add(43)), 5)).mul(on));
+  if (night) { const s = grain(vec2(x, y).div(420)).a; k = k.add(color('#D8FFC0').mul(smoothstep(0.975, 1, s).mul(smoothstep(120, 220, y)).mul(sin(time.mul(1.3).add(x)).mul(0.3).add(0.8)).mul(1.6))); }
+  m.colorNode = k.mul(brush).mul(night ? 0.62 : 1.25);
+  return m;
+}
+
+/** A whole town of building blocks on the floor around the rug. */
+function skyline([hw, hd], blockTower) {
+  const g = new THREE.Group(), n = 54;
+  for (let i = 0; i < n; i++) { // evenly along the four sides
+    const t = i / n * 4, side = Math.floor(t), u = (t - side) * 2 - 1, out = 34 + (i * 37 % 5) * 24, m = blockTower(2 + (i * 7 % 6), i + 3), size = 1.5 + (i * 13 % 4) * 0.35;
+    m.position.set(side % 2 ? (side === 1 ? 1 : -1) * (hw + out) : u * (hw + 60), -2, side % 2 ? u * (hd + 60) : (side ? 1 : -1) * (hd + out)); m.scale.setScalar(size); m.rotation.y = i * 1.3; g.add(m);
+  }
+  const all = bake(g); all.traverse((o) => { o.castShadow = false; }); return all;
+}
+
 function room([hw, hd], night) {
   const g = new THREE.Group(), wall = paint(night ? '#5B4C86' : '#E9C9A8', { rough: 1 }), trim = paint(night ? '#5A5690' : '#FFF1D6', { rough: 0.7 }), wood = paint(night ? '#4A3550' : '#B9794B', { rough: 0.8 });
-  const X = hw + 230, Z = hd + 190;
+  const X = hw + 230, Z = hd + 190, picture = mural(night), walls = new THREE.Group();
   g.add(mesh(box(X * 2, 10, Z * 2, 0.2), wood, 0, -7.2, 0));
   for (const s of [-1, 1]) {
-    g.add(mesh(box(X * 2, 460, 10, 0.2), wall, 0, 220, s * Z), mesh(box(10, 460, Z * 2, 0.2), wall, s * X, 220, 0));
+    for (const [w, x, z, turn] of [[X * 2, 0, s * (Z - 5), s > 0 ? Math.PI : 0], [Z * 2, s * (X - 5), 0, -s * Math.PI / 2]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 460), picture); m.position.set(x, 220, z); m.rotation.y = turn; walls.add(m); }
     g.add(mesh(box(X * 2, 26, 14, 1), trim, 0, 11, s * Z), mesh(box(14, 26, Z * 2, 1), trim, s * X, 11, 0));
-    for (let i = -8; i <= 8; i++) g.add(mesh(box(16, 420, 1, 0.1), paint(night ? '#66568F' : '#F3D9BC', { rough: 1 }), i * 70, 240, s * (Z - 6)));
   }
   // The wooden frame around the rug keeps cars on it.
   for (const s of [-1, 1]) g.add(mesh(box(hw * 2 + 12, 9, 6, 1), paint('#C98B57'), 0, 4.5, s * (hd + 3)), mesh(box(6, 9, hd * 2 + 12, 1), paint('#C98B57'), s * (hw + 3), 4.5, 0));
@@ -38,6 +65,7 @@ function room([hw, hd], night) {
   g.add(mesh(box(150, 70, 80, 4), paint('#6C5BB0'), X - 130, 30, -Z + 80), mesh(box(150, 30, 330, 10), paint(night ? '#8C9BD8' : '#F7E7C6'), X - 110, 80, 60), mesh(box(160, 60, 340, 4), wood, X - 110, 32, 60));
   const out = bake(g);
   out.traverse((o) => { o.castShadow = false; });
+  out.add(walls);
   return out;
 }
 
@@ -54,12 +82,13 @@ function windowPane([hw, hd], night) {
   return w;
 }
 
-export function dress({ scene, map, track, night }) {
+export async function dress({ scene, map, track, night }) {
+  const { blockTower } = await import('../props/playroom.js');
   const from = night ? [0.35, 0.75, -0.6] : [0.45, 0.8, -0.5], [hw, hd] = map.size;
   const sun = light(scene, night
     ? { tint: '#D9D6FF', power: 4.6, from, sky: '#A79BE6', ground: '#A0606A', soft: 2.5, air: '#5A4A86', near: 260, far: 1100, mirror: { sky: '#6E7BE0', ground: '#5A3550', glow: '#FFB46A' } }
-    : { tint: '#FFE3B4', power: 5.6, from, sky: '#BFD4FF', ground: '#C08A5C', soft: 1.7, air: '#E7CDB4', near: 320, far: 1300, mirror: { sky: '#CFE2FF', ground: '#A87850', glow: '#FFF0C8' } });
-  scene.add(floor(map.size, rug(map.size, night)), room(map.size, night), windowPane(map.size, night));
+    : { tint: '#FFE0A8', power: 4.6, from, sky: '#A9C8FF', ground: '#C08A5C', soft: 1.35, air: '#A9D3F0', near: 420, far: 2400, mist: 0.16, mirror: { sky: '#CFE2FF', ground: '#A87850', glow: '#FFF0C8' } });
+  scene.add(floor(map.size, rug(map.size, night)), room(map.size, night), windowPane(map.size, night), skyline(map.size, blockTower));
 
   const lamps = [];
   const glow = (x, y, z, tint, power, reach) => { lamps.push({ x, y, z, color: tint, power, reach }); if (night) scene.add(pool(x, z, reach * 0.9, tint, power * 0.16)); };

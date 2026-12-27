@@ -1,6 +1,6 @@
 // Dust, sparks, skid marks and the camera's glass: glow, contact shadows, soft focus, speed blur.
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, builtinAOContext, color, convertToTexture, float, dot, getViewPosition, instancedDynamicBufferAttribute, hash, instanceIndex, interleavedGradientNoise, length, max, mix, mrt, normalView, normalize, packNormalToRGB, pass, pow, renderOutput, sample, screenCoordinate, screenUV, smoothstep, textureSize, uniform, unpackRGBToNormal, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, atan, attribute, builtinAOContext, color, convertToTexture, float, dot, getViewPosition, instancedDynamicBufferAttribute, hash, instanceIndex, interleavedGradientNoise, length, max, mix, mrt, normalView, normalize, packNormalToRGB, pass, pow, renderOutput, sample, screenCoordinate, screenUV, smoothstep, textureSize, time, uniform, unpackRGBToNormal, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { Q } from './quality.js';
 import { ROOM, grain } from './shader.js';
@@ -160,6 +160,14 @@ export function buildLens(renderer, scene, camera, { sun } = {}) {
   }
   if (Q.dof) picture = dof(convertToTexture(picture), main.getViewZNode(), focus, depth, 1.5);
   let lit = picture.rgb;
+  if (!Q.dof) { // crisp again after drawing fewer pixels than the screen has
+    const px = vec2(1).div(vec2(textureSize(sharp))), at = (x, y) => sharp.sample(uv().add(px.mul(vec2(x, y)))).rgb, round = at(1, 0).add(at(-1, 0)).add(at(0, 1)).add(at(0, -1)).mul(0.25);
+    lit = lit.add(sharp.rgb.sub(round).clamp(-0.12, 0.12).mul(0.6)).max(0);
+  }
+  { // Speed lines, only at the rim of the picture, only when it is really fast.
+    const from = uv().sub(vec2(0.5, 0.45)), far = length(from), turn = atan(from.y, from.x), ray = grain(vec2(turn.mul(1.9), time.mul(0.9).add(turn.mul(3)))).a, dash = grain(vec2(turn.mul(1.9), far.mul(0.22).sub(time.mul(0.75)))).g;
+    lit = lit.add(vec3(0.85, 0.93, 1).mul(smoothstep(0.8, 0.98, ray).mul(smoothstep(0.42, 0.72, dash)).mul(smoothstep(0.34, 0.72, far)).mul(smoothstep(0.35, 1, rush)).mul(0.35)));
+  }
   let glow = null;
   if (Q.bloom) { glow = bloom(sharp, 0.32, 0.55, 1.15); if (!Q.dof) glow.setResolutionScale(0.25); lit = lit.add(glow.rgb); }
   if (shafts) {
@@ -170,7 +178,7 @@ export function buildLens(renderer, scene, camera, { sun } = {}) {
       return color(sun.tint).mul(sum.div(9)).mul(pow(towards, 5).mul(1.2).add(pow(towards, 40)).add(0.05)).mul(rays); })());
   }
   // Grading, like film: a little more contrast and colour, cool shadows against warm light.
-  const bright = dot(lit, vec3(0.2126, 0.7152, 0.0722)), rich = mix(vec3(bright), lit, 1.1).max(0), graded = pow(rich.div(0.2), vec3(1.1)).mul(0.2);
+  const bright = dot(lit, vec3(0.2126, 0.7152, 0.0722)), rich = mix(vec3(bright), lit, 1.14).max(0), graded = pow(rich.div(0.2), vec3(1.16)).mul(0.2);
   const toned = graded.mul(mix(vec3(0.95, 0.98, 1.08), vec3(1.04, 1.0, 0.95), smoothstep(0.02, 0.7, bright)));
   const pipeline = new THREE.RenderPipeline(renderer, vec4(toned.mul(vignette), 1));
   if (!Q.samples) { pipeline.outputColorTransform = false; pipeline.outputNode = fxaa(renderOutput(vec4(toned.mul(vignette), 1))); }

@@ -1,8 +1,8 @@
 // The road and everything that belongs to it: curbs, bridges, pillars, boost pads, jumps, rails and the start gate.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, cameraPosition, cameraViewMatrix, color, float, floor, fract, max, mix, normalWorldGeometry, normalize, positionWorld, pow, reflector, smoothstep, step, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, attribute, cameraPosition, cameraViewMatrix, color, float, floor, fract, max, mix, normalWorldGeometry, normalize, positionWorld, pow, reflect, reflector, smoothstep, step, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { Q } from '../quality.js';
-import { ToyMaterial, grain } from '../shader.js';
+import { ToyMaterial, grain, surroundings } from '../shader.js';
 import { bake, box, cyl, mesh, paint } from '../shapes.js';
 
 const THICK = 1.2;
@@ -28,6 +28,17 @@ function roadPaint(track, look, mirror, level) {
   const check = fract(q.x.add(q.y).mul(0.5)).mul(2);
   let paint = mix(c, mix(line, color(look.ink), check), step(s, float(3.75)).mul(step(a, half))), rough = float(look.rough).sub(worn.mul(0.3)), glow = look.glow ? line.mul(lines).mul(look.glow) : null;
   const more = {};
+  if (!Q.mirror) {
+    // The same road for weaker computers: stones as light and dark specks, slopes from two neighbours, and damp patches that mirror the photograph of the world.
+    const p = positionWorld.xz.mul(0.71), near = smoothstep(48, 4, positionWorld.distance(cameraPosition)), here = grain(p), smooth = lines.mul(0.7).oneMinus();
+    paint = paint.mul(here.g.mul(0.55).add(here.b.mul(0.45)).sub(0.48).mul(near).mul(smooth).mul(0.85).add(1));
+    const slope = vec2(grain(p.add(vec2(1 / 256, 0))).g.sub(here.g), grain(p.add(vec2(0, 1 / 256))).g.sub(here.g)).mul(near).mul(smooth);
+    const puddle = smoothstep(0.42, 0.66, grain(positionWorld.xz.mul(0.017)).r.add(worn.mul(0.12))), film = mix(0.35, 1, puddle).mul(look.wet);
+    const up = normalize(normalWorldGeometry.sub(vec3(slope.x, 0, slope.y).mul(puddle.oneMinus().mul(1.4).add(0.15)))), eye = normalize(positionWorld.sub(cameraPosition)), graze = pow(max(eye.y.negate(), 0).oneMinus(), 4);
+    glow = (glow ?? vec3(0)).add(surroundings(reflect(eye, up), mix(3.4, 1.2, puddle)).mul(graze.mul(0.7).add(0.04)).mul(film));
+    paint = paint.mul(film.mul(puddle.mul(0.3).add(0.12)).oneMinus());
+    rough = rough.sub(puddle.mul(look.wet).mul(0.25));
+  }
   if (Q.mirror) {
     // Close by you see the stones in the road: their slopes come from the difference between neighbouring grains.
     const p = positionWorld.xz.mul(0.43), d = 1 / 256, near = smoothstep(55, 5, positionWorld.distance(cameraPosition)), at = (x, y) => { const g = grain(p.add(vec2(x, y))); return g.g.mul(0.5).add(g.b.mul(0.35)).add(g.a.mul(0.15)); };

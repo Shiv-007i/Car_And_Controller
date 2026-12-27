@@ -22,6 +22,8 @@ export async function photograph(renderer, scene, at, size = 256) {
   eye.update(renderer, scene);
   around.value = target.texture; around.target = target; seenIt.value = 1;
 }
+/** What the photograph shows in a direction. blur: 0 is sharp, 5 is a smear. */
+export const surroundings = (way, blur) => mix(mix(ROOM.ground, ROOM.sky, smoothstep(-0.3, 0.4, way.y)), around.sample(way).level(blur).rgb.min(5), seenIt);
 /** Before a photograph the mirrors go blank: a picture cannot show itself. */
 export function forget() { around.target?.dispose(); around.target = null; around.value = blank.texture; seenIt.value = 0; }
 

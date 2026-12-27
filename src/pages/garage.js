@@ -25,7 +25,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100), stand = new THREE.Group();
 const sun = light(scene, { tint: '#FFD2A0', power: 4.5, from: [-0.5, 0.8, 0.55], sky: '#C9C4FF', ground: '#9A5A3A', soft: 1.9, reach: 8 });
-scene.background = null; scene.fog = null;
+scene.background = null; scene.fogNode = null;
 stand.add(mesh(cyl(4.1, 4.4, 0.5, 64), paint('#FFF1D6', { rough: 0.6 }), 0, -0.25, 0), mesh(cyl(4.55, 4.7, 0.3, 64), paint('#1F2440', { rough: 0.5 }), 0, -0.5, 0));
 scene.add(stand);
 

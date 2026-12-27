@@ -3,8 +3,8 @@ import * as THREE from 'three/webgpu';
 import { abs, color, float, floor, fract, hash, instanceIndex, length, max, mix, positionLocal, positionWorld, pow, sin, smoothstep, time, uv, vec2, vec3 } from 'three/tsl';
 import { DESK } from '../maps/desk.js';
 import { ToyMaterial, grain } from '../shader.js';
-import { bake, box, cyl, mesh, paint } from '../shapes.js';
-import { beams, drift, light } from './stage.js';
+import { bake, box, cyl, lathe, mesh, paint } from '../shapes.js';
+import { beams, dots, drift, light } from './stage.js';
 
 const SUN = [-120, 82, -200];
 
@@ -110,9 +110,27 @@ function backOfRoom() {
     if (rand() > 0.13 && Math.abs(Math.abs(x + w / 2) - 93) > w) g.add(mesh(box(w, h, 32, 0.6), paint(tints[(rand() * 7) | 0], { rough: 0.85 }), x + w / 2, y + h / 2, 296));
     x += w + 0.6;
   }
+  // The side walls belong to somebody who loves racing: framed posters, a shelf of cups, and fairy lights from corner to corner.
+  const frame = paint('#F4E3C8', { rough: 0.6 }), sheets = ['#E2503B', '#3E7C82', '#F2B632', '#7759A8', '#E88A5C'], gold = paint('#E9B44C', { rough: 0.25, metal: 0.9 }), cream = paint('#FFF1D6', { rough: 0.9 }), dark = paint('#2A2244', { rough: 0.9 });
+  for (const s of [-1, 1]) {
+    [-70, 0, 74, 146].forEach((z, i) => {
+      const p = new THREE.Group(), w = 46 + (i % 2) * 12, h = 62 - (i % 2) * 16, bg = paint(sheets[(i + (s > 0 ? 2 : 0)) % 5], { rough: 0.9 });
+      p.add(mesh(box(w + 6, h + 6, 2, 0.4), frame), mesh(box(w, h, 2.4, 0.2), bg));
+      if (i % 2) { for (let k = 0; k < 24; k++) if ((k + (k / 6 | 0)) % 2) p.add(mesh(box(w / 7, h / 5, 0.4, 0.05), k % 3 ? cream : dark, (k % 6 - 2.5) * w / 7, ((k / 6 | 0) - 1.5) * h / 5, 1.4)); } // a chequered flag
+      else p.add(mesh(cyl(13, 13, 0.6, 28), cream, 0, 9, 1.4), mesh(box(30, 6, 0.6, 2), dark, 0, -8, 1.8), mesh(box(16, 6, 0.6, 2.6), dark, 1, -3, 1.8), mesh(cyl(3.4, 3.4, 1, 16), gold, -8, -11, 2), mesh(cyl(3.4, 3.4, 1, 16), gold, 9, -11, 2), mesh(box(w - 10, 2, 0.6, 0.4), cream, 0, -22, 1.4)); // a little racing car before the sun
+      p.children.forEach((m) => { if (m.geometry.type === 'CylinderGeometry') m.rotation.x = Math.PI / 2; });
+      p.position.set(s * 393, 92 + (i % 3) * 9, z); p.rotation.y = -s * Math.PI / 2; g.add(p);
+    });
+    g.add(mesh(box(26, 4, 250, 0.8), shelf, s * 381, 44, 40));
+    for (let i = 0; i < 11; i++) g.add(i % 3 === 0 ? mesh(lathe([[0, 0], [6, 0], [6, 2], [1.6, 4], [1.6, 9], [7, 14], [8, 24], [7, 24], [0, 13]], 18), gold, s * 381, 46, -72 + i * 22) : mesh(box(12, 18 + i * 7 % 13, 12, 1), paint(tints[i % 7], { rough: 0.6 }), s * 381, 55 + (i * 7 % 13) / 2, -72 + i * 22));
+  }
   const back = bake(g);
   back.traverse((o) => { o.castShadow = false; });
-  return back;
+  const bulbs = [], hues = ['#FFD37A', '#FF9A6B', '#FFE9B0', '#FF7A9C'];
+  for (const s of [-1, 1]) for (let i = 0; i < 46; i++) { const t = i / 45; bulbs.push([s * 388, 172 - Math.abs(Math.sin(t * Math.PI * 4)) * 16, -120 + t * 440, hues[i % 4]]); }
+  for (let i = 0; i < 80; i++) { const t = i / 79; bulbs.push([-390 + t * 780, 214 - Math.abs(Math.sin(t * Math.PI * 6)) * 18, 322, hues[i % 4]]); }
+  const out = new THREE.Group(); out.add(back, dots(bulbs, 1.5, 4));
+  return out;
 }
 
 export function steam(x, y, z) {
@@ -131,7 +149,7 @@ export function steam(x, y, z) {
 }
 
 export function buildRoom(scene) {
-  const sun = light(scene, { tint: '#FFB26B', power: 7.5, from: SUN, sky: '#A9A2EA', ground: '#9A5A3A', soft: 1.7, air: '#C98A86', near: 170, far: 620, behind: '#5B4A78', reach: 175, mirror: { sky: '#8E86D8', ground: '#7A4630', glow: '#FFB877' } });
+  const sun = light(scene, { tint: '#FFB26B', power: 7.5, from: SUN, sky: '#A9A2EA', ground: '#9A5A3A', soft: 1.7, air: '#C98A86', near: 300, far: 1900, mist: 0.2, behind: '#5B4A78', reach: 175, mirror: { sky: '#8E86D8', ground: '#7A4630', glow: '#FFB877' } });
 
   const top = new THREE.Mesh(new THREE.BoxGeometry(DESK.hw * 2, 7, DESK.hd * 2, 1, 1, 1), deskWood());
   top.position.y = -3.5;

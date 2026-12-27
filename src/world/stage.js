@@ -1,7 +1,7 @@
 // Light, air and little things every world needs. Written to be cheap: one real light, shadows kept
 // until the car has moved on, everything else painted on or done by the graphics card.
 import * as THREE from 'three/webgpu';
-import { color, cos, fract, hash, instanceIndex, length, sin, smoothstep, time, uv, vec3 } from 'three/tsl';
+import { cameraPosition, color, cos, dot, exp, fog, fract, hash, instanceIndex, length, max, mix, normalize, positionWorld, pow, rangeFogFactor, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
 import { Q } from '../quality.js';
 import { ROOM, ToyMaterial, grain } from '../shader.js';
 
@@ -9,8 +9,11 @@ import { ROOM, ToyMaterial, grain } from '../shader.js';
  * The sun or moon, the light from all around, the air, and what shiny things mirror.
  * from: direction towards the light. reach: half the width of the area that gets shadows.
  */
-export function light(scene, { tint = '#FFD9B0', power = 5, from = [-0.5, 0.8, -0.6], sky = '#A9A2EA', ground = '#9A5A3A', soft = 1.5, air = '#C98A86', near = 170, far = 620, behind = air, mirror = {}, reach = 150, bounce = 0.3 }) {
-  scene.fog = new THREE.Fog(air, near, far);
+export function light(scene, { tint = '#FFD9B0', power = 5, from = [-0.5, 0.8, -0.6], sky = '#A9A2EA', ground = '#9A5A3A', soft = 1.5, air = '#C98A86', near = 170, far = 620, behind = air, mirror = {}, reach = 150, bounce = 0.3, haze = 0.55, mist = 0.28 }) {
+  // Air: thicker far away and close to the ground, and lit where you look towards the sun.
+  const ray = positionWorld.sub(cameraPosition), towards = max(dot(normalize(ray), ROOM.sun), 0), lit = mix(color(air), color(mirror.glow ?? tint), pow(towards, 5).mul(haze));
+  const low = exp(max(positionWorld.y, 0).mul(-1 / 16)).mul(smoothstep(40, far * 0.75, length(ray))).mul(mist);
+  scene.fogNode = fog(lit, max(rangeFogFactor(near, far), low));
   scene.background = new THREE.Color(behind);
   const dir = new THREE.Vector3(...from).normalize();
   ROOM.sky.value.set(mirror.sky ?? sky); ROOM.ground.value.set(mirror.ground ?? ground); ROOM.glow.value.set(mirror.glow ?? tint); ROOM.sun.value.copy(dir); ROOM.bounce.value = bounce;
