@@ -416,7 +416,7 @@ function frame(now) {
   sound.update(me.body, me.input.gas, !racing());
   const cars = field.racers.filter((r) => r.kind !== 'ghost' && r.seen.x !== undefined && r.model.root.visible).map((r) => r.seen);
   if (engine.draw(now, me.seen.x + Math.sin(me.seen.heading) * 55, me.seen.z + Math.cos(me.seen.heading) * 55, cars)) weaker = true;
-  if (racing() && race.phase === 'racing' && engine.fps < 27) { slowFor += dt; if (slowFor > 6 && !hinted) { hinted = true; toast('Not smooth? Press G', 3500); } } else slowFor = 0;
+  if (racing() && me.race.phase === 'racing' && engine.fps < 27) { slowFor += dt; if (slowFor > 6 && !hinted) { hinted = true; toast('Not smooth? Press G', 3500); } } else slowFor = 0;
   if (weaker && !busy && !raceOn()) { weaker = false; setLevel(Q.level - 1); rebuild(); }
 
   if (room && now - sent > 50 && racing() && room.state.phase === 'racing') {
